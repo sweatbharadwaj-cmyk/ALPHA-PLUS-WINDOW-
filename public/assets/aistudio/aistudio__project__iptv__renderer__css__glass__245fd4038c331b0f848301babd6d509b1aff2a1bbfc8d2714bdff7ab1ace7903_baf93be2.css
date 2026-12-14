@@ -1,0 +1,947 @@
+/* S.TV+ Windows Desktop — 3D Glass & Glossy Dome Styling */
+:root {
+  --bg-gradient: linear-gradient(135deg, #2b0824 0%, #6e0e4f 35%, #a82442 65%, #d9531e 100%);
+  --text-cream: #fff9f2;
+  --text-shadow: 0 2px 5px rgba(35, 5, 25, 0.85);
+  --gold-accent: #f59e0b;
+  --gold-bright: #fbbf24;
+  --glass-border: rgba(255, 255, 255, 0.4);
+  --glass-highlight: rgba(255, 255, 255, 0.65);
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+
+body {
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  background: var(--bg-gradient);
+  color: var(--text-cream);
+  height: 100vh;
+  width: 100vw;
+  overflow: hidden;
+  position: relative;
+  letter-spacing: 0.3px;
+}
+
+/* Window Chrome / Titlebar */
+.titlebar {
+  height: 38px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 16px;
+  background: linear-gradient(to bottom, rgba(255, 255, 255, 0.15), rgba(255, 255, 255, 0.03));
+  border-bottom: 1px solid rgba(255, 255, 255, 0.2);
+  -webkit-app-region: drag;
+  z-index: 1000;
+}
+
+.titlebar-brand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 800;
+  font-size: 14px;
+  color: #fffdfa;
+  text-shadow: var(--text-shadow);
+}
+
+.brand-badge {
+  background: linear-gradient(135deg, #f59e0b, #d97706);
+  color: #fff;
+  font-size: 10px;
+  padding: 2px 7px;
+  border-radius: 10px;
+  font-weight: 900;
+  letter-spacing: 0.5px;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3);
+}
+
+
+
+.titlebar-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  -webkit-app-region: no-drag;
+}
+
+.window-btn {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.25) 0%, rgba(255, 255, 255, 0.05) 100%);
+  color: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+  cursor: pointer;
+  transition: transform 0.15s, background 0.15s;
+}
+
+.window-btn:hover {
+  transform: scale(1.08);
+  background: rgba(255, 255, 255, 0.35);
+}
+
+.window-btn.close:hover {
+  background: linear-gradient(135deg, #ef4444, #b91c1c);
+  border-color: #ef4444;
+}
+
+/* App Container */
+#app-container {
+  height: calc(100vh - 38px);
+  width: 100vw;
+  position: relative;
+  overflow: hidden;
+}
+
+/* View Layers */
+.view-layer {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  display: none;
+  flex-direction: column;
+  opacity: 0;
+  transition: opacity 0.22s ease-in-out;
+}
+
+.view-layer.active {
+  display: flex;
+  opacity: 1;
+}
+
+/* Universal View Header */
+.view-header {
+  height: 52px;
+  padding: 0 20px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: linear-gradient(180deg, rgba(255,255,255,0.18) 0%, rgba(255,255,255,0.04) 100%);
+  border-bottom: 1px solid var(--glass-border);
+  gap: 16px;
+  flex-shrink: 0;
+}
+
+.view-title-group {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.view-back-btn {
+  padding: 7px 16px;
+  border-radius: 20px;
+  border: 1.5px solid var(--glass-border);
+  background: linear-gradient(180deg, rgba(255,255,255,0.28) 0%, rgba(255,255,255,0.08) 100%);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  box-shadow: 0 4px 12px rgba(0,0,0,0.25), inset 0 1px 1px var(--glass-highlight);
+  transition: transform 0.15s, background 0.15s;
+}
+.view-back-btn:hover {
+  transform: translateY(-2px);
+  background: rgba(255,255,255,0.4);
+}
+
+.view-title-text {
+  font-size: 17px;
+  font-weight: 800;
+  color: #fffdf5;
+  text-shadow: var(--text-shadow);
+}
+
+/* TOP WEATHER BAR */
+.weather-bar-container {
+  height: 64px;
+  margin: 10px 24px 0 24px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.22) 0%, rgba(255, 255, 255, 0.06) 100%);
+  border-radius: 32px;
+  border: 1px solid var(--glass-border);
+  box-shadow: 0 8px 24px rgba(40, 5, 25, 0.35), inset 0 1px 2px var(--glass-highlight);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 20px;
+  position: relative;
+  overflow: hidden;
+}
+
+.weather-celestial-canvas {
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  box-shadow: 0 0 15px rgba(251, 191, 36, 0.4);
+}
+
+.weather-info-group {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-shrink: 0;
+}
+
+.weather-temp {
+  font-size: 28px;
+  font-weight: 800;
+  color: #fffdf5;
+  text-shadow: var(--text-shadow);
+}
+
+.weather-place-box {
+  display: flex;
+  flex-direction: column;
+}
+
+.weather-place {
+  font-size: 15px;
+  font-weight: 700;
+  color: #fff9f2;
+  text-shadow: var(--text-shadow);
+}
+
+.weather-sky {
+  font-size: 12px;
+  font-weight: 500;
+  color: #fde68a;
+  opacity: 0.95;
+}
+
+.weather-details {
+  display: flex;
+  gap: 12px;
+  font-size: 11px;
+  font-weight: 600;
+  color: #fce7f3;
+  background: rgba(255, 255, 255, 0.1);
+  padding: 4px 10px;
+  border-radius: 12px;
+}
+
+.weather-festival-ticker {
+  max-width: 580px;
+  flex: 1;
+  margin: 0 16px;
+  background: linear-gradient(90deg, rgba(245, 158, 11, 0.28), rgba(217, 119, 6, 0.18));
+  border: 1.2px solid rgba(245, 158, 11, 0.5);
+  border-radius: 18px;
+  padding: 8px 18px;
+  font-size: 13px;
+  font-weight: 800;
+  color: #fef3c7;
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.6);
+  box-shadow: inset 0 1px 2px rgba(255, 255, 255, 0.4), 0 4px 12px rgba(0,0,0,0.25);
+}
+
+.weather-datetime {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  flex-shrink: 0;
+}
+
+.weather-time {
+  font-size: 16px;
+  font-weight: 800;
+  color: #ffffff;
+  text-shadow: var(--text-shadow);
+}
+
+.weather-date {
+  font-size: 11px;
+  font-weight: 600;
+  color: #fcd34d;
+}
+
+/* HOME ORB TILES GRID (AUTHENTIC 3D POLISHED ARTWORK) */
+.home-grid-container {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  padding: 6px 24px;
+  gap: 16px;
+}
+
+.orb-row {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: clamp(24px, 3.2vw, 48px);
+  width: 100%;
+}
+
+.orb-tile-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  position: relative;
+  transition: transform 0.22s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.orb-tile-card:hover {
+  transform: translateY(-10px) scale(1.07);
+}
+
+.orb-tile-card:active {
+  transform: scale(0.95);
+}
+
+.orb-dome {
+  width: clamp(125px, 11vw, 175px);
+  height: clamp(125px, 11vw, 175px);
+  border-radius: 50%;
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 2.5px solid rgba(255, 255, 255, 0.75);
+  box-shadow: 0 16px 36px rgba(20, 4, 16, 0.65), inset 0 3px 6px var(--glass-highlight);
+  overflow: hidden;
+  background: #1a0418;
+}
+
+.orb-image-artwork {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 50%;
+}
+
+/* Slow moving shine 7s / pass */
+.orb-dome::after {
+  content: "";
+  position: absolute;
+  top: -50%;
+  left: -50%;
+  width: 200%;
+  height: 200%;
+  background: linear-gradient(
+    60deg,
+    rgba(255, 255, 255, 0) 25%,
+    rgba(255, 255, 255, 0.5) 50%,
+    rgba(255, 255, 255, 0) 75%
+  );
+  animation: slowOrbShine 7s infinite ease-in-out;
+  pointer-events: none;
+}
+
+@keyframes slowOrbShine {
+  0% { transform: translateX(-150%) rotate(25deg); }
+  60% { transform: translateX(150%) rotate(25deg); }
+  100% { transform: translateX(150%) rotate(25deg); }
+}
+
+.orb-title-pill {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.32) 0%, rgba(255, 255, 255, 0.12) 100%);
+  border: 1.2px solid var(--glass-border);
+  border-radius: 16px;
+  padding: 5px 18px;
+  font-size: 14px;
+  font-weight: 800;
+  color: #fffdf5;
+  text-shadow: var(--text-shadow);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35), inset 0 1px 1px var(--glass-highlight);
+  white-space: nowrap;
+}
+
+.orb-free-tag {
+  background: linear-gradient(135deg, #10b981, #059669);
+  color: #ffffff;
+  font-size: 10px;
+  font-weight: 900;
+  text-transform: uppercase;
+  letter-spacing: 0.6px;
+  padding: 2px 9px;
+  border-radius: 7px;
+  border: 0.8px solid rgba(255, 255, 255, 0.8);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+  margin-top: -3px;
+}
+
+/* BOTTOM DOCK BAR */
+.bottom-dock-container {
+  height: 60px;
+  margin: 0 24px 12px 24px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.dock-settings-btn {
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.25) 0%, rgba(255, 255, 255, 0.08) 100%);
+  border: 1px solid var(--glass-border);
+  box-shadow: 0 6px 18px rgba(30, 5, 20, 0.35), inset 0 1px 2px var(--glass-highlight);
+  color: #fffdf5;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 22px;
+  cursor: pointer;
+  transition: transform 0.2s, background 0.2s;
+  flex-shrink: 0;
+}
+
+.dock-settings-btn:hover {
+  transform: rotate(45deg) scale(1.08);
+  background: rgba(255, 255, 255, 0.35);
+}
+
+.dock-stats-group {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+.dock-stat-card {
+  height: 44px;
+  padding: 0 12px;
+  border-radius: 22px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.2) 0%, rgba(255, 255, 255, 0.05) 100%);
+  border: 1px solid var(--glass-border);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2), inset 0 1px 1px var(--glass-highlight);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 11px;
+}
+
+.dock-stat-icon {
+  font-size: 16px;
+  color: #fcd34d;
+}
+
+.dock-stat-text {
+  display: flex;
+  flex-direction: column;
+}
+
+.dock-stat-label {
+  font-size: 9px;
+  color: #fbcfe8;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+.dock-stat-val {
+  font-size: 12px;
+  font-weight: 800;
+  color: #fffdf5;
+}
+
+/* LIVE SPORTS PILL */
+.dock-sports-pill {
+  flex: 1;
+  height: 46px;
+  background: linear-gradient(90deg, #15803d 0%, #ca8a04 40%, #ea580c 70%, #dc2626 100%);
+  border-radius: 23px;
+  border: 1px solid rgba(255, 255, 255, 0.5);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35), inset 0 1px 2px rgba(255, 255, 255, 0.7);
+  display: flex;
+  align-items: center;
+  padding: 0 14px;
+  gap: 10px;
+  position: relative;
+  overflow: hidden;
+  cursor: pointer;
+}
+
+.sports-ball-container {
+  width: 32px;
+  height: 32px;
+  position: relative;
+  flex-shrink: 0;
+}
+
+.sports-ball-canvas {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+}
+
+.sports-status-dot {
+  position: absolute;
+  top: -1px;
+  right: -1px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  border: 1px solid #ffffff;
+  box-shadow: 0 0 6px rgba(0, 0, 0, 0.6);
+}
+
+.sports-status-dot.live { background: #22c55e; }
+.sports-status-dot.finished { background: #ef4444; }
+.sports-status-dot.upcoming { background: #facc15; }
+
+.sports-text-container {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  font-size: 13px;
+  font-weight: 800;
+  color: #ffffff;
+  text-shadow: 0 2px 4px rgba(0, 0, 0, 0.8);
+  letter-spacing: 0.5px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-transform: uppercase;
+}
+
+/* S.TV+ Signature Plate & Rotating 3-Dot TV Mark */
+.dock-signature-plate {
+  height: 44px;
+  padding: 0 16px;
+  border-radius: 22px;
+  background: linear-gradient(135deg, rgba(162, 28, 175, 0.45) 0%, rgba(76, 29, 149, 0.45) 100%);
+  border: 1.5px solid var(--glass-border);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35), inset 0 1px 2px var(--glass-highlight);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  flex-shrink: 0;
+  cursor: pointer;
+  transition: transform 0.2s;
+}
+.dock-signature-plate:hover {
+  transform: scale(1.05);
+}
+
+.dock-rotating-logo {
+  font-family: 'Segoe UI', system-ui, cursive, sans-serif;
+  font-size: 16px;
+  font-weight: 900;
+  background: linear-gradient(90deg, #ffe45a, #ff6a1a, #a855f7, #38bdf8, #ffe45a);
+  background-size: 300% 100%;
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  animation: rainbowShift 4s infinite linear;
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  letter-spacing: 0.5px;
+}
+
+.rotating-plus {
+  display: inline-block;
+  font-size: 16px;
+  font-weight: 900;
+  color: #38bdf8;
+  -webkit-text-fill-color: #38bdf8;
+  animation: spinPlus 2.5s infinite linear;
+}
+
+@keyframes spinPlus {
+  0% { transform: rotate(0deg); }
+  100% { transform: rotate(360deg); }
+}
+
+@keyframes rainbowShift {
+  0% { background-position: 0% 50%; }
+  100% { background-position: 300% 50%; }
+}
+
+/* Fullscreen Web Browser Container for Web Services (No Black Screen, Isolated Cookies) */
+#web-browser-container {
+  position: fixed;
+  top: 38px;
+  left: 0;
+  width: 100vw;
+  height: calc(100vh - 38px);
+  background: #140316;
+  z-index: 4000;
+  display: none;
+  flex-direction: column;
+  overflow: hidden;
+}
+#web-browser-container.active {
+  display: flex;
+}
+#web-service-webview {
+  flex: 1;
+  width: 100%;
+  height: 100%;
+  border: none;
+  background: #140316;
+}
+
+/* Web Services Hub Grid */
+.web-services-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+  gap: 16px;
+  padding: 24px;
+  overflow-y: auto;
+  flex: 1;
+}
+
+.web-service-card {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.16) 0%, rgba(255, 255, 255, 0.05) 100%);
+  border: 1.5px solid var(--glass-border);
+  border-radius: 20px;
+  padding: 18px 12px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  cursor: pointer;
+  transition: transform 0.22s cubic-bezier(0.34, 1.56, 0.64, 1), background 0.2s, border-color 0.2s, box-shadow 0.2s;
+  position: relative;
+  box-shadow: 0 8px 24px rgba(0,0,0,0.3);
+}
+
+.web-service-card:hover {
+  transform: translateY(-8px) scale(1.05);
+  background: rgba(255, 255, 255, 0.22);
+  border-color: var(--service-accent, #f59e0b);
+  box-shadow: 0 16px 36px rgba(0, 0, 0, 0.5);
+}
+
+.web-logo-wrap {
+  width: 72px;
+  height: 72px;
+  border-radius: 18px;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.35);
+  margin-bottom: 10px;
+  border: 1.5px solid rgba(255, 255, 255, 0.3);
+  box-shadow: 0 6px 16px rgba(0,0,0,0.4);
+}
+
+.web-service-img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.web-initials {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 20px;
+  font-weight: 800;
+  color: #fff;
+}
+
+.web-service-name {
+  font-size: 14px;
+  font-weight: 800;
+  color: #ffffff;
+  margin-bottom: 4px;
+  text-shadow: var(--text-shadow);
+}
+
+.web-service-desc {
+  font-size: 11px;
+  color: #fbcfe8;
+  line-height: 1.3;
+}
+
+/* JIO TV & AIRTEL TV DEDICATED STYLING */
+.jio-cat-bar {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding: 10px 20px;
+  background: rgba(20, 4, 15, 0.35);
+  border-bottom: 1px solid var(--glass-border);
+  flex-shrink: 0;
+}
+
+.jio-cat-pill {
+  padding: 6px 16px;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.12);
+  border: 1px solid var(--glass-border);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.jio-cat-pill.active {
+  background: linear-gradient(135deg, #ef4444, #b91c1c);
+  border-color: #ef4444;
+  box-shadow: 0 4px 12px rgba(239, 68, 68, 0.4);
+}
+
+.jio-channels-grid {
+  flex: 1;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+}
+
+.jio-channel-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 12px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+.jio-channel-item:hover {
+  background: rgba(255, 255, 255, 0.2);
+  transform: translateX(4px);
+}
+.jio-channel-item.active {
+  background: linear-gradient(90deg, rgba(239, 68, 68, 0.45), rgba(185, 28, 28, 0.25));
+  border-color: #ef4444;
+  box-shadow: 0 4px 14px rgba(239, 68, 68, 0.35);
+}
+.airtel-channel-item.active {
+  background: linear-gradient(90deg, rgba(220, 38, 38, 0.45), rgba(127, 29, 29, 0.25));
+  border-color: #dc2626;
+  box-shadow: 0 4px 14px rgba(220, 38, 38, 0.35);
+}
+.jio-lcn-badge {
+  font-size: 11px;
+  font-weight: 800;
+  color: #fde047;
+  width: 28px;
+  text-align: center;
+  flex-shrink: 0;
+}
+.jio-logo-box {
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.12);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  flex-shrink: 0;
+}
+.jio-logo-box img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.jio-channel-details {
+  flex: 1;
+  overflow: hidden;
+}
+.jio-channel-title {
+  font-size: 13px;
+  font-weight: 700;
+  color: #ffffff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.jio-channel-sub {
+  font-size: 11px;
+  color: #fbcfe8;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.jio-hd-tag {
+  font-size: 9px;
+  font-weight: 900;
+  padding: 2px 6px;
+  border-radius: 6px;
+  background: linear-gradient(135deg, #f59e0b, #d97706);
+  color: #000;
+  flex-shrink: 0;
+}
+
+.jio-channel-card {
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid var(--glass-border);
+  border-radius: 18px;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 8px;
+  cursor: pointer;
+  transition: transform 0.15s, background 0.15s;
+}
+.jio-channel-card:hover { transform: translateY(-4px); background: rgba(255, 255, 255, 0.22); }
+.jio-channel-card.active { border-color: #ef4444; background: rgba(239, 68, 68, 0.25); box-shadow: 0 0 12px rgba(239, 68, 68, 0.4); }
+
+.jio-logo-wrap { width: 48px; height: 48px; border-radius: 50%; overflow: hidden; background: #fff; display: flex; align-items: center; justify-content: center; }
+.jio-channel-logo { width: 100%; height: 100%; object-fit: contain; }
+.jio-initials { font-size: 16px; font-weight: 900; color: #ef4444; }
+.jio-channel-name { font-size: 13px; font-weight: 700; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; width: 100%; }
+.jio-channel-cat { font-size: 10px; font-weight: 600; color: #fbcfe8; }
+
+.jio-badge {
+  padding: 5px 14px;
+  border-radius: 14px;
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.jio-badge.unverified { background: linear-gradient(135deg, #ef4444, #b91c1c); color: #fff; }
+.jio-badge.verified { background: linear-gradient(135deg, #10b981, #059669); color: #fff; }
+
+/* COMPACT GLASS MODAL / DIALOGS */
+.modal-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100vw;
+  height: 100vh;
+  background: rgba(15, 2, 12, 0.55);
+  display: none;
+  align-items: center;
+  justify-content: center;
+  z-index: 2000;
+  opacity: 0;
+  transition: opacity 0.2s ease-in-out;
+}
+.modal-overlay.active { display: flex; opacity: 1; }
+
+.glass-modal-card {
+  width: 480px;
+  max-width: 90vw;
+  background: linear-gradient(145deg, #3d1222 0%, #153b2a 50%, #4a1532 100%);
+  border-radius: 24px;
+  border: 1.5px solid rgba(255, 255, 255, 0.4);
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.6), inset 0 1px 2px rgba(255, 255, 255, 0.7);
+  padding: 24px;
+  color: #fffaf0;
+  position: relative;
+  overflow: hidden;
+}
+
+.modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 18px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.2);
+  padding-bottom: 12px;
+}
+
+.modal-title {
+  font-size: 18px;
+  font-weight: 800;
+  color: #fef08a;
+  text-shadow: var(--text-shadow);
+}
+
+.modal-close-btn {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  background: rgba(255, 255, 255, 0.15);
+  color: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 14px;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+.modal-close-btn:hover { background: rgba(239, 68, 68, 0.8); }
+
+.glass-input-group {
+  margin-bottom: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.glass-label {
+  font-size: 12px;
+  font-weight: 700;
+  color: #fce7f3;
+}
+
+.glass-input {
+  height: 42px;
+  background: rgba(255, 255, 255, 0.12);
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  border-radius: 12px;
+  padding: 0 14px;
+  color: #ffffff;
+  font-size: 14px;
+  font-weight: 600;
+  outline: none;
+  transition: border-color 0.2s, background 0.2s;
+}
+.glass-input:focus { border-color: #f59e0b; background: rgba(255, 255, 255, 0.2); }
+
+.glass-btn {
+  height: 44px;
+  border-radius: 22px;
+  border: 1px solid rgba(255, 255, 255, 0.5);
+  background: linear-gradient(180deg, #f59e0b 0%, #b45309 100%);
+  color: #ffffff;
+  font-weight: 800;
+  font-size: 14px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.3), inset 0 1px 1px rgba(255, 255, 255, 0.7);
+  transition: transform 0.15s, filter 0.15s;
+}
+.glass-btn:hover { transform: translateY(-2px); filter: brightness(1.1); }
+.glass-btn:active { transform: scale(0.97); }
+
+/* OPENING ANIMATION OVERLAY */
+#intro-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100vw;
+  height: 100vh;
+  z-index: 5000;
+  background: linear-gradient(135deg, #1c051a, #52093a, #8f1d33, #bd4514);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: all;
+  transition: opacity 0.3s ease-out;
+}
+#intro-canvas { width: 100vw; height: 100vh; display: block; }

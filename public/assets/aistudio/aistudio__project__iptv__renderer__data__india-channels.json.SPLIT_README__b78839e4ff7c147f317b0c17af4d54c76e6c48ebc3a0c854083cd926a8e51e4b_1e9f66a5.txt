@@ -1,0 +1,1 @@
+Original file iptv\renderer\data\india-channels.json was 0.82 MB, split into 2 parts (each under 1 MB) so it can be pasted into Google AI Studio. Concatenate parts in order to rebuild the original file.

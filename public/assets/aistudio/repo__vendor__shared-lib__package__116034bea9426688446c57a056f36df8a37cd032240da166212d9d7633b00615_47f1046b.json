@@ -1,0 +1,10 @@
+{
+  "name": "shared-lib",
+  "version": "1.0.0",
+  "main": "index.js",
+  "private": true,
+  "dependencies": {
+    "electron-taskbar-badge": "^1.1.2",
+    "@wuxxu/iap-winrt": "file:./iap-winrt"
+  }
+}

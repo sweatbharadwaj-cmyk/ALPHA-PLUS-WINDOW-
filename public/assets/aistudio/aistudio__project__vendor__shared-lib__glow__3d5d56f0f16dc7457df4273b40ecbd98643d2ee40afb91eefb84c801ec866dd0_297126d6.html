@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  * { margin: 0; padding: 0; }
+  html, body { background: transparent; overflow: hidden; width: 100%; height: 100%; }
+  /* Four tight corner halos fading sharply toward the center — the Mail X
+     "edge whisper" (Raycast-ish), not a full-screen wash. */
+  #glow {
+    position: fixed; inset: 0; pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.3s cubic-bezier(0.2, 0.8, 0.2, 1);
+    background:
+      radial-gradient(38% 28% at 0% 0%,    rgba(34, 197, 94, 0.4), rgba(34, 197, 94, 0) 50%),
+      radial-gradient(38% 28% at 100% 0%,  rgba(34, 197, 94, 0.4), rgba(34, 197, 94, 0) 50%),
+      radial-gradient(38% 28% at 0% 100%,  rgba(34, 197, 94, 0.4), rgba(34, 197, 94, 0) 50%),
+      radial-gradient(38% 28% at 100% 100%, rgba(34, 197, 94, 0.4), rgba(34, 197, 94, 0) 50%);
+  }
+  #glow.on { opacity: 1; }
+</style>
+</head>
+<body>
+  <div id="glow" aria-hidden="true"></div>
+<script>
+  const GLOW_VISIBLE_MS = 1000;
+  let hideTimer = null;
+  let audioCtx = null;
+
+  // Short synthesized chime — C6 then E6 (major third), sine voices with quick
+  // attack + exponential decay. Verbatim port of the Mail X playChime.
+  function voice(ctx, master, freq, startAt, duration) {
+    const osc = ctx.createOscillator();
+    osc.type = "sine";
+    osc.frequency.value = freq;
+    const amp = ctx.createGain();
+    amp.gain.setValueAtTime(0, startAt);
+    amp.gain.linearRampToValueAtTime(1, startAt + 0.015);
+    amp.gain.exponentialRampToValueAtTime(0.0001, startAt + duration);
+    osc.connect(amp).connect(master);
+    osc.start(startAt);
+    osc.stop(startAt + duration + 0.05);
+  }
+
+  function playChime() {
+    try {
+      if (!audioCtx || audioCtx.state === "closed") audioCtx = new AudioContext();
+      if (audioCtx.state === "suspended") audioCtx.resume();
+      const master = audioCtx.createGain();
+      master.gain.value = 0.25;
+      master.connect(audioCtx.destination);
+      const now = audioCtx.currentTime;
+      voice(audioCtx, master, 1046.5, now + 0.0, 0.45);  // C6
+      voice(audioCtx, master, 1318.5, now + 0.09, 0.55); // E6
+    } catch (err) {
+      console.warn("[glow] chime failed", err);
+    }
+  }
+
+  window.mmGlow.onPlay((flags) => {
+    if (flags && flags.visual) {
+      const el = document.getElementById("glow");
+      el.classList.add("on");
+      if (hideTimer) clearTimeout(hideTimer);
+      hideTimer = setTimeout(() => el.classList.remove("on"), GLOW_VISIBLE_MS);
+    }
+    if (flags && flags.sound) playChime();
+  });
+
+  window.mmGlow.ready();
+</script>
+</body>
+</html>

@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Video Player+ — Shwett Plus</title>
+<link rel="stylesheet" href="common.css">
+</head>
+<body>
+<div class="app">
+  <div class="topbar">
+    <span class="title">🎬 Video Player+</span>
+    <span class="sub" id="sub">Local videos</span>
+    <span class="spacer"></span>
+    <button class="btn small" id="btn-add">➕ Add folder</button>
+  </div>
+  <div class="main">
+    <div class="list-pane" style="width:280px; flex:0 0 280px">
+      <div class="list-tools">
+        <input class="input" id="search" placeholder="Search videos…">
+        <select class="input" id="folder"><option value="All">All folders</option></select>
+        <div class="muted" id="count" style="font-size:12px"></div>
+      </div>
+      <div class="list-scroll" id="list"></div>
+    </div>
+    <div class="player-pane">
+      <div class="player-head">
+        <span class="nowtitle" id="now-title">No video playing</span>
+        <span class="spacer"></span>
+        <button class="btn small" id="btn-ext" title="Open in hardware player (mpv)">🖥️ External</button>
+      </div>
+      <div class="video-wrap">
+        <video id="video" controls autoplay></video>
+        <div class="overlay-msg" id="overlay">Add a folder, then pick a video.</div>
+      </div>
+    </div>
+  </div>
+</div>
+<script src="../js/shim.js"></script>
+<script src="common.js"></script>
+<script src="media.js"></script>
+<script>initMedia('video');</script>
+</body>
+</html>

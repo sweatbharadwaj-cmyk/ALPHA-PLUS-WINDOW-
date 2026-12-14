@@ -1,0 +1,839 @@
+/* bananaPlayerStyles.css - MX Player skin for YouTube (Shwett Plus).
+   preload-webview.js inserts this with webFrame.insertCSS() and nests the
+   whole file inside  html.bn-cinema-on  (keyframes are lifted out first), so
+   every rule below only applies while MX mode is on. bananaPlayer.js sets
+   bn-cinema-on on every YouTube page and adds bn-watch on /watch pages.
+   Rules are written as nested CSS: a leading ampersand means the html element.
+   Keep curly braces out of comments - the preload's keyframe regex counts them. */
+
+@keyframes bnRipplePulse {
+  0% { opacity: .35; }
+  100% { opacity: 1; }
+}
+@keyframes bnFadeIn {
+  from { opacity: 0; transform: translate(-50%, -50%) scale(.96); }
+  to { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+}
+
+/* ============================== EVERY PAGE (home, search, channel, watch) */
+#masthead-ad,
+ytd-ad-slot-renderer,
+ytd-rich-item-renderer:has(ytd-ad-slot-renderer),
+ytd-rich-section-renderer:has(ytd-statement-banner-renderer),
+ytd-rich-section-renderer:has(ytd-rich-shelf-renderer[is-shorts]),
+ytd-rich-shelf-renderer[is-shorts],
+ytd-reel-shelf-renderer,
+ytd-search grid-shelf-view-model,
+ytd-statement-banner-renderer,
+ytd-brand-video-singleton-renderer,
+ytd-banner-promo-renderer,
+ytd-mealbar-promo-renderer,
+ytd-primetime-promo-renderer,
+ytd-guide-entry-renderer:has(a[title="Shorts"]),
+ytd-mini-guide-entry-renderer[aria-label="Shorts"],
+ytd-mini-guide-entry-renderer:has(a[title="Shorts"]),
+ytd-masthead ytd-notification-topbar-button-renderer,
+ytd-masthead ytd-button-renderer:has(button[aria-label*="Create" i]),
+ytd-masthead yt-button-view-model:has(button[aria-label*="Create" i]) {
+  display: none !important;
+}
+
+ytd-app, ytd-browse, ytd-search, #page-manager {
+  background: var(--yt-spec-base-background, #0f0f0f) !important;
+}
+/* Home grid: a little more air, rounded thumbnails, soft hover lift */
+ytd-rich-grid-renderer #contents.ytd-rich-grid-renderer {
+  padding-top: 8px !important;
+}
+ytd-rich-item-renderer ytd-thumbnail,
+ytd-rich-item-renderer yt-thumbnail-view-model,
+ytd-rich-item-renderer .yt-lockup-view-model__content-image,
+ytd-video-renderer ytd-thumbnail {
+  border-radius: 12px !important;
+  overflow: hidden !important;
+  transition: transform .18s ease, box-shadow .18s ease !important;
+}
+ytd-rich-item-renderer:hover ytd-thumbnail,
+ytd-rich-item-renderer:hover yt-thumbnail-view-model,
+ytd-rich-item-renderer:hover .yt-lockup-view-model__content-image {
+  transform: translateY(-2px) !important;
+  box-shadow: 0 10px 24px rgba(0, 0, 0, .55) !important;
+}
+
+/* The MX overlay exists only on watch pages; the mini-player keeps YouTube's own UI. */
+.bn-mx { display: none !important; }
+
+/* ============================== WATCH PAGE */
+&.bn-watch {
+  background: #000 !important;
+
+  body, ytd-app, #page-manager, ytd-watch-flexy, ytd-watch-grid {
+    background: #000 !important;
+  }
+
+  /* --- no masthead, no guide: the player is the whole screen */
+  #masthead-container, ytd-masthead, #guide, tp-yt-app-drawer#guide, ytd-mini-guide-renderer, #frosted-glass {
+    display: none !important;
+  }
+  ytd-app {
+    --ytd-masthead-height: 0px !important;
+    --ytd-toolbar-height: 0px !important;
+  }
+  ytd-app #page-manager, ytd-page-manager#page-manager {
+    margin-top: 0 !important;
+    margin-left: 0 !important;
+  }
+
+  /* --- single column: player on top, related list below */
+  ytd-watch-flexy:not([fullscreen]) #columns {
+    display: flex !important;
+    flex-direction: column !important;
+    max-width: none !important;
+    min-width: 0 !important;
+    width: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+  ytd-watch-flexy:not([fullscreen]) #primary {
+    width: 100% !important;
+    max-width: none !important;
+    min-width: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+  ytd-watch-flexy:not([fullscreen]) #primary-inner {
+    padding: 0 !important;
+    margin: 0 !important;
+  }
+  ytd-watch-flexy:not([fullscreen]) #player-container-outer {
+    max-width: none !important;
+    min-width: 0 !important;
+    margin: 0 !important;
+  }
+  /* default layout: the 16:9 padding box becomes a full-viewport stage */
+  ytd-watch-flexy:not([full-bleed-player]):not([theater]):not([fullscreen]) #player-container-inner {
+    padding-top: 0 !important;
+    height: 100vh !important;
+  }
+  /* theater / narrow-window layout: YouTube moves the player into its
+     full-bleed container - same full-viewport stage there */
+  ytd-watch-flexy[full-bleed-player]:not([fullscreen]) #full-bleed-container,
+  ytd-watch-flexy[theater]:not([fullscreen]) #full-bleed-container {
+    height: 100vh !important;
+    max-height: none !important;
+    min-height: 0 !important;
+    width: 100% !important;
+  }
+  ytd-watch-flexy[full-bleed-player]:not([fullscreen]) #player-full-bleed-container,
+  ytd-watch-flexy[theater]:not([fullscreen]) #player-full-bleed-container {
+    width: 100% !important;
+    max-width: none !important;
+    height: 100% !important;
+  }
+  ytd-watch-flexy:not([fullscreen]) #player-container,
+  ytd-watch-flexy:not([fullscreen]) #ytd-player,
+  ytd-watch-flexy:not([fullscreen]) #ytd-player #container {
+    border-radius: 0 !important;
+    background: #000 !important;
+  }
+  #cinematics, #cinematics-container, #cinematic-container {
+    display: none !important;
+  }
+
+  /* --- below the player: everything but related videos goes */
+  ytd-watch-metadata,
+  #below ytd-watch-metadata,
+  #info-contents, #meta-contents,
+  #comments, ytd-comments, #comment-teaser,
+  ytd-item-section-renderer[section-identifier="comment-item-section"],
+  #merch-shelf, ytd-merch-shelf-renderer,
+  #ticket-shelf, ytd-ticket-shelf-renderer,
+  #clarify-box, ytd-clarification-renderer,
+  #donation-shelf, #bottom-row,
+  #teaser-carousel,
+  #chat, #chat-container, ytd-live-chat-frame,
+  #panels, ytd-engagement-panel-section-list-renderer,
+  ytd-watch-flexy #secondary ytd-reel-shelf-renderer,
+  ytd-watch-flexy #secondary ytd-ad-slot-renderer,
+  #player-ads, #companion,
+  ytd-horizontal-card-list-renderer,
+  ytd-structured-description-content-renderer,
+  ytd-video-description-infocards-section-renderer {
+    display: none !important;
+  }
+  ytd-watch-flexy:not([fullscreen]) #below {
+    padding: 0 !important;
+    margin: 0 !important;
+  }
+
+  /* --- related videos: clean dark grid of compact cards */
+  ytd-watch-flexy:not([fullscreen]) #secondary {
+    display: block !important;
+    width: 100% !important;
+    max-width: none !important;
+    min-width: 0 !important;
+    margin: 0 !important;
+    padding: 22px 28px 48px !important;
+    box-sizing: border-box !important;
+    background: #000 !important;
+  }
+  #secondary-inner, #related, #secondary ytd-watch-next-secondary-results-renderer {
+    width: 100% !important;
+    max-width: none !important;
+  }
+  #secondary-inner::before {
+    content: "Up next";
+    display: block;
+    font: 700 13px/1 Roboto, Arial, sans-serif;
+    letter-spacing: 1.4px;
+    text-transform: uppercase;
+    color: #ff8a00;
+    margin: 0 0 14px 2px;
+  }
+  ytd-watch-next-secondary-results-renderer #items > ytd-item-section-renderer > #contents,
+  ytd-watch-next-secondary-results-renderer #items:not(:has(> ytd-item-section-renderer)) {
+    display: grid !important;
+    grid-template-columns: repeat(auto-fill, minmax(360px, 1fr)) !important;
+    gap: 14px 22px !important;
+    align-items: start !important;
+  }
+  ytd-watch-next-secondary-results-renderer #contents > ytd-continuation-item-renderer,
+  ytd-watch-next-secondary-results-renderer #items > ytd-continuation-item-renderer {
+    grid-column: 1 / -1 !important;
+  }
+  ytd-watch-next-secondary-results-renderer #contents > *,
+  ytd-watch-next-secondary-results-renderer #items > * {
+    margin: 0 !important;
+    min-width: 0 !important;
+    max-width: none !important;
+    width: auto !important;
+  }
+  ytd-watch-next-secondary-results-renderer yt-lockup-view-model,
+  ytd-watch-next-secondary-results-renderer ytd-compact-video-renderer {
+    border-radius: 12px !important;
+    padding: 6px !important;
+    transition: background .15s ease !important;
+  }
+  ytd-watch-next-secondary-results-renderer yt-lockup-view-model:hover,
+  ytd-watch-next-secondary-results-renderer ytd-compact-video-renderer:hover {
+    background: rgba(255, 255, 255, .07) !important;
+  }
+  ytd-watch-next-secondary-results-renderer yt-chip-cloud-renderer,
+  ytd-watch-next-secondary-results-renderer yt-related-chip-cloud-renderer {
+    margin-bottom: 14px !important;
+  }
+
+  /* --- YouTube's own player chrome is replaced by the MX overlay */
+  .bn-mx { display: block !important; }
+
+  #movie_player.bn-mx-on {
+    background: #000 !important;
+  }
+  #movie_player.bn-mx-on .ytp-chrome-bottom,
+  #movie_player.bn-mx-on .ytp-chrome-top,
+  #movie_player.bn-mx-on .ytp-gradient-top,
+  #movie_player.bn-mx-on .ytp-gradient-bottom,
+  #movie_player.bn-mx-on .ytp-large-play-button,
+  #movie_player.bn-mx-on .ytp-cued-thumbnail-overlay-image,
+  #movie_player.bn-mx-on .ytp-bezel,
+  #movie_player.bn-mx-on .ytp-bezel-text-wrapper,
+  #movie_player.bn-mx-on .ytp-doubletap-ui-legacy,
+  #movie_player.bn-mx-on .ytp-pause-overlay,
+  #movie_player.bn-mx-on .ytp-pause-overlay-container,
+  #movie_player.bn-mx-on .ytp-ce-element,
+  #movie_player.bn-mx-on .ytp-cards-teaser,
+  #movie_player.bn-mx-on .ytp-cards-button,
+  #movie_player.bn-mx-on .ytp-watermark,
+  #movie_player.bn-mx-on .ytp-paid-content-overlay,
+  #movie_player.bn-mx-on .ytp-iv-player-content,
+  #movie_player.bn-mx-on .ytp-suggested-action,
+  #movie_player.bn-mx-on .ytp-featured-product,
+  #movie_player.bn-mx-on .ytp-tooltip,
+  #movie_player.bn-mx-on .ytp-overlays-container,
+  #movie_player.bn-mx-on .ytp-player-content.ytp-timely-actions-content,
+  #movie_player.bn-mx-on .html5-endscreen,
+  #movie_player.bn-mx-on .ytp-endscreen-content,
+  #movie_player.bn-mx-on .ytp-autonav-endscreen-countdown-overlay,
+  #movie_player.bn-mx-on .annotation {
+    display: none !important;
+  }
+
+  /* Video always fills the stage; the zoom mode decides how the picture uses it. */
+  #movie_player.bn-mx-on .html5-video-container {
+    position: absolute !important;
+    inset: 0 !important;
+    width: 100% !important;
+    height: 100% !important;
+    overflow: hidden !important;
+  }
+  #movie_player.bn-mx-on video.html5-main-video {
+    position: absolute !important;
+    left: 0 !important;
+    top: 0 !important;
+    width: 100% !important;
+    height: 100% !important;
+    object-fit: contain !important;
+    transition: filter .12s linear !important;
+  }
+  #movie_player.bn-mx-on.bn-fit-stretch video.html5-main-video { object-fit: fill !important; }
+  #movie_player.bn-mx-on.bn-fit-crop video.html5-main-video { object-fit: cover !important; }
+  #movie_player.bn-mx-on.bn-fit-100 video.html5-main-video { object-fit: none !important; }
+
+  /* captions sit a little higher so the MX bar never covers them */
+  #movie_player.bn-mx-on .ytp-caption-window-bottom {
+    margin-bottom: 12px !important;
+  }
+}
+
+/* ============================== MX OVERLAY */
+.bn-mx {
+  --bn-accent: #2f8cff;
+  --bn-accent-2: #ff8a00;
+  position: absolute !important;
+  inset: 0 !important;
+  z-index: 62 !important;
+  pointer-events: none;
+  overflow: hidden;
+  color: #fff;
+  font-family: Roboto, "Segoe UI", Arial, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: none;
+}
+.bn-mx .bn-ic { width: 24px; height: 24px; fill: currentColor; display: block; flex: none; }
+
+.bn-mx .bn-gest {
+  position: absolute;
+  inset: 0;
+  pointer-events: auto;
+  cursor: default;
+  z-index: 1;
+}
+.bn-mx:not(.bn-show):not(.bn-paused) .bn-gest { cursor: none; }
+
+/* gradients behind the bars */
+.bn-mx .bn-scrim {
+  position: absolute;
+  left: 0;
+  right: 0;
+  z-index: 2;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity .28s ease;
+}
+.bn-mx .bn-scrim-top { top: 0; height: 130px; background: linear-gradient(180deg, rgba(0,0,0,.78) 0%, rgba(0,0,0,.35) 55%, rgba(0,0,0,0) 100%); }
+.bn-mx .bn-scrim-bot { bottom: 0; height: 190px; background: linear-gradient(0deg, rgba(0,0,0,.85) 0%, rgba(0,0,0,.4) 55%, rgba(0,0,0,0) 100%); }
+.bn-mx.bn-show .bn-scrim { opacity: 1; }
+
+/* controls fade together */
+.bn-mx .bn-ctl {
+  position: absolute;
+  z-index: 5;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity .25s ease, visibility 0s linear .25s;
+}
+.bn-mx.bn-show .bn-ctl {
+  opacity: 1;
+  visibility: visible;
+  transition: opacity .18s ease;
+}
+.bn-mx.bn-locked .bn-ctl,
+.bn-mx.bn-locked .bn-scrim { opacity: 0 !important; visibility: hidden !important; }
+
+/* buttons */
+.bn-mx .bn-btn {
+  appearance: none;
+  -webkit-appearance: none;
+  border: 0;
+  margin: 0;
+  padding: 0;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: transparent;
+  color: #fff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  pointer-events: auto;
+  outline: none;
+  flex: none;
+  transition: background .15s ease, transform .12s ease, color .15s ease;
+  filter: drop-shadow(0 1px 2px rgba(0,0,0,.5));
+}
+.bn-mx .bn-btn:hover { background: rgba(255,255,255,.14); }
+.bn-mx .bn-btn:active { transform: scale(.92); background: rgba(255,255,255,.22); }
+.bn-mx .bn-btn.bn-on { color: var(--bn-accent); }
+
+/* top bar */
+.bn-mx .bn-top {
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 60px;
+  padding: 0 10px 0 6px;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  pointer-events: none;
+}
+.bn-mx .bn-titles {
+  flex: 1;
+  min-width: 0;
+  padding: 0 10px 0 4px;
+  text-shadow: 0 1px 3px rgba(0,0,0,.6);
+}
+.bn-mx .bn-title {
+  font-size: 17px;
+  font-weight: 500;
+  line-height: 22px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.bn-mx .bn-sub {
+  font-size: 12.5px;
+  line-height: 16px;
+  color: rgba(255,255,255,.68);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.bn-mx .bn-sub:empty { display: none; }
+.bn-mx .bn-chip.bn-hw {
+  appearance: none;
+  pointer-events: auto;
+  cursor: pointer;
+  margin: 0 8px 0 4px;
+  padding: 0 6px;
+  height: 22px;
+  min-width: 30px;
+  border: 1.6px solid rgba(255,255,255,.92);
+  border-radius: 4px;
+  background: transparent;
+  color: #fff;
+  font: 700 12px/18px Roboto, Arial, sans-serif;
+  letter-spacing: .5px;
+  transition: border-color .15s ease, color .15s ease;
+}
+.bn-mx .bn-chip.bn-hw:hover { border-color: var(--bn-accent-2); color: var(--bn-accent-2); }
+
+/* centre cluster */
+.bn-mx .bn-center {
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  display: flex;
+  align-items: center;
+  gap: 44px;
+  pointer-events: none;
+}
+.bn-mx .bn-center .bn-skip { width: 58px; height: 58px; }
+.bn-mx .bn-center .bn-skip .bn-ic { width: 34px; height: 34px; }
+.bn-mx .bn-center .bn-play {
+  width: 78px;
+  height: 78px;
+  background: rgba(0,0,0,.38);
+  box-shadow: 0 0 0 1.5px rgba(255,255,255,.18) inset;
+}
+.bn-mx .bn-center .bn-play:hover { background: rgba(0,0,0,.5); }
+.bn-mx .bn-center .bn-play .bn-ic { width: 46px; height: 46px; }
+
+/* bottom: seekbar + button row */
+.bn-mx .bn-bottom {
+  left: 0;
+  right: 0;
+  bottom: 0;
+  padding: 0 14px 6px;
+  pointer-events: none;
+}
+.bn-mx .bn-seek-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 30px;
+}
+.bn-mx .bn-time {
+  font-size: 13px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  min-width: 50px;
+  text-shadow: 0 1px 2px rgba(0,0,0,.7);
+}
+.bn-mx .bn-time-r { text-align: right; }
+.bn-mx .bn-seek {
+  position: relative;
+  flex: 1;
+  height: 30px;
+  cursor: pointer;
+  pointer-events: auto;
+  touch-action: none;
+}
+.bn-mx .bn-seek-track {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  height: 3px;
+  transform: translateY(-50%);
+  background: rgba(255,255,255,.28);
+  border-radius: 3px;
+  overflow: hidden;
+  transition: height .12s ease;
+}
+.bn-mx .bn-seek:hover .bn-seek-track,
+.bn-mx .bn-seek.bn-drag .bn-seek-track { height: 5px; }
+.bn-mx .bn-seek-buf,
+.bn-mx .bn-seek-played {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 0;
+}
+.bn-mx .bn-seek-buf { background: rgba(255,255,255,.42); }
+.bn-mx .bn-seek-played { background: var(--bn-accent); }
+.bn-mx .bn-seek-thumb {
+  position: absolute;
+  top: 50%;
+  left: 0;
+  width: 14px;
+  height: 14px;
+  margin-left: -7px;
+  transform: translateY(-50%);
+  border-radius: 50%;
+  background: var(--bn-accent);
+  box-shadow: 0 0 0 4px rgba(47,140,255,.22), 0 1px 4px rgba(0,0,0,.5);
+  transition: transform .12s ease;
+}
+.bn-mx .bn-seek.bn-drag .bn-seek-thumb { transform: translateY(-50%) scale(1.3); }
+.bn-mx .bn-seek-tip {
+  position: absolute;
+  bottom: 30px;
+  left: 0;
+  transform: translateX(-50%);
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: rgba(20,20,24,.92);
+  font-size: 12px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity .12s ease;
+}
+.bn-mx .bn-seek:hover .bn-seek-tip,
+.bn-mx .bn-seek.bn-drag .bn-seek-tip { opacity: 1; }
+
+.bn-mx .bn-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 48px;
+}
+.bn-mx .bn-flex { flex: 1; }
+.bn-mx .bn-btn.bn-chip.bn-speed {
+  width: auto;
+  padding: 0 12px 0 10px;
+  gap: 6px;
+  border-radius: 22px;
+  font: 600 13px/1 Roboto, Arial, sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+.bn-mx .bn-btn.bn-chip.bn-speed .bn-ic { width: 20px; height: 20px; }
+.bn-mx .bn-ad-badge {
+  display: none;
+  margin-left: 10px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--bn-accent-2);
+  color: #000;
+  font: 700 11px/1 Roboto, Arial, sans-serif;
+  letter-spacing: .5px;
+  text-transform: uppercase;
+}
+.bn-mx.bn-ad .bn-ad-badge { display: inline-block; }
+.bn-mx.bn-ad .bn-seek { pointer-events: none; opacity: .5; }
+.bn-mx.bn-ad .bn-seek-played,
+.bn-mx.bn-ad .bn-seek-thumb { background: var(--bn-accent-2); }
+
+/* brightness (left) / volume (right) bars */
+.bn-mx .bn-side {
+  position: absolute;
+  top: 50%;
+  z-index: 7;
+  width: 52px;
+  padding: 14px 0 12px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  border-radius: 26px;
+  background: rgba(16,16,20,.62);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  pointer-events: none;
+  opacity: 0;
+  transform: translateY(-50%) scale(.94);
+  transition: opacity .2s ease, transform .2s ease;
+}
+.bn-mx .bn-side.bn-vis { opacity: 1; transform: translateY(-50%) scale(1); }
+.bn-mx .bn-side-bright { left: 7%; }
+.bn-mx .bn-side-vol { right: 7%; }
+.bn-mx .bn-side-val {
+  font-size: 12px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  min-height: 14px;
+}
+.bn-mx .bn-side-track {
+  position: relative;
+  width: 4px;
+  height: 150px;
+  border-radius: 4px;
+  background: rgba(255,255,255,.22);
+  overflow: hidden;
+}
+.bn-mx .bn-side-fill {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 50%;
+  border-radius: 4px;
+  background: var(--bn-accent);
+  transition: height .06s linear;
+}
+.bn-mx .bn-side.bn-boost .bn-side-fill { background: var(--bn-accent-2); }
+.bn-mx .bn-side.bn-boost .bn-side-val { color: var(--bn-accent-2); }
+
+/* centre text (seek preview, zoom mode, speed...) */
+.bn-mx .bn-toast {
+  position: absolute;
+  left: 50%;
+  top: 30%;
+  z-index: 8;
+  transform: translate(-50%, -50%);
+  padding: 10px 22px;
+  border-radius: 14px;
+  background: rgba(16,16,20,.6);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  text-align: center;
+  pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity .18s ease, visibility 0s linear .18s;
+}
+.bn-mx .bn-toast.bn-vis {
+  opacity: 1;
+  visibility: visible;
+  transition: opacity .12s ease;
+  animation: bnFadeIn .16s ease;
+}
+.bn-mx .bn-toast-main {
+  font-size: 26px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  text-shadow: 0 1px 3px rgba(0,0,0,.5);
+}
+.bn-mx .bn-toast-sub {
+  display: none;
+  margin-top: 2px;
+  font-size: 14px;
+  color: rgba(255,255,255,.78);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.bn-mx .bn-toast.bn-has-sub .bn-toast-sub { display: block; }
+
+/* double-tap ripples */
+.bn-mx .bn-ripple {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 36%;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  background: rgba(255,255,255,.12);
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity .3s ease;
+}
+.bn-mx .bn-ripple-l { left: 0; border-radius: 0 50% 50% 0 / 0 50% 50% 0; padding-right: 6%; }
+.bn-mx .bn-ripple-r { right: 0; border-radius: 50% 0 0 50% / 50% 0 0 50%; padding-left: 6%; }
+.bn-mx .bn-ripple.bn-vis { opacity: 1; }
+.bn-mx .bn-ripple.bn-pulse .bn-ripple-arrows { animation: bnRipplePulse .35s ease; }
+.bn-mx .bn-ripple .bn-ic { width: 38px; height: 38px; }
+.bn-mx .bn-ripple-txt { font-size: 14px; font-weight: 600; text-shadow: 0 1px 2px rgba(0,0,0,.6); }
+
+/* lock mode: only the lock button, and only briefly after a tap */
+.bn-mx .bn-btn.bn-lock-only {
+  position: absolute;
+  left: 18px;
+  bottom: 22px;
+  z-index: 9;
+  width: 52px;
+  height: 52px;
+  background: rgba(16,16,20,.66);
+  color: var(--bn-accent-2);
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity .2s ease, visibility 0s linear .2s;
+}
+.bn-mx.bn-locked.bn-lock-flash .bn-btn.bn-lock-only {
+  opacity: 1;
+  visibility: visible;
+  transition: opacity .15s ease;
+}
+.bn-mx.bn-locked .bn-gest { cursor: default; }
+
+/* right-hand settings sheet */
+.bn-mx .bn-sheet {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 20;
+  width: 330px;
+  max-width: 82%;
+  box-sizing: border-box;
+  padding: 52px 18px 20px;
+  overflow-y: auto;
+  background: rgba(14,14,18,.93);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  box-shadow: -10px 0 30px rgba(0,0,0,.45);
+  transform: translateX(105%);
+  transition: transform .26s cubic-bezier(.2,.8,.2,1);
+  pointer-events: none;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255,255,255,.25) transparent;
+}
+.bn-mx.bn-sheet-open .bn-sheet {
+  transform: translateX(0);
+  pointer-events: auto;
+}
+.bn-mx .bn-sheet .bn-sheet-x { position: absolute; top: 8px; right: 8px; }
+.bn-mx .bn-sheet-h {
+  margin: 18px 4px 10px;
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 1.2px;
+  text-transform: uppercase;
+  color: rgba(255,255,255,.5);
+}
+.bn-mx .bn-sheet-h:first-of-type { margin-top: 4px; }
+.bn-mx .bn-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.bn-mx .bn-chip-opt {
+  appearance: none;
+  border: 1px solid rgba(255,255,255,.18);
+  background: rgba(255,255,255,.04);
+  color: #fff;
+  border-radius: 999px;
+  padding: 7px 13px;
+  font: 500 13px/1 Roboto, Arial, sans-serif;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  transition: background .15s ease, border-color .15s ease;
+}
+.bn-mx .bn-chip-opt:hover { background: rgba(255,255,255,.12); }
+.bn-mx .bn-chip-opt.bn-active { background: var(--bn-accent); border-color: var(--bn-accent); color: #fff; font-weight: 700; }
+.bn-mx .bn-item {
+  appearance: none;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border: 0;
+  background: transparent;
+  color: #fff;
+  text-align: left;
+  padding: 11px 12px;
+  border-radius: 10px;
+  font: 400 14px/1.2 Roboto, Arial, sans-serif;
+  cursor: pointer;
+  transition: background .12s ease;
+}
+.bn-mx .bn-item > span:first-child { flex: 1; }
+.bn-mx .bn-item:hover { background: rgba(255,255,255,.08); }
+.bn-mx .bn-item.bn-active { color: var(--bn-accent); font-weight: 500; }
+.bn-mx .bn-item .bn-ic { width: 20px; height: 20px; }
+.bn-mx .bn-item-note { color: rgba(255,255,255,.5); font-size: 12px; }
+
+/* small players (narrow webview) */
+@media (max-width: 640px) {
+  .bn-mx .bn-center { gap: 24px; }
+  .bn-mx .bn-center .bn-play { width: 64px; height: 64px; }
+  .bn-mx .bn-center .bn-play .bn-ic { width: 38px; height: 38px; }
+  .bn-mx .bn-title { font-size: 15px; }
+  .bn-mx .bn-side-track { height: 100px; }
+}
+
+/* ===== glass skin + no-native-flash (v3) ================================= */
+/* Hide YouTube's own controls the moment we are on a watch page, even before the MX overlay has mounted. */
+html.bn-cinema-on.bn-watch #movie_player .ytp-chrome-bottom,
+html.bn-cinema-on.bn-watch #movie_player .ytp-chrome-top,
+html.bn-cinema-on.bn-watch #movie_player .ytp-gradient-top,
+html.bn-cinema-on.bn-watch #movie_player .ytp-gradient-bottom,
+html.bn-cinema-on.bn-watch #movie_player .ytp-large-play-button,
+html.bn-cinema-on.bn-watch #movie_player .ytp-pause-overlay,
+html.bn-cinema-on.bn-watch #movie_player .ytp-ce-element,
+html.bn-cinema-on.bn-watch #movie_player .ytp-cards-teaser,
+html.bn-cinema-on.bn-watch #movie_player .ytp-watermark { display: none !important; }
+
+/* Almost no dark scrim: the video stays visible behind the controls. */
+.bn-mx .bn-scrim-top { height: 110px; background: linear-gradient(180deg, rgba(0,0,0,.28), rgba(0,0,0,0)); }
+.bn-mx .bn-scrim-bot { height: 150px; background: linear-gradient(0deg, rgba(0,0,0,.30), rgba(0,0,0,0)); }
+
+/* Floating frosted-glass panels */
+.bn-mx .bn-bottom {
+  left: 14px; right: 14px; bottom: 12px;
+  padding: 4px 14px 2px;
+  border-radius: 20px;
+  background: linear-gradient(180deg, rgba(255,255,255,.14), rgba(255,255,255,.05));
+  border: 1px solid rgba(255,255,255,.22);
+  box-shadow: 0 10px 34px rgba(0,0,0,.35), inset 0 1px 0 rgba(255,255,255,.28);
+  backdrop-filter: blur(22px) saturate(1.6);
+  -webkit-backdrop-filter: blur(22px) saturate(1.6);
+}
+.bn-mx .bn-top, .bn-mx .bn-topbar {
+  background: linear-gradient(180deg, rgba(255,255,255,.12), rgba(255,255,255,.03));
+  backdrop-filter: blur(16px) saturate(1.5);
+  -webkit-backdrop-filter: blur(16px) saturate(1.5);
+  border-bottom: 1px solid rgba(255,255,255,.14);
+}
+.bn-mx .bn-btn { color: #fff; filter: drop-shadow(0 1px 3px rgba(0,0,0,.55)); }
+.bn-mx .bn-btn:hover { background: rgba(255,255,255,.20); box-shadow: inset 0 0 0 1px rgba(255,255,255,.28); }
+.bn-mx .bn-center .bn-play {
+  background: rgba(255,255,255,.14);
+  border: 1px solid rgba(255,255,255,.34);
+  box-shadow: 0 8px 30px rgba(0,0,0,.4), inset 0 1px 0 rgba(255,255,255,.4);
+  backdrop-filter: blur(18px) saturate(1.6);
+  -webkit-backdrop-filter: blur(18px) saturate(1.6);
+}
+.bn-mx .bn-center .bn-play:hover { background: rgba(255,255,255,.24); }
+.bn-mx .bn-center .bn-skip { background: rgba(255,255,255,.10); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); border: 1px solid rgba(255,255,255,.22); }
+
+/* Progress bar: thicker, glowing, glass track */
+.bn-mx .bn-seek-track { height: 6px; background: rgba(255,255,255,.22); box-shadow: inset 0 1px 2px rgba(0,0,0,.35); border-radius: 6px; }
+.bn-mx .bn-seek:hover .bn-seek-track, .bn-mx .bn-seek.bn-drag .bn-seek-track { height: 9px; }
+.bn-mx .bn-seek-buf { background: rgba(255,255,255,.38); }
+.bn-mx .bn-seek-played { background: linear-gradient(90deg, var(--bn-accent), var(--bn-accent-2)); box-shadow: 0 0 12px rgba(47,140,255,.7); border-radius: 6px; }
+.bn-mx .bn-seek-thumb { width: 16px; height: 16px; margin-left: -8px; background: #fff; box-shadow: 0 0 0 4px rgba(47,140,255,.35), 0 2px 8px rgba(0,0,0,.5); }
+.bn-mx .bn-seek-tip { background: rgba(255,255,255,.16); border: 1px solid rgba(255,255,255,.26); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); }
+.bn-mx .bn-time { color: #fff; text-shadow: 0 1px 3px rgba(0,0,0,.8); }
+
+/* Menus / sheets: glass instead of near-opaque black */
+.bn-mx .bn-sheet { background: rgba(24,24,30,.55); backdrop-filter: blur(26px) saturate(1.6); -webkit-backdrop-filter: blur(26px) saturate(1.6); border-left: 1px solid rgba(255,255,255,.18); }
+.bn-mx .bn-side-track, .bn-mx .bn-toast { backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); background: rgba(255,255,255,.12); border: 1px solid rgba(255,255,255,.22); }

@@ -1,0 +1,38 @@
+Shwett Plus — Windows के लिए एक all-in-one application
+=====================================================
+
+GitHub repo का "Description" field (About) — यही paste करना:
+
+Shwett Plus — an all-in-one desktop application for Windows. All messengers in one
+place (WhatsApp, Telegram, Instagram, Gmail), all OTT apps in one place (Netflix,
+Prime Video, Hotstar, Zee5, SonyLIV, aha and 30+ more), IPTV in one place, plus
+YouTube, YouTube Music, online radio and offline music/video players — one window,
+one glass UI.
+
+------------------------------------------------------------
+SHORT VERSION (agar char limit ho, ~180 chars)
+------------------------------------------------------------
+All-in-one Windows app: every messenger, every OTT app, IPTV, YouTube, YouTube Music,
+radio and local music/video — all in one place with a premium glass UI.
+
+------------------------------------------------------------
+TOPICS / TAGS (GitHub repo settings me daalna)
+------------------------------------------------------------
+windows  electron  all-in-one  messenger  whatsapp  telegram  iptv  ott  youtube
+ytmusic  radio  music-player  video-player  hls  mpv  desktop-app  glass-ui
+hindi  india  stream
+
+------------------------------------------------------------
+SOCIAL PREVIEW TEXT (thoda bada, agar chahiye)
+------------------------------------------------------------
+Shwett Plus is a single Windows application that replaces a dozen.
+
+Chat with everyone — WhatsApp, Telegram, Instagram and Gmail — without switching apps.
+Watch IPTV with 900+ Indian channels, Jio TV, Airtel TV, and open 30+ OTT services
+(Netflix, Prime Video, Hotstar, Zee5, SonyLIV, aha, Hoichoi, SunNXT...). Enjoy YouTube
+and YouTube Music with a TV-style player, listen to 40+ Indian and international radio
+stations, or play your own music and video files from disk.
+
+Built with Electron, a local streaming engine (hls.js + mpegts.js + mpv) and a
+glassmorphism interface designed for desktop. One install, one window, everything in
+one place.

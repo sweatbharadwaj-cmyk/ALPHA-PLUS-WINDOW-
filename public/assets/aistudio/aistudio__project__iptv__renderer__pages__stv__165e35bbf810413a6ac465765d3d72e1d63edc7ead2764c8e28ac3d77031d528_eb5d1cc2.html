@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>S.TV — Shwett Plus</title>
+<link rel="stylesheet" href="common.css">
+</head>
+<body>
+<div class="app">
+  <div class="topbar">
+    <span class="title">📡 S.TV</span>
+    <span class="sub">Free public channels</span>
+    <span class="spacer"></span>
+    <button class="btn small" id="btn-ext" title="Open in hardware player (mpv)">🖥️ External</button>
+  </div>
+  <div class="main">
+    <div class="list-pane">
+      <div class="list-tools">
+        <input class="input" id="search" placeholder="Search 2500+ channels…">
+        <div class="chips" id="chips"></div>
+        <div class="muted" id="count" style="font-size:12px"></div>
+      </div>
+      <div class="list-scroll" id="list"></div>
+    </div>
+    <div class="player-pane">
+      <div class="player-head">
+        <span class="nowtitle" id="now-title">Select a channel</span>
+        <span class="nowepg" id="now-epg"></span>
+        <span class="spacer"></span>
+        <span class="muted" id="play-status" style="font-size:12px"></span>
+      </div>
+      <div class="video-wrap">
+        <video id="video" autoplay playsinline></video>
+        <div class="overlay-msg" id="overlay">Pick a channel to start watching.</div>
+      </div>
+    </div>
+  </div>
+</div>
+<script src="../js/shim.js"></script>
+<script src="common.js"></script>
+<script src="../vendor/hls.min.js"></script>
+<script src="../vendor/mpegts.js"></script>
+<script src="../js/player_engine.js"></script>
+<script src="chplayer.js"></script>
+<script src="stv.js"></script>
+</body>
+</html>

@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>IPTV — Shwett Plus</title>
+<link rel="stylesheet" href="common.css">
+</head>
+<body>
+<div class="app">
+  <div class="topbar">
+    <span class="title">📺 IPTV</span>
+    <span class="sub" id="acct-sub">Not connected</span>
+    <span class="spacer"></span>
+    <button class="btn small" id="btn-logout" style="display:none">Change account</button>
+  </div>
+
+  <!-- Login -->
+  <div class="login-wrap" id="login-view">
+    <div class="card">
+      <h2>Connect your IPTV</h2>
+      <div class="muted" style="font-size:12px">Xtream Codes account (server, username, password).</div>
+      <label class="lbl">Server URL</label>
+      <input class="input" id="in-server" placeholder="http://example.com:8080" autocomplete="off">
+      <label class="lbl">Username</label>
+      <input class="input" id="in-user" autocomplete="off">
+      <label class="lbl">Password</label>
+      <input class="input" id="in-pass" type="password" autocomplete="off">
+      <div style="margin-top:18px; display:flex; gap:10px">
+        <button class="btn primary" id="btn-connect" style="flex:1">Connect</button>
+      </div>
+      <div class="status muted" id="login-status"></div>
+    </div>
+  </div>
+
+  <!-- Main -->
+  <div class="main hidden" id="main-view">
+    <div class="list-pane">
+      <div class="list-tools">
+        <input class="input" id="search" placeholder="Search channels…">
+        <select class="input" id="category"><option value="All">All Categories</option></select>
+        <div class="muted" id="count" style="font-size:12px"></div>
+      </div>
+      <div class="list-scroll" id="list"></div>
+    </div>
+    <div class="player-pane">
+      <div class="player-head">
+        <span class="nowtitle" id="now-title">Select a channel</span>
+        <span class="nowepg" id="now-epg"></span>
+        <span class="spacer"></span>
+        <span class="muted" id="play-status" style="font-size:12px"></span>
+        <button class="btn small" id="btn-ext" title="Open in hardware player (mpv)">🖥️ External</button>
+      </div>
+      <div class="video-wrap">
+        <video id="video" autoplay playsinline></video>
+        <div class="overlay-msg" id="overlay">Pick a channel from the left to start watching.</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="../js/shim.js"></script>
+<script src="common.js"></script>
+<script src="../vendor/hls.min.js"></script>
+<script src="../vendor/mpegts.js"></script>
+<script src="../js/player_engine.js"></script>
+<script src="chplayer.js"></script>
+<script src="iptv.js"></script>
+</body>
+</html>

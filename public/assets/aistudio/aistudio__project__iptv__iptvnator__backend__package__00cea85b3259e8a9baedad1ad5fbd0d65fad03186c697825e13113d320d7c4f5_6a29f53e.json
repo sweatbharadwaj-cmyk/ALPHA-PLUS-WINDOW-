@@ -1,0 +1,22 @@
+{
+  "name": "web-backend",
+  "version": "0.0.1",
+  "dependencies": {
+    "@angular/common": "22.2.2",
+    "@angular/compiler": "22.2.2",
+    "@angular/core": "22.2.2",
+    "@noble/hashes": "2.3.0",
+    "axios": "1.21.0",
+    "better-sqlite3": "13.2.0",
+    "date-fns": "4.4.0",
+    "drizzle-orm": "0.45.4",
+    "epg-parser": "0.5.0",
+    "iptv-playlist-parser": "https://codeload.github.com/4gray/iptv-playlist-parser/tar.gz/d547b6be8a44431c85fbcbcdefb41f28c0dadf6d",
+    "ngx-indexed-db": "22.0.0",
+    "rxjs": "7.8.2",
+    "zone.js": "0.16.3"
+  },
+  "packageManager": "pnpm@10.33.0+sha512.10568bb4a6afb58c9eb3630da90cc9516417abebd3fabbe6739f0ae795728da1491e9db5a544c76ad8eb7570f5c4bb3d6c637b2cb41bfdcdb47fa823c8649319",
+  "main": "./main.cjs",
+  "type": "commonjs"
+}

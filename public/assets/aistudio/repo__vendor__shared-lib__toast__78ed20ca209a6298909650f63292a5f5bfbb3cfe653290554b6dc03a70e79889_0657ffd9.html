@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { background: transparent; overflow: hidden; }
+  body {
+    font-family: "Sora", "Segoe UI", system-ui, -apple-system, sans-serif;
+    -webkit-user-select: none; user-select: none;
+    padding: 28px; /* room for the card shadow (24px blur + 6px y-offset) inside the transparent window */
+  }
+
+  /* Theme tokens — light per mockup (warm white card, dark text), dark inverse.
+     The theme class is applied per-show from the payload (app's resolved theme). */
+  body.light {
+    /* 3D glass card (same look as the app's titlebar orbs). */
+    --card-bg: linear-gradient(160deg, rgba(255,255,255,0.96) 0%, rgba(236,244,255,0.9) 100%);
+    --card-bg-hover: linear-gradient(160deg, rgba(255,255,255,1) 0%, rgba(226,238,255,0.95) 100%);
+    --card-border: rgba(0, 170, 220, 0.45);
+    --title: #1c1c1e;
+    --muted: #6f6f74;
+    --close: #8e8e93;
+    --close-hover-bg: rgba(0, 0, 0, 0.06);
+    --shadow: 0 6px 24px rgba(0, 0, 0, 0.18);
+  }
+  body.dark {
+    --card-bg: linear-gradient(160deg, rgba(44,54,86,0.97) 0%, rgba(14,18,32,0.97) 100%);
+    --card-bg-hover: linear-gradient(160deg, rgba(52,64,100,0.98) 0%, rgba(18,24,42,0.98) 100%);
+    --card-border: rgba(0, 242, 254, 0.55);
+    --title: #f2f2f4;
+    --muted: #9b9ba1;
+    --close: #8e8e93;
+    --close-hover-bg: rgba(255, 255, 255, 0.09);
+    --shadow: 0 6px 24px rgba(0, 0, 0, 0.5);
+  }
+
+  .toast {
+    display: flex; flex-direction: column; justify-content: center;
+    width: 100%; height: 98px;
+    padding: 16px 18px;
+    background: var(--card-bg);
+    border: 1px solid var(--card-border);
+    border-radius: 18px;
+    box-shadow: var(--shadow), inset 0 1px 1px rgba(255,255,255,0.55), inset 0 -3px 8px rgba(0,0,0,0.18), 0 0 14px rgba(0,242,254,0.35);
+    cursor: pointer;
+    position: relative; overflow: hidden;
+  }
+  /* glossy top highlight */
+  .toast::before {
+    content: ''; position: absolute; left: 0; right: 0; top: 0; height: 45%;
+    background: linear-gradient(180deg, rgba(255,255,255,0.22), rgba(255,255,255,0));
+    pointer-events: none;
+  }
+  .toast:hover { background: var(--card-bg-hover); }
+  body.has-actions .toast { height: 144px; }
+
+  .main { display: flex; align-items: center; gap: 13px; }
+
+  .iconwrap { position: relative; flex: 0 0 52px; width: 52px; height: 52px; }
+  .icon {
+    width: 52px; height: 52px; border-radius: 12px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 22px; font-weight: 600; color: #fff;
+    background: #4f5bf5; overflow: hidden;
+  }
+  .icon img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .badge {
+    position: absolute; top: -6px; right: -6px;
+    min-width: 20px; height: 20px; padding: 0 5px;
+    border-radius: 10px;
+    background: #e5484d; color: #fff;
+    border: 2px solid var(--card-bg);
+    font-size: 11.5px; font-weight: 700; line-height: 16px;
+    display: flex; align-items: center; justify-content: center;
+  }
+
+  .text { flex: 1; min-width: 0; }
+  .title {
+    font-size: 15px; font-weight: 700; color: var(--title); line-height: 1.35;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .body {
+    font-size: 13.5px; font-weight: 400; color: var(--muted);
+    line-height: 1.4; margin-top: 3px;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+
+  .close {
+    flex: 0 0 auto; width: 28px; height: 28px; border-radius: 8px;
+    display: flex; align-items: center; justify-content: center;
+    color: var(--close); font-size: 14px; line-height: 1;
+  }
+  .close:hover { background: var(--close-hover-bg); color: var(--title); }
+
+  /* Optional actions row (PDF toast). Buttons match the card's rounded
+     language; the primary uses the app accent, the secondary stays neutral. */
+  .actions { display: none; gap: 10px; margin-top: 12px; }
+  body.has-actions .actions { display: flex; }
+  .btn {
+    flex: 1; height: 38px; border-radius: 10px; border: none;
+    font-family: inherit; font-size: 13.5px; font-weight: 600;
+    cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .btn.primary { background: var(--toast-accent, #d93025); color: #fff; }
+  .btn.primary:hover { filter: brightness(1.08); }
+  body.light .btn.secondary { background: #fff; color: #1c1c1e; border: 1px solid rgba(0, 0, 0, 0.14); }
+  body.light .btn.secondary:hover { background: #f5f4f1; }
+  body.dark .btn.secondary { background: #2a2a2e; color: #f2f2f4; border: 1px solid rgba(255, 255, 255, 0.14); }
+  body.dark .btn.secondary:hover { background: #333338; }
+</style>
+</head>
+<body class="dark">
+  <div class="toast" id="toast">
+    <div class="main">
+      <div class="iconwrap">
+        <div class="icon" id="icon"></div>
+        <div class="badge" id="badge" style="display:none"></div>
+      </div>
+      <div class="text">
+        <div class="title" id="title"></div>
+        <div class="body" id="body"></div>
+      </div>
+      <div class="close" id="close">&#10005;</div>
+    </div>
+    <div class="actions" id="actions"></div>
+  </div>
+<script>
+  // App font (Sora), path handed over by main via the ?font= query param.
+  (function () {
+    try {
+      const fontUrl = new URLSearchParams(location.search).get("font");
+      if (fontUrl) {
+        const st = document.createElement("style");
+        st.textContent =
+          "@font-face { font-family: 'Sora'; font-style: normal; " +
+          "font-weight: 100 800; src: url('" + fontUrl + "') format('woff2'); }";
+        document.head.appendChild(st);
+      }
+    } catch { /* system font fallback */ }
+  })();
+
+  let currentAccountId = null;
+  let currentActions = [];
+  let currentCtx = null;
+
+  // Red rounded "document" glyph for the PDF toast — inline so the window
+  // needs no external assets.
+  const PDF_ICON_SVG =
+    '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" ' +
+    'stroke-linecap="round" stroke-linejoin="round">' +
+    '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>' +
+    '<polyline points="14 2 14 8 20 8"/><line x1="9" y1="13" x2="15" y2="13"/>' +
+    '<line x1="9" y1="17" x2="13" y2="17"/></svg>';
+
+  window.mmToast.onShow((p) => {
+    currentAccountId = (p && p.accountId) || null;
+    currentActions = (p && Array.isArray(p.actions)) ? p.actions : [];
+    currentCtx = (p && p.ctx) || null;
+    const theme = (p && p.theme) === "light" ? "light" : "dark";
+    document.body.className = theme + (currentActions.length ? " has-actions" : "");
+    document.body.style.setProperty("--toast-accent", (p && p.accent) || "#d93025");
+    document.getElementById("title").textContent = (p && p.title) || "";
+    document.getElementById("body").textContent = (p && p.body) || "";
+
+    const actionsEl = document.getElementById("actions");
+    actionsEl.innerHTML = "";
+    for (const a of currentActions) {
+      const btn = document.createElement("button");
+      btn.className = "btn " + (a.primary ? "primary" : "secondary");
+      btn.textContent = a.label || "";
+      btn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        window.mmToast.action(a.id, currentCtx);
+      });
+      actionsEl.appendChild(btn);
+    }
+
+    const badge = document.getElementById("badge");
+    const count = (p && p.count) || 0;
+    if (count > 0) {
+      badge.textContent = count > 99 ? "99+" : String(count);
+      badge.style.display = "flex";
+    } else {
+      badge.style.display = "none";
+    }
+
+    const icon = document.getElementById("icon");
+    icon.innerHTML = "";
+    icon.style.background = (p && p.color) || (p && p.accent) || "#d93025";
+    if (p && p.icon === "pdf") {
+      icon.style.background = "#e0443e";
+      icon.innerHTML = PDF_ICON_SVG;
+    } else if (p && p.iconDataUrl) {
+      // Rasterized icons carry their own white tile — no accent bleed-through.
+      icon.style.background = "#fff";
+      const img = document.createElement("img");
+      img.src = p.iconDataUrl;
+      icon.appendChild(img);
+    } else {
+      // monogram fallback from the account name
+      const n = ((p && p.name) || "?").trim();
+      icon.textContent = (n[0] || "?").toUpperCase();
+    }
+  });
+
+  document.getElementById("toast").addEventListener("click", (e) => {
+    if (e.target.closest("#close") || e.target.closest(".btn")) return;
+    // Actionable toasts: clicking the card runs the primary action.
+    if (currentActions.length) {
+      const primary = currentActions.find((a) => a.primary) || currentActions[0];
+      window.mmToast.action(primary.id, currentCtx);
+      return;
+    }
+    window.mmToast.clicked(currentAccountId);
+  });
+  document.getElementById("close").addEventListener("click", (e) => {
+    e.stopPropagation();
+    window.mmToast.close();
+  });
+
+  window.mmToast.ready();
+</script>
+</body>
+</html>
