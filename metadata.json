@@ -1,6 +1,6 @@
 {
-  "name": "",
-  "description": "",
+  "name": "Shwett Plus — S.TV+ Preview",
+  "description": "Interactive web preview of Shwett Plus (S.TV+): live weather bar, 10 glossy orb modules, IPTV, Jio TV, Airtel TV, S.OTT, S.Music, YT TV, Radio & Music, offline players, and 24 dynamic themes.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }
