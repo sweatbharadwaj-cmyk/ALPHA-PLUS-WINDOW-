@@ -7,9 +7,12 @@
   },
   "files": [
     "dist/**/*",
-    "electron/**/*"
+    "electron/**/*",
+    "public/icon.png",
+    "public/icon.ico"
   ],
   "win": {
+    "icon": "public/icon.ico",
     "target": [
       {
         "target": "nsis",
@@ -25,6 +28,10 @@
     "oneClick": false,
     "allowToChangeInstallationDirectory": true,
     "createDesktopShortcut": true,
-    "createStartMenuShortcut": true
+    "createStartMenuShortcut": true,
+    "shortcutName": "Alpha +",
+    "installerIcon": "public/icon.ico",
+    "uninstallerIcon": "public/icon.ico",
+    "installerHeaderIcon": "public/icon.ico"
   }
 }

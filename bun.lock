@@ -18,6 +18,7 @@
         "mpegts.js": "^1.8.2",
         "react": "^19.0.1",
         "react-dom": "^19.0.1",
+        "shaka-player": "^5.3.8",
         "vite": "^8.3.0",
       },
       "devDependencies": {
@@ -855,6 +856,8 @@
     "setimmediate": ["setimmediate@1.0.5", "", {}, "sha512-MATJdZp8sLqDl/68LfQmbP8zKPLQNV6BIZoIgrscFDQ+RsvK/BxeDQOgyxKKoh0y/8h3BqVFnCqQ/gd+reiIXA=="],
 
     "setprototypeof": ["setprototypeof@1.2.0", "", {}, "sha512-E5LDX7Wrp85Kil5bhZv46j8jOeboKq5JMmYM3gVGdGH8xFpPWXUMsNrlODCrkoxMEeNi/XZIwuRvY4XNwYMJpw=="],
+
+    "shaka-player": ["shaka-player@5.3.8", "", {}, "sha512-P+6ypXX+xNJYLEB4JdZuivqnqwxkTqZ4y+LM5UoUr9Yam1t/P9OC0/aMA0o3xWwNFLXbu6Y0NkDbbs/+Tb3I2w=="],
 
     "shebang-command": ["shebang-command@2.0.0", "", { "dependencies": { "shebang-regex": "^3.0.0" } }, "sha512-kHxr2zZpYtdmrN1qDjrrX/Z1rR1kG8Dx+gkpK1G4eXmvXswmcE1hTWBWYUzlraYw1/yZp6YuDY77YtvbN0dmDA=="],
 

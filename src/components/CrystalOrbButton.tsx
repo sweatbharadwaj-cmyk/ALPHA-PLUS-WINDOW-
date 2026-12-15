@@ -18,6 +18,8 @@ export interface CrystalOrbButtonProps {
   testId?: string;
   className?: string;
   type?: 'button' | 'submit';
+  /** Pure transparent optical 3D water-droplet glass style (always true) */
+  waterDrop?: boolean;
 }
 
 const SIZE_MAP = {
@@ -28,8 +30,9 @@ const SIZE_MAP = {
 } as const;
 
 /**
- * 360° Round 3D Crystal Orb Button — ZERO capsule pills!
- * Iridescent conic crystal rim + frosted translucent dome + optical top specular arc.
+ * 100% Pure Transparent 3D Optical Water-Drop Crystal Orb Button:
+ * - Zero solid colored paint or dark interior slabs in idle OR active states
+ * - Matches the exact Menu Orb / Music Widget water-drop crystal glass finish
  */
 export const CrystalOrbButton: React.FC<CrystalOrbButtonProps> = ({
   icon,
@@ -37,9 +40,6 @@ export const CrystalOrbButton: React.FC<CrystalOrbButtonProps> = ({
   active = false,
   disabled = false,
   size = 'md',
-  accent,
-  accentSecondary,
-  theme,
   badge,
   badgeDot = false,
   onClick,
@@ -49,15 +49,13 @@ export const CrystalOrbButton: React.FC<CrystalOrbButtonProps> = ({
   className = '',
   type = 'button',
 }) => {
-  const c1 = accent || theme?.accent || '#38bdf8';
-  const c2 = accentSecondary || theme?.accentSecondary || '#c084fc';
-  const glow = theme?.accentGlow || `${c1}99`;
-  const activeBg =
-    theme?.orbActive ||
-    `linear-gradient(145deg, ${c1}58 0%, ${c2}44 55%, rgba(6,10,28,0.34) 100%)`;
-  const idleBg =
-    theme?.orbIdle ||
-    `linear-gradient(150deg, rgba(255,255,255,0.16) 0%, rgba(255,255,255,0.04) 52%, rgba(6,10,28,0.28) 100%)`;
+  const outerRimBg = active
+    ? 'conic-gradient(from 215deg, rgba(255,255,255,1) 0deg, rgba(255,255,255,0.72) 90deg, rgba(255,255,255,1) 180deg, rgba(255,255,255,0.72) 270deg, rgba(255,255,255,1) 360deg)'
+    : 'conic-gradient(from 200deg, rgba(255,255,255,0.88) 0deg, rgba(255,255,255,0.28) 90deg, rgba(255,255,255,0.70) 185deg, rgba(255,255,255,0.24) 280deg, rgba(255,255,255,0.88) 360deg)';
+
+  const innerBg = active
+    ? 'linear-gradient(180deg, rgba(255,255,255,0.34) 0%, rgba(255,255,255,0.08) 48%, rgba(0,0,0,0.28) 100%)'
+    : 'linear-gradient(180deg, rgba(255,255,255,0.22) 0%, rgba(0,0,0,0.14) 48%, rgba(0,0,0,0.40) 100%)';
 
   return (
     <button
@@ -72,47 +70,62 @@ export const CrystalOrbButton: React.FC<CrystalOrbButtonProps> = ({
     >
       <span
         style={{
-          background: active
-            ? `conic-gradient(from 215deg, rgba(255,255,255,0.96) 0deg, ${c1} 75deg, rgba(255,255,255,0.9) 155deg, ${c2} 250deg, rgba(255,255,255,0.96) 360deg)`
-            : `conic-gradient(from 210deg, rgba(255,255,255,0.82) 0deg, ${c1}88 95deg, rgba(255,255,255,0.38) 190deg, ${c2}88 285deg, rgba(255,255,255,0.82) 360deg)`,
-          padding: active ? '1.8px' : '1.4px',
+          background: outerRimBg,
+          padding: active ? '1.65px' : '1.3px',
           boxShadow: active
-            ? `0 10px 24px -5px rgba(0,0,0,0.48), 0 0 20px -3px ${glow}`
-            : `0 8px 18px -6px rgba(0,0,0,0.40), 0 0 10px -4px ${glow}`,
+            ? '0 10px 24px -5px rgba(0,0,0,0.44), 0 0 18px -2px rgba(255,255,255,0.52), inset 0 1px 2px rgba(255,255,255,0.98)'
+            : '0 8px 18px -5px rgba(0,0,0,0.38), 0 1px 4px rgba(255,255,255,0.16), inset 0 1px 1.5px rgba(255,255,255,0.88)',
+          transitionTimingFunction: 'cubic-bezier(0.16, 1, 0.3, 1)',
         }}
-        className={`relative ${SIZE_MAP[size]} rounded-full flex items-center justify-center transition-all duration-200 group-hover:scale-108 group-active:scale-95 ${
-          active ? 'scale-[1.06]' : ''
+        className={`relative ${SIZE_MAP[size]} rounded-full flex items-center justify-center transition-all duration-150 group-hover:scale-[1.09] group-hover:brightness-110 group-active:scale-[0.92] group-active:translate-y-[0.5px] group-focus-visible:ring-2 group-focus-visible:ring-white/90 ${
+          active ? 'scale-[1.05]' : ''
         }`}
       >
         <span
           style={{
-            background: active ? activeBg : idleBg,
-            backdropFilter: 'blur(18px) saturate(165%)',
-            WebkitBackdropFilter: 'blur(18px) saturate(165%)',
+            background: innerBg,
+            backdropFilter: 'blur(6px) saturate(145%)',
+            WebkitBackdropFilter: 'blur(6px) saturate(145%)',
             boxShadow: active
-              ? 'inset 0 1.5px 2.5px rgba(255,255,255,0.82), inset 0 -2px 5px rgba(0,0,0,0.28)'
-              : 'inset 0 1.2px 2px rgba(255,255,255,0.62), inset 0 -2px 4px rgba(0,0,0,0.24)',
+              ? 'inset 0 2.5px 5px rgba(255,255,255,0.92), inset 0 -3px 6px rgba(255,255,255,0.22)'
+              : 'inset 0 2.5px 5px rgba(255,255,255,0.78), inset 0 -3px 6px rgba(255,255,255,0.14)',
           }}
           className="relative w-full h-full rounded-full flex items-center justify-center overflow-hidden text-white"
         >
-          {/* Crisp top glass rim reflection (no milky haze) */}
+          {/* Curved upper dewdrop meniscus specular dome */}
           <span
             aria-hidden="true"
-            className="pointer-events-none absolute top-[1.5px] inset-x-[22%] h-[18%] rounded-full"
+            className="pointer-events-none absolute top-[2px] inset-x-[15%] h-[32%] rounded-full"
             style={{
               background:
-                'radial-gradient(ellipse 65% 80% at 50% 10%, rgba(255,255,255,0.68) 0%, rgba(255,255,255,0) 100%)',
+                'radial-gradient(ellipse 74% 88% at 46% 12%, rgba(255,255,255,0.86) 0%, rgba(255,255,255,0.16) 56%, rgba(255,255,255,0) 100%)',
             }}
           />
-          <span className="relative z-10 flex items-center justify-center drop-shadow-[0_1px_4px_rgba(0,0,0,0.7)]">
+          {/* Signature 3D water-drop pinpoint specular light bead */}
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute top-[14%] left-[19%] w-[18%] h-[11%] rounded-full -rotate-[28deg]"
+            style={{
+              background: 'rgba(255,255,255,0.94)',
+              boxShadow: '0 0 4px rgba(255,255,255,0.9)',
+            }}
+          />
+          {/* Bottom internal water-droplet caustic bounce */}
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute bottom-[2px] inset-x-[20%] h-[22%] rounded-full"
+            style={{
+              background:
+                'radial-gradient(ellipse 72% 90% at 50% 95%, rgba(255,255,255,0.62) 0%, rgba(255,255,255,0.10) 60%, transparent 100%)',
+            }}
+          />
+          <span className="relative z-10 flex items-center justify-center drop-shadow-[0_2px_6px_rgba(0,0,0,0.88)] transition-transform duration-150 group-hover:scale-105">
             {icon}
           </span>
         </span>
 
         {badge !== undefined && badge !== '' && (
-          <span
-            className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full text-[9.5px] font-black text-slate-950 bg-gradient-to-br from-white via-amber-200 to-amber-400 border border-white flex items-center justify-center shadow-[0_2px_8px_rgba(0,0,0,0.35)] tabular-nums"
-          >
+          <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full text-[9.5px] font-black text-white crystal-orb flex items-center justify-center tabular-nums">
             {badge}
           </span>
         )}
@@ -120,7 +133,7 @@ export const CrystalOrbButton: React.FC<CrystalOrbButtonProps> = ({
         {badgeDot && badge === undefined && (
           <span
             aria-hidden="true"
-            className="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-amber-300 border border-white shadow-[0_0_8px_rgba(253,224,71,0.95)]"
+            className="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-white border border-white/90 shadow-[0_0_8px_rgba(255,255,255,0.95)]"
           />
         )}
       </span>
@@ -130,7 +143,7 @@ export const CrystalOrbButton: React.FC<CrystalOrbButtonProps> = ({
           className={`text-[10px] font-extrabold tracking-wide leading-none whitespace-nowrap transition-colors ${
             active ? 'text-white' : 'text-white/90 group-hover:text-white'
           }`}
-          style={{ textShadow: '0 1px 6px rgba(0,0,0,0.82)' }}
+          style={{ textShadow: '0 1.5px 7px rgba(0,0,0,0.88)' }}
         >
           {label}
         </span>
@@ -157,7 +170,7 @@ const HEX_CLIP =
   'polygon(11px 0%, calc(100% - 11px) 0%, 100% 50%, calc(100% - 11px) 100%, 11px 100%, 0% 50%)';
 
 /**
- * 3D Faceted Clear Optical Glass Hex-Gem Selector
+ * 100% Pure Transparent Faceted Optical Glass Hex-Gem Selector
  */
 export const CrystalHexGem: React.FC<CrystalHexGemProps> = ({
   label,
@@ -165,18 +178,13 @@ export const CrystalHexGem: React.FC<CrystalHexGemProps> = ({
   icon,
   active = false,
   disabled = false,
-  accent,
-  accentSecondary,
-  theme,
   onClick,
   testId,
   ariaLabel,
 }) => {
-  const c1 = accent || theme?.accent || '#38bdf8';
-  const c2 = accentSecondary || theme?.accentSecondary || '#c084fc';
   const innerBg = active
-    ? `linear-gradient(145deg, ${c1}58 0%, ${c2}40 58%, rgba(6,10,28,0.42) 100%)`
-    : 'linear-gradient(160deg, rgba(255,255,255,0.12) 0%, rgba(255,255,255,0.03) 50%, rgba(6,10,28,0.34) 100%)';
+    ? 'linear-gradient(180deg, rgba(255,255,255,0.34) 0%, rgba(255,255,255,0.08) 48%, rgba(0,0,0,0.28) 100%)'
+    : 'linear-gradient(180deg, rgba(255,255,255,0.20) 0%, rgba(0,0,0,0.14) 48%, rgba(0,0,0,0.40) 100%)';
 
   return (
     <button
@@ -189,55 +197,186 @@ export const CrystalHexGem: React.FC<CrystalHexGemProps> = ({
       className="group relative shrink-0 cursor-pointer disabled:opacity-45 transition-transform duration-200 hover:scale-[1.04] active:scale-95 focus-visible:outline-none select-none"
       style={{
         filter: active
-          ? `drop-shadow(0 8px 18px ${c1}66)`
-          : 'drop-shadow(0 4px 12px rgba(0,0,0,0.45))',
+          ? 'drop-shadow(0 10px 22px rgba(255,255,255,0.36)) drop-shadow(0 6px 14px rgba(0,0,0,0.58))'
+          : 'drop-shadow(0 8px 16px rgba(0,0,0,0.52))',
       }}
     >
-      {/* Outer crystalline faceted bevel */}
       <span
-        className="block p-[1.5px]"
+        className="block p-[1.8px]"
         style={{
           clipPath: HEX_CLIP,
           background: active
-            ? `linear-gradient(125deg, #FFFFFF 0%, ${c1} 45%, #FFFFFF 75%, ${c2} 100%)`
-            : 'linear-gradient(125deg, rgba(255,255,255,0.75) 0%, rgba(255,255,255,0.22) 50%, rgba(255,255,255,0.68) 100%)',
+            ? 'linear-gradient(135deg, #FFFFFF 0%, rgba(255,255,255,0.92) 50%, #FFFFFF 100%)'
+            : 'linear-gradient(135deg, rgba(255,255,255,0.98) 0%, rgba(255,255,255,0.72) 50%, rgba(255,255,255,0.96) 100%)',
         }}
       >
-        {/* Inner translucent clear optical glass chamber */}
         <span
           className="relative flex items-center gap-1.5 px-4 py-1.5 text-[11px] font-black tracking-wide text-white whitespace-nowrap overflow-hidden"
           style={{
             clipPath: HEX_CLIP,
             background: innerBg,
-            backdropFilter: 'blur(18px) saturate(165%)',
-            WebkitBackdropFilter: 'blur(18px) saturate(165%)',
+            backdropFilter: 'blur(12px) saturate(175%)',
+            WebkitBackdropFilter: 'blur(12px) saturate(175%)',
             boxShadow: active
-              ? 'inset 0 1.2px 2px rgba(255,255,255,0.72), inset 0 -2px 5px rgba(0,0,0,0.34)'
-              : 'inset 0 1px 2px rgba(255,255,255,0.42), inset 0 -2px 4px rgba(0,0,0,0.28)',
+              ? 'inset 0 2px 3px rgba(255,255,255,0.98), inset 0 -2px 5px rgba(255,255,255,0.48)'
+              : 'inset 0 1.8px 2.5px rgba(255,255,255,0.96), inset 0 -2px 5px rgba(255,255,255,0.38)',
           }}
         >
-          {/* Thin top specular glass edge */}
+          {/* Upper curved YT-TV glossy specular capsule */}
           <span
             aria-hidden="true"
-            className="pointer-events-none absolute top-[1px] inset-x-4 h-[1.5px]"
+            className="pointer-events-none absolute top-[2px] inset-x-2.5 h-[50%] rounded-full"
             style={{
-              background:
-                'linear-gradient(90deg, rgba(255,255,255,0) 0%, rgba(255,255,255,0.72) 50%, rgba(255,255,255,0) 100%)',
+              background: active
+                ? 'linear-gradient(180deg, rgba(255,255,255,0.88) 0%, rgba(255,255,255,0.38) 55%, rgba(255,255,255,0.03) 100%)'
+                : 'linear-gradient(180deg, rgba(255,255,255,0.84) 0%, rgba(255,255,255,0.34) 55%, rgba(255,255,255,0.02) 100%)',
             }}
           />
-          {icon && <span className="relative z-10 flex items-center drop-shadow-[0_1px_3px_rgba(0,0,0,0.7)]">{icon}</span>}
+          {/* Bottom white crystal caustic streak */}
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute bottom-0 inset-x-3 h-[2px] rounded-full"
+            style={{
+              background:
+                'linear-gradient(90deg, rgba(255,255,255,0) 0%, rgba(255,255,255,1) 50%, rgba(255,255,255,0) 100%)',
+              boxShadow: '0 0 8px rgba(255,255,255,0.92)',
+            }}
+          />
+          {icon && (
+            <span className="relative z-10 flex items-center drop-shadow-[0_1px_3px_rgba(0,0,0,0.7)]">
+              {icon}
+            </span>
+          )}
           <span className="relative z-10" style={{ textShadow: '0 1px 5px rgba(0,0,0,0.78)' }}>
             {label}
           </span>
           {count !== undefined && (
             <span
-              className="relative z-10 text-[10px] font-black text-amber-200 tabular-nums"
+              className="relative z-10 text-[10px] font-black text-white/90 tabular-nums"
               style={{ textShadow: '0 1px 5px rgba(0,0,0,0.85)' }}
             >
               {count}
             </span>
           )}
         </span>
+      </span>
+    </button>
+  );
+};
+
+export interface CrystalRoundPillProps {
+  label: string;
+  count?: string | number;
+  icon?: React.ReactNode;
+  active?: boolean;
+  disabled?: boolean;
+  size?: 'xs' | 'sm' | 'md';
+  accent?: string;
+  accentSecondary?: string;
+  theme?: CrystalTheme500;
+  onClick?: (e: React.MouseEvent<HTMLButtonElement>) => void;
+  testId?: string;
+  ariaLabel?: string;
+  title?: string;
+  className?: string;
+}
+
+/**
+ * 100% Pure Transparent Rounded-Full Water-Drop Crystal Glass Pill:
+ * Zero solid color fill or tinted bleed in idle or active states.
+ */
+export const CrystalRoundPill: React.FC<CrystalRoundPillProps> = ({
+  label,
+  count,
+  icon,
+  active = false,
+  disabled = false,
+  size = 'sm',
+  onClick,
+  testId,
+  ariaLabel,
+  title,
+  className = '',
+}) => {
+  const sizePad =
+    size === 'xs'
+      ? 'px-3 py-1 text-[10.5px] gap-1.5'
+      : size === 'md'
+      ? 'px-4.5 py-2 text-xs gap-2'
+      : 'px-3.5 py-1.5 text-[11px] gap-1.5';
+
+  const innerBg = active
+    ? 'linear-gradient(180deg, rgba(255,255,255,0.34) 0%, rgba(255,255,255,0.08) 48%, rgba(0,0,0,0.28) 100%)'
+    : 'linear-gradient(180deg, rgba(255,255,255,0.20) 0%, rgba(0,0,0,0.14) 48%, rgba(0,0,0,0.40) 100%)';
+
+  return (
+    <button
+      type="button"
+      disabled={disabled}
+      data-testid={testId}
+      aria-label={ariaLabel || label}
+      aria-pressed={active || undefined}
+      title={title || ariaLabel || label}
+      onClick={onClick}
+      className={`group relative inline-flex items-center justify-center rounded-full shrink-0 cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed transition-all duration-150 hover:scale-[1.05] hover:brightness-110 active:scale-[0.94] active:translate-y-[0.5px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/85 select-none ${className}`}
+      style={{
+        padding: active ? '1.85px' : '1.75px',
+        background: active
+          ? 'linear-gradient(135deg, #FFFFFF 0%, rgba(255,255,255,0.92) 50%, #FFFFFF 100%)'
+          : 'linear-gradient(135deg, rgba(255,255,255,0.98) 0%, rgba(255,255,255,0.72) 50%, rgba(255,255,255,0.96) 100%)',
+        boxShadow: active
+          ? '0 12px 26px -6px rgba(0,0,0,0.62), 0 0 24px -2px rgba(255,255,255,0.64)'
+          : '0 10px 22px -6px rgba(0,0,0,0.56), 0 2px 10px -2px rgba(255,255,255,0.26)',
+        transitionTimingFunction: 'cubic-bezier(0.16, 1, 0.3, 1)',
+      }}
+    >
+      <span
+        className={`relative flex items-center justify-center rounded-full font-extrabold tracking-wide text-white whitespace-nowrap overflow-hidden ${sizePad}`}
+        style={{
+          background: innerBg,
+          backdropFilter: 'blur(12px) saturate(175%)',
+          WebkitBackdropFilter: 'blur(12px) saturate(175%)',
+          boxShadow: active
+            ? 'inset 0 2px 3px rgba(255,255,255,0.98), inset 0 -2px 6px rgba(255,255,255,0.48)'
+            : 'inset 0 1.8px 2.5px rgba(255,255,255,0.96), inset 0 -2px 5px rgba(255,255,255,0.38)',
+        }}
+      >
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute top-[2px] inset-x-[4px] h-[50%] rounded-full"
+          style={{
+            background: active
+              ? 'linear-gradient(180deg, rgba(255,255,255,0.88) 0%, rgba(255,255,255,0.38) 55%, rgba(255,255,255,0.03) 100%)'
+              : 'linear-gradient(180deg, rgba(255,255,255,0.84) 0%, rgba(255,255,255,0.34) 55%, rgba(255,255,255,0.02) 100%)',
+          }}
+        />
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute bottom-0 inset-x-[12%] h-[2px] rounded-full"
+          style={{
+            background: 'linear-gradient(90deg, transparent, rgba(255,255,255,1), transparent)',
+            boxShadow: '0 0 8px rgba(255,255,255,0.92)',
+          }}
+        />
+        {icon && (
+          <span className="relative z-10 flex items-center drop-shadow-[0_1px_4px_rgba(0,0,0,0.82)]">
+            {icon}
+          </span>
+        )}
+        <span
+          className="relative z-10 leading-none"
+          style={{ textShadow: '0 1.5px 6px rgba(0,0,0,0.88)' }}
+        >
+          {label}
+        </span>
+        {count !== undefined && count !== '' && (
+          <span
+            className="relative z-10 text-[10px] font-black text-white/90 tabular-nums leading-none"
+            style={{ textShadow: '0 1px 5px rgba(0,0,0,0.88)' }}
+          >
+            {count}
+          </span>
+        )}
       </span>
     </button>
   );

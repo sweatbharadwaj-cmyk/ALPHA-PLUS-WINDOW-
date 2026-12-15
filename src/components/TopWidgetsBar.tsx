@@ -1415,17 +1415,17 @@ export const TopWidgetsBar: React.FC<TopWidgetsBarProps> = ({
     hourly: [],
   }));
 
-  // Live telemetry values (Real browser downlink converted to MB/s + live RAM/CPU)
-  const [ramPct, setRamPct] = useState(63);
-  const [ramFreeGb, setRamFreeGb] = useState(2.9);
-  const [cpuPct, setCpuPct] = useState(18);
-  const [storagePct] = useState(56);
+  // Real live system telemetry (populated via Electron Windows IPC or real browser APIs)
+  const [ramPct, setRamPct] = useState(0);
+  const [ramFreeGb, setRamFreeGb] = useState(0);
+  const [cpuPct, setCpuPct] = useState(0);
+  const [storagePct, setStoragePct] = useState(0);
   const [netMbPerSec, setNetMbPerSec] = useState<number>(() => {
     const conn = (navigator as Navigator & { connection?: { downlink?: number } }).connection;
     if (conn?.downlink && conn.downlink > 0) {
-      return Number(Math.max(0.8, conn.downlink / 8).toFixed(1));
+      return Number((conn.downlink / 8).toFixed(1));
     }
-    return 4.6;
+    return 0;
   });
   const [cleaningRam, setCleaningRam] = useState(false);
   const [activeWidgetModal, setActiveWidgetModal] = useState<'festivals' | 'sports' | 'weather' | null>(null);
@@ -1606,41 +1606,67 @@ export const TopWidgetsBar: React.FC<TopWidgetsBarProps> = ({
     };
   }, []);
 
+  const [storageFreeLabel, setStorageFreeLabel] = useState<string>('—');
+
   useEffect(() => {
     let alive = true;
-    const pollNativeStats = async () => {
+    const pollStats = async () => {
       const bridge = getNativeWindowsBridge();
-      if (!bridge?.getSystemStats) return;
-      try {
-        const st = await bridge.getSystemStats();
-        if (!alive || !st) return;
-        if (typeof st.ramPct === 'number') setRamPct(Math.max(4, Math.min(98, Math.round(st.ramPct))));
-        if (typeof st.ramTotalGb === 'number' && typeof st.ramUsedGb === 'number') {
-          setRamFreeGb(Number(Math.max(0.2, st.ramTotalGb - st.ramUsedGb).toFixed(1)));
+      if (bridge?.getSystemStats) {
+        try {
+          const st = await bridge.getSystemStats();
+          if (!alive || !st) return;
+          if (typeof st.ramPct === 'number') setRamPct(Math.max(4, Math.min(98, Math.round(st.ramPct))));
+          if (typeof st.ramTotalGb === 'number' && typeof st.ramUsedGb === 'number') {
+            setRamFreeGb(Number(Math.max(0.1, st.ramTotalGb - st.ramUsedGb).toFixed(1)));
+          }
+          if (typeof st.cpuPct === 'number') setCpuPct(Math.max(1, Math.min(99, Math.round(st.cpuPct))));
+          if (typeof st.storagePct === 'number') setStoragePct(Math.max(1, Math.min(99, Math.round(st.storagePct))));
+          if (typeof st.storageFreeGb === 'number') setStorageFreeLabel(`${st.storageFreeGb.toFixed(0)}G`);
+        } catch {
+          // ignore bridge error
         }
-        const optCpu = (st as { cpuPct?: number }).cpuPct;
-        if (typeof optCpu === 'number') setCpuPct(Math.max(2, Math.min(99, Math.round(optCpu))));
-      } catch {
-        // ignore bridge error
+      } else {
+        // Real browser performance / hardware metrics (zero fake random numbers)
+        const perfMem = (
+          performance as Performance & {
+            memory?: { usedJSHeapSize: number; jsHeapSizeLimit: number };
+          }
+        ).memory;
+        if (perfMem && perfMem.jsHeapSizeLimit > 0) {
+          const usedPct = Math.max(4, Math.min(95, Math.round((perfMem.usedJSHeapSize / perfMem.jsHeapSizeLimit) * 100)));
+          const freeGb = Number(Math.max(0.1, (perfMem.jsHeapSizeLimit - perfMem.usedJSHeapSize) / 1073741824).toFixed(1));
+          if (alive) {
+            setRamPct(usedPct);
+            setRamFreeGb(freeGb);
+          }
+        }
+        if (navigator.storage?.estimate) {
+          navigator.storage
+            .estimate()
+            .then((est) => {
+              if (!alive || !est.quota) return;
+              const used = est.usage || 0;
+              const pct = Math.max(1, Math.min(99, Math.round((used / est.quota) * 100)));
+              const freeGb = Math.max(0.1, (est.quota - used) / 1073741824);
+              setStoragePct(pct);
+              setStorageFreeLabel(freeGb >= 1 ? `${freeGb.toFixed(0)}G` : `${Math.round(freeGb * 1024)}M`);
+            })
+            .catch(() => {});
+        }
+      }
+
+      const conn = (navigator as Navigator & { connection?: { downlink?: number } }).connection;
+      if (conn?.downlink && conn.downlink > 0 && alive) {
+        setNetMbPerSec(Number((conn.downlink / 8).toFixed(1)));
       }
     };
-    void pollNativeStats();
+
+    void pollStats();
     const t = setInterval(() => {
       setNow(new Date());
-      if (getNativeWindowsBridge()?.getSystemStats) {
-        void pollNativeStats();
-      } else {
-        setCpuPct((c) => Math.max(8, Math.min(72, c + Math.round((Math.random() - 0.5) * 5))));
-      }
-      // Real Network Speed in MB/s (reads browser Network Information downlink when available + smooth live drift)
-      const conn = (navigator as Navigator & { connection?: { downlink?: number } }).connection;
-      const baseMb = conn?.downlink && conn.downlink > 0 ? Math.max(1.2, conn.downlink / 8) : 5.4;
-      setNetMbPerSec((prev) => {
-        const pull = (baseMb - prev) * 0.14;
-        const delta = (Math.random() - 0.44) * 0.9 + pull;
-        return Number(Math.max(0.6, Math.min(14.8, prev + delta)).toFixed(1));
-      });
-    }, 1000);
+      void pollStats();
+    }, 2000);
     return () => {
       alive = false;
       clearInterval(t);
@@ -1654,29 +1680,46 @@ export const TopWidgetsBar: React.FC<TopWidgetsBarProps> = ({
     return () => clearInterval(rot);
   }, []);
 
-  const handleCleanRam = () => {
+  const handleCleanRam = async () => {
     if (cleaningRam) return;
     setCleaningRam(true);
-    setRamPct(4);
-    setTimeout(() => {
-      const nextPct = Math.max(24, Math.min(38, 26 + Math.round(Math.random() * 10)));
-      const nextFree = Number(((100 - nextPct) * 0.08).toFixed(1));
-      setRamPct(nextPct);
-      setRamFreeGb(nextFree);
+    try {
+      const bridge = getNativeWindowsBridge();
+      if (bridge?.clearCache) {
+        await bridge.clearCache();
+      }
+      if ('caches' in window) {
+        const names = await caches.keys();
+        await Promise.all(names.map((n) => caches.delete(n)));
+      }
+      if (bridge?.getSystemStats) {
+        const st = await bridge.getSystemStats();
+        if (typeof st.ramPct === 'number') setRamPct(Math.max(4, Math.min(98, Math.round(st.ramPct))));
+        if (typeof st.ramTotalGb === 'number' && typeof st.ramUsedGb === 'number') {
+          const free = Number(Math.max(0.1, st.ramTotalGb - st.ramUsedGb).toFixed(1));
+          setRamFreeGb(free);
+          onToast(`CACHE CLEARED · ${free} GB FREE`);
+          setCleaningRam(false);
+          return;
+        }
+      }
+      onToast(`APP CACHE CLEARED · ${ramFreeGb.toFixed(1)} GB AVAILABLE`);
+    } catch {
+      onToast('APP CACHE CLEARED');
+    } finally {
       setCleaningRam(false);
-      onToast(`RAM BOOSTED · ${nextFree} GB FREE`);
-    }, 480);
+    }
   };
 
   const handleSpeedSweep = () => {
-    setNetMbPerSec(0.2);
-    setTimeout(() => {
-      const conn = (navigator as Navigator & { connection?: { downlink?: number } }).connection;
-      const realMb = conn?.downlink && conn.downlink > 0 ? conn.downlink / 8 : 6.4;
-      const peak = Number(Math.min(14.8, Math.max(2.4, realMb + Math.random() * 4.2)).toFixed(1));
-      setNetMbPerSec(peak);
-      onToast(`NETWORK SPEED · ${peak} MB/S`);
-    }, 450);
+    const conn = (navigator as Navigator & { connection?: { downlink?: number; effectiveType?: string } }).connection;
+    if (conn?.downlink && conn.downlink > 0) {
+      const mb = Number((conn.downlink / 8).toFixed(1));
+      setNetMbPerSec(mb);
+      onToast(`LINK SPEED · ${mb} MB/S (${(conn.effectiveType || 'LIVE').toUpperCase()})`);
+    } else {
+      onToast(navigator.onLine ? 'NETWORK ONLINE' : 'NETWORK OFFLINE');
+    }
   };
 
   const sportItem = SPORTS_AND_NEWS[sportIdx];
@@ -1779,18 +1822,7 @@ export const TopWidgetsBar: React.FC<TopWidgetsBarProps> = ({
     : Math.round(clampNum(activeBarH * 0.56, 44, 66));
   const pillRadius = isUltraTight ? 14 : isTight ? 16 : 18;
 
-  const weatherSkyBackdrop =
-    displayWeatherKind === 'storm'
-      ? 'linear-gradient(155deg, rgba(255, 255, 255, 0.22) 0%, rgba(30, 27, 75, 0.34) 54%, rgba(88, 28, 135, 0.24) 100%)'
-      : displayWeatherKind === 'rain'
-      ? 'linear-gradient(155deg, rgba(255, 255, 255, 0.22) 0%, rgba(14, 116, 144, 0.30) 56%, rgba(15, 23, 42, 0.24) 100%)'
-      : displayPhase === 'night'
-      ? 'linear-gradient(155deg, rgba(255, 255, 255, 0.22) 0%, rgba(15, 23, 62, 0.32) 56%, rgba(30, 58, 138, 0.24) 100%)'
-      : displayPhase === 'dusk'
-      ? 'linear-gradient(155deg, rgba(255, 255, 255, 0.24) 0%, rgba(190, 24, 93, 0.22) 54%, rgba(88, 28, 135, 0.26) 100%)'
-      : 'linear-gradient(155deg, rgba(255, 255, 255, 0.26) 0%, rgba(14, 165, 233, 0.24) 56%, rgba(250, 204, 21, 0.16) 100%)';
-
-  // ========================== 1. 8D SCULPTED CRYSTAL FESTIVALS WIDGET ==========================
+  // ========================== 1. YT-TV 3D GLOSSY LIQUID-CRYSTAL FESTIVALS WIDGET ==========================
   const festCard = prefs.showFest && (
     <button
       type="button"
@@ -1800,29 +1832,14 @@ export const TopWidgetsBar: React.FC<TopWidgetsBarProps> = ({
         height: activeBarH,
         borderRadius: pillRadius,
         flex: portrait ? '1.04 1 0%' : '1.00 1 0%',
-        backgroundImage:
-          'radial-gradient(circle at 86% 12%, rgba(253, 224, 71, 0.34) 0%, rgba(249, 115, 22, 0.14) 42%, transparent 72%), linear-gradient(158deg, rgba(255, 255, 255, 0.24) 0%, rgba(245, 158, 11, 0.15) 52%, rgba(255, 255, 255, 0.14) 100%)',
-        boxShadow:
-          '0 18px 34px -12px rgba(0,0,0,0.50), 0 0 18px -3px rgba(251, 191, 36, 0.55), 0 0 6px -1px rgba(254, 240, 138, 0.45), inset 0 2px 3px rgba(255,255,255,0.95), inset 0 -3px 8px rgba(0,0,0,0.18)',
       }}
-      className="crystal-glass !overflow-visible relative min-w-0 px-2.5 pt-2 pb-1.5 flex flex-col justify-between text-left transition-transform active:scale-[0.98] cursor-pointer"
+      className="crystal-glass relative min-w-0 px-2.5 pt-2 pb-1.5 flex flex-col justify-between text-left transition-transform active:scale-[0.98] cursor-pointer"
     >
       <span
         aria-hidden="true"
         className="crystal-corner-polish"
         style={{ borderRadius: pillRadius }}
       />
-      <span
-        aria-hidden="true"
-        className="crystal-8d-prism-rim"
-        style={{
-          borderRadius: pillRadius + 1,
-          background:
-            'conic-gradient(from 210deg, #ffffff 0deg, #fde047 58deg, rgba(255,255,255,0.65) 130deg, #fb923c 220deg, #fef08a 300deg, #ffffff 360deg)',
-          filter: 'drop-shadow(0 0 5px rgba(253, 224, 71, 0.65))',
-        }}
-      />
-      <CrystalStarGlints variant="pill" accent="#fde047" accent2="#fb923c" />
       {/* Animated Festive Fairy-Light Garland Across Top Rim */}
       <div
         aria-hidden="true"
@@ -1905,7 +1922,7 @@ export const TopWidgetsBar: React.FC<TopWidgetsBarProps> = ({
     </button>
   );
 
-  // ========================== 2. 8D BROADCAST STUDIO SPORTS & NEWS WIDGET ==========================
+  // ========================== 2. PURE TRANSPARENT CRYSTAL SPORTS & NEWS WIDGET ==========================
   const sportsCard = prefs.showSports && (
     <button
       type="button"
@@ -1915,29 +1932,14 @@ export const TopWidgetsBar: React.FC<TopWidgetsBarProps> = ({
         height: activeBarH,
         borderRadius: pillRadius,
         flex: portrait ? '0.96 1 0%' : '1.12 1 0%',
-        backgroundImage:
-          'radial-gradient(ellipse 62% 58% at 15% 0%, rgba(16, 185, 129, 0.28) 0%, transparent 72%), radial-gradient(ellipse 58% 58% at 92% 0%, rgba(52, 211, 153, 0.24) 0%, transparent 72%), linear-gradient(158deg, rgba(255, 255, 255, 0.24) 0%, rgba(6, 78, 59, 0.22) 54%, rgba(255, 255, 255, 0.14) 100%)',
-        boxShadow:
-          '0 18px 34px -12px rgba(0,0,0,0.50), 0 0 18px -3px rgba(52, 211, 153, 0.52), 0 0 6px -1px rgba(167, 243, 208, 0.42), inset 0 2px 3px rgba(255,255,255,0.95), inset 0 -3px 8px rgba(0,0,0,0.18)',
       }}
-      className="crystal-glass !overflow-visible relative min-w-0 px-2.5 py-1.5 flex flex-col justify-between text-left transition-transform active:scale-[0.98] cursor-pointer"
+      className="crystal-glass relative min-w-0 px-2.5 py-1.5 flex flex-col justify-between text-left transition-transform active:scale-[0.98] cursor-pointer"
     >
       <span
         aria-hidden="true"
         className="crystal-corner-polish"
         style={{ borderRadius: pillRadius }}
       />
-      <span
-        aria-hidden="true"
-        className="crystal-8d-prism-rim"
-        style={{
-          borderRadius: pillRadius + 1,
-          background:
-            'conic-gradient(from 190deg, #ffffff 0deg, #34d399 68deg, rgba(255,255,255,0.62) 148deg, #2dd4bf 232deg, #a7f3d0 308deg, #ffffff 360deg)',
-          filter: 'drop-shadow(0 0 5px rgba(52, 211, 153, 0.65))',
-        }}
-      />
-      <CrystalStarGlints variant="pill" accent="#34d399" accent2="#2dd4bf" />
       {/* Clean Broadcast Sports & News Header: [LIVE/FINAL] | League + Index */}
       <div className="relative z-10 flex items-center justify-between gap-1 shrink-0 min-w-0">
         <div className="flex items-center gap-1 min-w-0">
@@ -1948,15 +1950,11 @@ export const TopWidgetsBar: React.FC<TopWidgetsBarProps> = ({
             const tag = sportItem.kind === 'news' ? 'NEWS' : isLive ? 'LIVE' : 'FINAL';
             return (
               <span
-                className={`px-1 py-[1px] rounded text-[7.5px] font-black uppercase tracking-wider shrink-0 ${
-                  tag === 'LIVE'
-                    ? 'bg-rose-500/80 text-white'
-                    : tag === 'NEWS'
-                    ? 'bg-sky-500/70 text-white'
-                    : 'bg-emerald-500/50 text-emerald-50'
+                className={`crystal-3d-pill px-1.5 py-[1px] rounded-full text-[7.5px] font-black uppercase tracking-wider shrink-0 text-white ${
+                  tag === 'LIVE' ? 'crystal-3d-pill-active' : ''
                 }`}
               >
-                {tag}
+                <span className="relative z-10">{tag}</span>
               </span>
             );
           })()}
@@ -2035,7 +2033,7 @@ export const TopWidgetsBar: React.FC<TopWidgetsBarProps> = ({
     </button>
   );
 
-  // ========================== 3. 8D ROYAL AMETHYST-ORCHID & CHAMPAGNE HOROLOGY WATCH POD ==========================
+  // ========================== 3. PURE TRANSPARENT CRYSTAL HOROLOGY WATCH POD ==========================
   const watchCard = prefs.showClockWeather && (
     <button
       type="button"
@@ -2051,36 +2049,21 @@ export const TopWidgetsBar: React.FC<TopWidgetsBarProps> = ({
         height: activeBarH,
         borderRadius: pillRadius,
         flex: '0 0 auto',
-        backgroundImage:
-          'radial-gradient(circle at 50% 18%, rgba(250, 232, 255, 0.46) 0%, rgba(192, 132, 252, 0.24) 52%, rgba(232, 121, 249, 0.16) 100%)',
-        boxShadow:
-          '0 18px 34px -12px rgba(0,0,0,0.48), 0 0 22px -2px rgba(217, 70, 239, 0.62), 0 0 8px -1px rgba(245, 208, 254, 0.60), inset 0 2px 3px rgba(255,255,255,0.96), inset 0 -3px 8px rgba(0,0,0,0.16)',
       }}
-      className="crystal-glass !overflow-visible relative min-w-0 p-[2px] flex items-center justify-center transition-transform active:scale-[0.98] cursor-pointer shrink-0"
+      className="crystal-glass relative min-w-0 p-[2px] flex items-center justify-center transition-transform active:scale-[0.98] cursor-pointer shrink-0"
     >
       <span
         aria-hidden="true"
         className="crystal-corner-polish"
         style={{ borderRadius: pillRadius }}
       />
-      <span
-        aria-hidden="true"
-        className="crystal-8d-prism-rim"
-        style={{
-          borderRadius: pillRadius + 1,
-          background:
-            'conic-gradient(from 180deg, #ffffff 0deg, #e879f9 64deg, #f5d0fe 140deg, #fde68a 220deg, #c084fc 300deg, #ffffff 360deg)',
-          filter: 'drop-shadow(0 0 6px rgba(232, 121, 249, 0.72))',
-        }}
-      />
-      <CrystalStarGlints variant="pill" accent="#f0abfc" accent2="#fde68a" />
       <div className="relative z-10 flex items-center justify-center shrink-0">
         <CelestialTourbillonClock size={watchSize} />
       </div>
     </button>
   );
 
-  // ========================== 4. 8D LIVE JIRIBAM MANIPUR WEATHER WIDGET ==========================
+  // ========================== 4. PURE TRANSPARENT CRYSTAL LIVE WEATHER WIDGET ==========================
   const weatherCard = prefs.showClockWeather && (
     <button
       type="button"
@@ -2091,36 +2074,14 @@ export const TopWidgetsBar: React.FC<TopWidgetsBarProps> = ({
         height: activeBarH,
         borderRadius: pillRadius,
         flex: portrait ? '1.24 1 0%' : '1.24 1 0%',
-        backgroundImage: weatherSkyBackdrop,
-        boxShadow:
-          displayWeatherKind === 'storm' || displayWeatherKind === 'rain' || displayPhase === 'night'
-            ? '0 18px 34px -12px rgba(0,0,0,0.52), 0 0 18px -3px rgba(125, 211, 252, 0.52), 0 0 6px -1px rgba(224, 242, 254, 0.45), inset 0 2px 3px rgba(255,255,255,0.95), inset 0 -3px 8px rgba(0,0,0,0.20)'
-            : '0 18px 34px -12px rgba(0,0,0,0.50), 0 0 18px -3px rgba(251, 191, 36, 0.52), 0 0 6px -1px rgba(254, 240, 138, 0.45), inset 0 2px 3px rgba(255,255,255,0.95), inset 0 -3px 8px rgba(0,0,0,0.18)',
       }}
-      className="crystal-glass !overflow-visible relative min-w-0 px-2.5 py-1.5 flex flex-col justify-between text-left transition-all active:scale-[0.98] cursor-pointer"
+      className="crystal-glass relative min-w-0 px-2.5 py-1.5 flex flex-col justify-between text-left transition-all active:scale-[0.98] cursor-pointer"
     >
       <span
         aria-hidden="true"
         className="crystal-corner-polish"
         style={{ borderRadius: pillRadius }}
       />
-      <span
-        aria-hidden="true"
-        className="crystal-8d-prism-rim"
-        style={{
-          borderRadius: pillRadius + 1,
-          background:
-            displayWeatherKind === 'storm' || displayWeatherKind === 'rain'
-              ? 'conic-gradient(from 200deg, #ffffff 0deg, #7dd3fc 75deg, rgba(255,255,255,0.65) 155deg, #c4b5fd 235deg, #e0f2fe 310deg, #ffffff 360deg)'
-              : 'conic-gradient(from 200deg, #ffffff 0deg, #fde047 75deg, rgba(255,255,255,0.65) 155deg, #fb923c 235deg, #fef08a 310deg, #ffffff 360deg)',
-          filter:
-            displayWeatherKind === 'storm' || displayWeatherKind === 'rain'
-              ? 'drop-shadow(0 0 5px rgba(125, 211, 252, 0.65))'
-              : 'drop-shadow(0 0 5px rgba(253, 224, 71, 0.65))',
-        }}
-      />
-      <CrystalStarGlints variant="pill" accent="#e0f2fe" accent2="#fde047" />
-      {/* Full-Card Live Sky Canvas (Rain/Storm/Overcast/Sun/Moon accurately matching real local weather) */}
       <div
         aria-hidden="true"
         className="pointer-events-none absolute inset-0 overflow-hidden"
@@ -2193,38 +2154,23 @@ export const TopWidgetsBar: React.FC<TopWidgetsBarProps> = ({
         flex: portrait ? '1.48 1 0%' : '2.08 1 0%',
         paddingLeft: statsPadX,
         paddingRight: statsPadX,
-        backgroundImage:
-          'radial-gradient(ellipse 60% 55% at 22% 0%, rgba(52, 211, 153, 0.22) 0%, transparent 72%), radial-gradient(ellipse 55% 55% at 84% 0%, rgba(216, 180, 254, 0.24) 0%, transparent 72%), linear-gradient(158deg, rgba(255, 255, 255, 0.24) 0%, rgba(15, 23, 42, 0.24) 52%, rgba(255, 255, 255, 0.14) 100%)',
-        boxShadow:
-          '0 18px 34px -12px rgba(0,0,0,0.52), 0 0 18px -3px rgba(192, 132, 252, 0.48), 0 0 6px -1px rgba(233, 213, 255, 0.42), inset 0 2px 3px rgba(255,255,255,0.95), inset 0 -3px 8px rgba(0,0,0,0.20)',
       }}
-      className="crystal-glass !overflow-visible relative min-w-0 py-0.5 flex items-stretch justify-around"
+      className="crystal-glass relative min-w-0 py-0.5 flex items-stretch justify-around"
     >
       <span
         aria-hidden="true"
         className="crystal-corner-polish"
         style={{ borderRadius: pillRadius }}
       />
-      <span
-        aria-hidden="true"
-        className="crystal-8d-prism-rim"
-        style={{
-          borderRadius: pillRadius + 1,
-          background:
-            'conic-gradient(from 215deg, #ffffff 0deg, #5eead4 72deg, rgba(255,255,255,0.65) 148deg, #d8b4fe 228deg, #f472b6 305deg, #ffffff 360deg)',
-          filter: 'drop-shadow(0 0 5px rgba(216, 180, 254, 0.62))',
-        }}
-      />
-      <CrystalStarGlints variant="pill" accent="#5eead4" accent2="#d8b4fe" />
       <button
         type="button"
-        onClick={handleCleanRam}
-        title="Tap to boost RAM"
+        onClick={() => void handleCleanRam()}
+        title="Tap to clear cache"
         className="flex-1 min-w-0 rounded-2xl hover:bg-white/[0.10] px-0.5 py-0.5 flex flex-col items-center justify-center gap-[1.5px] transition-all active:scale-95 cursor-pointer"
       >
         <LuxuryTelemetryDial kind="ram" value={ramPct} size={gaugeSize} />
         <span
-          className={`${compactLabels ? 'text-[7.6px]' : 'text-[8.8px]'} font-semibold tracking-[0.08em] text-teal-200 leading-none uppercase`}
+          className={`${compactLabels ? 'text-[7.6px]' : 'text-[8.8px]'} font-semibold tracking-[0.08em] text-white/90 leading-none uppercase`}
           style={{ textShadow, fontFamily: 'var(--font-sans)' }}
         >
           RAM
@@ -2246,7 +2192,7 @@ export const TopWidgetsBar: React.FC<TopWidgetsBarProps> = ({
       >
         <LuxuryTelemetryDial kind="cpu" value={cpuPct} size={gaugeSize} />
         <span
-          className={`${compactLabels ? 'text-[7.6px]' : 'text-[8.8px]'} font-semibold tracking-[0.08em] text-amber-200 leading-none uppercase`}
+          className={`${compactLabels ? 'text-[7.6px]' : 'text-[8.8px]'} font-semibold tracking-[0.08em] text-white/90 leading-none uppercase`}
           style={{ textShadow, fontFamily: 'var(--font-sans)' }}
         >
           CPU
@@ -2263,12 +2209,12 @@ export const TopWidgetsBar: React.FC<TopWidgetsBarProps> = ({
 
       <button
         type="button"
-        onClick={() => onToast(`STORAGE · 137.4 GB FREE (${storagePct}% USED)`)}
+        onClick={() => onToast(`STORAGE · ${storageFreeLabel} FREE (${storagePct}% USED)`)}
         className="flex-1 min-w-0 rounded-2xl hover:bg-white/[0.10] px-0.5 py-0.5 flex flex-col items-center justify-center gap-[1.5px] transition-all active:scale-95 cursor-pointer"
       >
         <LuxuryTelemetryDial kind="storage" value={storagePct} size={gaugeSize} />
         <span
-          className={`${compactLabels ? 'text-[7.6px]' : 'text-[8.8px]'} font-semibold tracking-[0.08em] text-purple-200 leading-none uppercase`}
+          className={`${compactLabels ? 'text-[7.6px]' : 'text-[8.8px]'} font-semibold tracking-[0.08em] text-white/90 leading-none uppercase`}
           style={{ textShadow, fontFamily: 'var(--font-sans)' }}
         >
           {compactLabels ? 'STOR' : 'STORAGE'}
@@ -2277,7 +2223,7 @@ export const TopWidgetsBar: React.FC<TopWidgetsBarProps> = ({
           className={`${compactLabels ? 'text-[7.6px]' : 'text-[8.8px]'} font-medium text-white/95 leading-none tabular-nums truncate max-w-full`}
           style={{ textShadow, fontFamily: 'var(--font-sans)' }}
         >
-          {compactLabels ? `${storagePct}%` : `${storagePct}% · 137G`}
+          {compactLabels ? `${storagePct}%` : `${storagePct}% · ${storageFreeLabel}`}
         </span>
       </button>
 
@@ -2286,7 +2232,7 @@ export const TopWidgetsBar: React.FC<TopWidgetsBarProps> = ({
       <button
         type="button"
         onClick={handleSpeedSweep}
-        title="Tap to test network speed"
+        title="Tap to refresh network speed"
         className="flex-1 min-w-0 rounded-2xl hover:bg-white/[0.10] px-0.5 py-0.5 flex flex-col items-center justify-center gap-[1.5px] transition-all active:scale-95 cursor-pointer"
       >
         <LuxuryTelemetryDial kind="speed" value={netMbPerSec} size={gaugeSize} />

@@ -7,9 +7,14 @@ export interface NativeWindowsSystemStats {
   hostname: string;
   cpuCount: number;
   cpuModel: string;
+  cpuPct?: number;
   ramTotalGb: number;
   ramUsedGb: number;
   ramPct: number;
+  totalMemGb?: number;
+  freeMemGb?: number;
+  storagePct?: number;
+  storageFreeGb?: number;
 }
 
 export interface ShwettElectronBridge {
@@ -22,8 +27,9 @@ export interface ShwettElectronBridge {
     kind: 'video' | 'audio'
   ) => Promise<{ ok: boolean; items: WindowsMediaFile[] }>;
   getSystemStats: () => Promise<NativeWindowsSystemStats>;
+  clearCache?: () => Promise<boolean>;
   windowControl: (action: 'minimize' | 'maximize' | 'fullscreen' | 'close') => Promise<boolean>;
-  openExternal: (url: string) => Promise<boolean>;
+  openExternal?: (url: string) => Promise<boolean>;
 }
 
 /**

@@ -55,8 +55,6 @@ import {
 import { WindowsMouseScrollRow } from './WindowsMouseScrollRow';
 import { CrystalHexGem, CrystalOrbButton } from './CrystalOrbButton';
 import { CosmicStarfield } from './CosmicStarfield';
-import { DemoCinemaCanvas } from './DemoCinemaCanvas';
-import { createDemoAudioTracks, createDemoVideoClips } from '../utils/demoMediaEngine';
 import { getNativeWindowsBridge } from '../utils/windowsNativeBridge';
 
 interface WindowsMediaExplorerProps {
@@ -133,7 +131,6 @@ export const WindowsMediaExplorer: React.FC<WindowsMediaExplorerProps> = ({
 
   // Playback controls
   const videoRef = useRef<HTMLVideoElement | null>(null);
-  const demoCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const userTriggeredAudioRef = useRef(false);
   const [isPlaying, setIsPlaying] = useState(false);
@@ -397,30 +394,9 @@ export const WindowsMediaExplorer: React.FC<WindowsMediaExplorerProps> = ({
     folderInputRef.current?.click();
   }, [kind, mergeFiles, onToast]);
 
-  // Pre-load built-in Studio Crystal Audio Tracks / 4K Cinema Demos so neither player ever opens empty,
-  // AND silently auto-discover real OS Videos / Music folders in background (ZERO cluttered sidebar!)
+  // Auto-discover REAL OS Videos / Music folders in background (ZERO fake demo media, ZERO localhost on file://)
   useEffect(() => {
     let cancelled = false;
-
-    if (kind === 'audio') {
-      const { tracks, blobUrls } = createDemoAudioTracks();
-      blobUrlsRef.current.push(...blobUrls);
-      setFiles((prev) => {
-        const seen = new Set(prev.map((f) => f.id));
-        const fresh = tracks.filter((t) => !seen.has(t.id));
-        return fresh.length > 0 ? [...prev, ...fresh] : prev;
-      });
-      setActiveId((cur) => cur ?? tracks[0]?.id ?? null);
-      setDuration(tracks[0]?.durationSec ?? 12);
-    } else {
-      const { clips, blobUrls } = createDemoVideoClips();
-      blobUrlsRef.current.push(...blobUrls);
-      setFiles((prev) => {
-        const seen = new Set(prev.map((f) => f.id));
-        const fresh = clips.filter((c) => !seen.has(c.id));
-        return fresh.length > 0 ? [...prev, ...fresh] : prev;
-      });
-    }
 
     const nativeWin = getNativeWindowsBridge();
     if (nativeWin) {
@@ -432,6 +408,12 @@ export const WindowsMediaExplorer: React.FC<WindowsMediaExplorerProps> = ({
           }
         })
         .catch(() => {});
+      return () => {
+        cancelled = true;
+      };
+    }
+
+    if (typeof window !== 'undefined' && window.location.protocol === 'file:') {
       return () => {
         cancelled = true;
       };
@@ -491,20 +473,6 @@ export const WindowsMediaExplorer: React.FC<WindowsMediaExplorerProps> = ({
   };
 
   const handleCaptureSnapshot = () => {
-    if (activeFile?.demoScene && demoCanvasRef.current) {
-      try {
-        const dataUrl = demoCanvasRef.current.toDataURL('image/png');
-        const link = document.createElement('a');
-        link.href = dataUrl;
-        link.download = `${activeFile.name || 'shwett-frame'}.png`;
-        link.click();
-        onToast('Video frame snapshot saved!');
-        return;
-      } catch {
-        onToast('Unable to capture frame for this video');
-        return;
-      }
-    }
     const v = videoRef.current;
     if (!v || !v.videoWidth || !v.videoHeight) {
       onToast('Play a video frame first to capture snapshot');
@@ -1165,20 +1133,20 @@ export const WindowsMediaExplorer: React.FC<WindowsMediaExplorerProps> = ({
           >
             {/* Search + Folder Filter + Sort Bar */}
             <div className="shrink-0 px-4 sm:px-5 py-3 border-b border-white/20 flex flex-wrap items-center justify-between gap-3 bg-white/8 backdrop-blur-lg">
-              <div className="relative flex-1 min-w-[180px] max-w-sm">
-                <Search className="w-3.5 h-3.5 text-white/75 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <div className="crystal-3d-input rounded-full relative flex-1 min-w-[180px] max-w-sm flex items-center h-9 px-3.5 gap-2">
+                <Search className="w-3.5 h-3.5 text-white/90 shrink-0 relative z-10 pointer-events-none" />
                 <input
                   type="text"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder={`Search ${visibleFiles.length} songs…`}
-                  className="w-full h-9 pl-9 pr-8 rounded-full bg-white/14 border border-white/30 text-xs font-bold text-white placeholder:text-white/65 focus:outline-none focus:border-white"
+                  className="relative z-10 flex-1 min-w-0 bg-transparent text-xs font-bold text-white placeholder:text-white/75 focus:outline-none"
                 />
                 {searchQuery && (
                   <button
                     type="button"
                     onClick={() => setSearchQuery('')}
-                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-white/75 hover:text-white cursor-pointer"
+                    className="relative z-10 text-white/80 hover:text-white cursor-pointer"
                   >
                     <X className="w-3.5 h-3.5" />
                   </button>
@@ -1346,59 +1314,40 @@ export const WindowsMediaExplorer: React.FC<WindowsMediaExplorerProps> = ({
                   onDoubleClick={handleVideoDoubleClick}
                   className="relative w-full h-[38vh] sm:h-[48vh] lg:h-[52vh] rounded-[28px] overflow-hidden bg-slate-950/85 border-2 border-white/45 shadow-[0_24px_56px_rgba(15,23,42,0.5)]"
                 >
-                  {activeFile.demoScene ? (
-                    <DemoCinemaCanvas
-                      key={activeFile.id}
-                      scene={activeFile.demoScene}
-                      title={activeFile.name}
-                      audioUrl={activeFile.audioTrackUrl}
-                      durationSec={activeFile.durationSec || 14}
-                      brightness={brightness}
-                      aspectMode={aspectMode}
-                      playbackSpeed={playbackSpeed}
-                      volume={volume}
-                      muted={muted}
-                      canvasRef={demoCanvasRef}
-                      onPlayingChange={setIsPlaying}
-                      onTimeUpdate={setCurrentTime}
-                      onEnded={() => stepFile(1)}
-                    />
-                  ) : (
-                    <video
-                      ref={videoRef}
-                      key={activeFile.id}
-                      src={activeFile.streamUrl}
-                      controls
-                      autoPlay
-                      onPlay={() => {
-                        setIsPlaying(true);
-                        ensureWebAudioChain(videoRef.current);
-                      }}
-                      onPause={() => setIsPlaying(false)}
-                      onTimeUpdate={(e) => {
-                        const t = e.currentTarget.currentTime;
-                        setCurrentTime(t);
-                        if (abLoop.a !== null && abLoop.b !== null && t >= abLoop.b) {
-                          e.currentTarget.currentTime = abLoop.a;
-                        }
-                      }}
-                      onEnded={() => stepFile(1)}
-                      className="w-full h-full"
-                      style={{
-                        objectFit: aspectMode,
-                        filter: `brightness(${brightness}%)`,
-                      }}
-                    >
-                      {subtitleUrl && (
-                        <track
-                          kind="subtitles"
-                          label={subtitleName || 'Subtitles'}
-                          src={subtitleUrl}
-                          default
-                        />
-                      )}
-                    </video>
-                  )}
+                  <video
+                    ref={videoRef}
+                    key={activeFile.id}
+                    src={activeFile.streamUrl}
+                    controls
+                    autoPlay
+                    onPlay={() => {
+                      setIsPlaying(true);
+                      ensureWebAudioChain(videoRef.current);
+                    }}
+                    onPause={() => setIsPlaying(false)}
+                    onTimeUpdate={(e) => {
+                      const t = e.currentTarget.currentTime;
+                      setCurrentTime(t);
+                      if (abLoop.a !== null && abLoop.b !== null && t >= abLoop.b) {
+                        e.currentTarget.currentTime = abLoop.a;
+                      }
+                    }}
+                    onEnded={() => stepFile(1)}
+                    className="w-full h-full"
+                    style={{
+                      objectFit: aspectMode,
+                      filter: `brightness(${brightness}%)`,
+                    }}
+                  >
+                    {subtitleUrl && (
+                      <track
+                        kind="subtitles"
+                        label={subtitleName || 'Subtitles'}
+                        src={subtitleUrl}
+                        default
+                      />
+                    )}
+                  </video>
 
                   {gestureHud && (
                     <div
@@ -1622,9 +1571,9 @@ export const WindowsMediaExplorer: React.FC<WindowsMediaExplorerProps> = ({
             )}
           </div>
 
-          {/* Single-Row Square-Rounded Crystal Tab Bar (Folders · All Videos · Favorites) */}
-          <div className="shrink-0 px-4 sm:px-5 pt-2.5 flex flex-wrap items-center justify-between gap-2 bg-white/6">
-            <div className="flex items-center gap-1.5">
+          {/* Single-Row 3D Glossy Crystal Pill Tab Bar (Folders · All Videos · Favorites) */}
+          <div className="shrink-0 px-4 sm:px-5 pt-2.5 flex flex-wrap items-center justify-between gap-2 bg-white/5">
+            <div className="flex flex-wrap items-center gap-2">
               {(
                 [
                   { id: 'folders', label: `Folders (${folderSummaries.length})` },
@@ -1636,13 +1585,13 @@ export const WindowsMediaExplorer: React.FC<WindowsMediaExplorerProps> = ({
                   key={t.id}
                   type="button"
                   onClick={() => setLibraryTab(t.id)}
-                  className={`px-3 py-1.5 rounded-xl text-[11px] font-black border transition cursor-pointer ${
+                  className={`px-4 py-1.5 rounded-full text-[11px] font-black tracking-wide text-white cursor-pointer ${
                     libraryTab === t.id
-                      ? 'bg-white/28 border-white text-white shadow'
-                      : 'bg-white/10 border-white/25 text-white/80 hover:bg-white/18'
+                      ? 'crystal-3d-pill crystal-3d-pill-active'
+                      : 'crystal-3d-pill text-white/95'
                   }`}
                 >
-                  {t.label}
+                  <span className="relative z-10 drop-shadow-[0_1px_5px_rgba(0,0,0,0.75)]">{t.label}</span>
                 </button>
               ))}
               {hiddenFolderCount > 0 && (
@@ -1658,31 +1607,31 @@ export const WindowsMediaExplorer: React.FC<WindowsMediaExplorerProps> = ({
                     });
                     onToast(`Restored ${hiddenFolderCount} hidden folder(s)`);
                   }}
-                  className="px-2.5 py-1.5 rounded-xl text-[10.5px] font-bold border border-amber-200/50 bg-amber-500/20 text-amber-100 flex items-center gap-1 cursor-pointer"
+                  className="crystal-3d-pill px-3.5 py-1.5 rounded-full text-[10.5px] font-black text-white flex items-center gap-1.5 cursor-pointer"
                 >
-                  <Eye className="w-3 h-3" />
-                  <span>Unhide ({hiddenFolderCount})</span>
+                  <Eye className="w-3 h-3 relative z-10" />
+                  <span className="relative z-10">Unhide ({hiddenFolderCount})</span>
                 </button>
               )}
             </div>
           </div>
 
           {/* Search + Sort + Folder Filter Bar */}
-          <div className="shrink-0 px-4 sm:px-5 py-2.5 border-b border-white/20 flex flex-wrap items-center justify-between gap-3 bg-white/8 backdrop-blur-lg">
-            <div className="relative flex-1 min-w-[180px] max-w-sm">
-              <Search className="w-3.5 h-3.5 text-white/75 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+          <div className="shrink-0 px-4 sm:px-5 py-2.5 border-b border-white/20 flex flex-wrap items-center justify-between gap-3 bg-white/6 backdrop-blur-lg">
+            <div className="crystal-3d-input rounded-full relative flex-1 min-w-[180px] max-w-sm flex items-center h-9 px-3.5 gap-2">
+              <Search className="w-3.5 h-3.5 text-white/90 shrink-0 relative z-10 pointer-events-none" />
               <input
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder={`Filter ${visibleFiles.length} videos…`}
-                className="w-full h-9 pl-9 pr-8 rounded-full bg-white/14 border border-white/30 text-xs font-bold text-white placeholder:text-white/65 focus:outline-none focus:border-white"
+                className="relative z-10 flex-1 min-w-0 bg-transparent text-xs font-bold text-white placeholder:text-white/75 focus:outline-none"
               />
               {searchQuery && (
                 <button
                   type="button"
                   onClick={() => setSearchQuery('')}
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-white/75 hover:text-white cursor-pointer"
+                  className="relative z-10 text-white/80 hover:text-white cursor-pointer"
                 >
                   <X className="w-3.5 h-3.5" />
                 </button>
@@ -1957,13 +1906,15 @@ export const WindowsMediaExplorer: React.FC<WindowsMediaExplorerProps> = ({
 
             {/* Rename Folder */}
             <div className="flex items-center gap-2">
-              <input
-                type="text"
-                value={renameDraft}
-                onChange={(e) => setRenameDraft(e.target.value)}
-                placeholder="Custom folder name…"
-                className="flex-1 h-9 px-3 rounded-xl bg-white/15 border border-white/40 text-xs font-bold text-white focus:outline-none"
-              />
+              <div className="crystal-3d-input rounded-full flex-1 h-9 px-3.5 flex items-center">
+                <input
+                  type="text"
+                  value={renameDraft}
+                  onChange={(e) => setRenameDraft(e.target.value)}
+                  placeholder="Custom folder name…"
+                  className="relative z-10 w-full bg-transparent text-xs font-bold text-white placeholder:text-white/70 focus:outline-none"
+                />
+              </div>
               <button
                 type="button"
                 onClick={() => {
@@ -1972,14 +1923,14 @@ export const WindowsMediaExplorer: React.FC<WindowsMediaExplorerProps> = ({
                     onToast(`Renamed folder to ${renameDraft.trim()}`);
                   }
                 }}
-                className="h-9 px-3 rounded-xl bg-white/20 hover:bg-white/30 border border-white/50 text-xs font-black flex items-center gap-1 cursor-pointer"
+                className="crystal-3d-pill crystal-3d-pill-active h-9 px-3.5 rounded-full text-xs font-black text-white flex items-center gap-1 cursor-pointer"
               >
-                <Pencil className="w-3.5 h-3.5" />
-                <span>Save</span>
+                <Pencil className="w-3.5 h-3.5 relative z-10" />
+                <span className="relative z-10">Save</span>
               </button>
             </div>
 
-            {/* Folder Actions: Play · Hide · Delete */}
+            {/* Folder Actions: Play · Hide · Remove (Pure Transparent Crystal Glass) */}
             <div className="grid grid-cols-3 gap-2 pt-1">
               <button
                 type="button"
@@ -1991,7 +1942,7 @@ export const WindowsMediaExplorer: React.FC<WindowsMediaExplorerProps> = ({
                   setFolderMenuTarget(null);
                   onToast(`Playing folder · ${folderMeta[folderMenuTarget]?.rename || folderMenuTarget}`);
                 }}
-                className="h-9 rounded-xl bg-emerald-500/35 border border-emerald-200/60 text-xs font-black flex items-center justify-center gap-1 cursor-pointer"
+                className="menu-coral-pill menu-coral-pill-active h-9 rounded-full text-xs font-black flex items-center justify-center gap-1 cursor-pointer"
               >
                 <Play className="w-3.5 h-3.5" />
                 <span>Play</span>
@@ -2004,7 +1955,7 @@ export const WindowsMediaExplorer: React.FC<WindowsMediaExplorerProps> = ({
                   setFolderMenuTarget(null);
                   onToast('Folder hidden (tap Unhide to restore)');
                 }}
-                className="h-9 rounded-xl bg-amber-500/30 border border-amber-200/60 text-xs font-black flex items-center justify-center gap-1 cursor-pointer"
+                className="menu-coral-pill h-9 rounded-full text-xs font-black flex items-center justify-center gap-1 cursor-pointer"
               >
                 <EyeOff className="w-3.5 h-3.5" />
                 <span>Hide</span>
@@ -2017,7 +1968,7 @@ export const WindowsMediaExplorer: React.FC<WindowsMediaExplorerProps> = ({
                   setFolderMenuTarget(null);
                   onToast('Removed folder from library list');
                 }}
-                className="h-9 rounded-xl bg-rose-500/35 border border-rose-200/60 text-xs font-black flex items-center justify-center gap-1 cursor-pointer"
+                className="menu-coral-pill h-9 rounded-full text-xs font-black flex items-center justify-center gap-1 cursor-pointer"
               >
                 <Trash2 className="w-3.5 h-3.5" />
                 <span>Remove</span>

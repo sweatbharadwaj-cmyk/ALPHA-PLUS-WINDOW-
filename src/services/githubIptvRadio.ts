@@ -171,7 +171,8 @@ export function parseGithubM3u(
               : 'MUSIC TV',
           accent,
           accent2,
-          logoUrl: pendingLogo && pendingLogo.startsWith('https://') ? pendingLogo : undefined,
+          logoUrl:
+            pendingLogo && /^https?:\/\//i.test(pendingLogo) ? pendingLogo : undefined,
           sourceTag: 'GitHub M3U',
         });
 

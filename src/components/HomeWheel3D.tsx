@@ -312,7 +312,7 @@ export const HomeWheel3D: React.FC<HomeWheel3DProps> = ({
     <div
       ref={stageRef}
       data-testid="home-wheel-stage"
-      className="relative isolate z-0 flex-1 min-h-0 w-full flex items-center justify-center overflow-hidden touch-pan-y select-none cursor-grab active:cursor-grabbing"
+      className="relative isolate z-10 flex-1 min-h-0 w-full flex items-center justify-center overflow-hidden touch-pan-y select-none cursor-grab active:cursor-grabbing"
       onPointerDown={handlePointerDown}
       onPointerMove={handlePointerMove}
       onPointerUp={finishDrag}
@@ -621,66 +621,62 @@ export const HomeWheel3D: React.FC<HomeWheel3DProps> = ({
         </>
       )}
 
-      {/* Fixed-Width Sculpted 3D Clear Optical Glass Hexagonal Mode Pill (Enlarged & Never Resizes) */}
+      {/* Fixed-Width 100% Pure Transparent Water-Drop Crystal Hexagonal Mode Pill */}
       <div
         data-testid="home-wheel-fixed-pill"
         className="pointer-events-none absolute left-1/2 -translate-x-1/2 z-30 inline-flex items-center justify-center"
         style={{
           bottom: portrait || stage.w < 540 ? '10px' : '14px',
-          filter: `drop-shadow(0 14px 28px rgba(0,0,0,0.56)) drop-shadow(0 0 18px ${activeTile.c1}66)`,
+          filter: 'drop-shadow(0 12px 24px rgba(0,0,0,0.44))',
         }}
       >
         <div className="relative inline-flex items-center justify-center">
-          {/* Sparkling 4-Point Diamond Star Glints on the Outer 3D Chamfer Rim */}
-          <CrystalStarGlints variant="pill" accent={activeTile.c1} accent2="#fde047" />
-
           <div
             data-testid="home-wheel-pill-surface"
             className="relative w-[228px] sm:w-[282px] h-[44px] sm:h-[52px] px-6 flex items-center justify-center gap-3 overflow-hidden transition-all duration-300"
             style={{
               clipPath:
                 'polygon(16px 0%, calc(100% - 16px) 0%, 100% 50%, calc(100% - 16px) 100%, 16px 100%, 0% 50%)',
-              background: `linear-gradient(155deg, rgba(255,255,255,0.16) 0%, rgba(255,255,255,0.04) 44%, rgba(6,10,28,0.32) 100%)`,
-              backdropFilter: 'blur(20px) saturate(165%)',
-              WebkitBackdropFilter: 'blur(20px) saturate(165%)',
-              boxShadow: `inset 0 1.5px 2px rgba(255,255,255,0.86), inset 0 -2px 6px rgba(0,0,0,0.28)`,
+              background:
+                'linear-gradient(180deg, rgba(255,255,255,0.20) 0%, rgba(255,255,255,0.06) 50%, rgba(0,0,0,0.24) 100%)',
+              backdropFilter: 'blur(12px) saturate(170%)',
+              WebkitBackdropFilter: 'blur(12px) saturate(170%)',
+              boxShadow:
+                'inset 0 2px 3px rgba(255,255,255,0.98), inset 0 -2px 5px rgba(255,255,255,0.38)',
             }}
           >
-            {/* Subtle Pure Optical Glass Edge Specular Highlight (No Milky Fog) */}
+            {/* Upper curved YT-TV glossy white specular capsule */}
             <span
               aria-hidden="true"
-              className="pointer-events-none absolute inset-x-5 top-[1px] h-[2px]"
+              className="pointer-events-none absolute inset-x-4 top-[2px] h-[48%] rounded-full"
               style={{
                 background:
-                  'linear-gradient(90deg, rgba(255,255,255,0) 0%, rgba(255,255,255,0.92) 50%, rgba(255,255,255,0) 100%)',
+                  'linear-gradient(180deg, rgba(255,255,255,0.74) 0%, rgba(255,255,255,0.28) 54%, rgba(255,255,255,0.02) 100%)',
               }}
             />
-            {/* Bottom Crystal Rim Caustic Bounce */}
+            {/* Bottom pure crystal caustic highlight */}
             <span
               aria-hidden="true"
-              className="pointer-events-none absolute inset-x-5 bottom-[1.5px] h-[1.5px]"
+              className="pointer-events-none absolute inset-x-5 bottom-[1.5px] h-[2px]"
               style={{
                 background:
-                  `linear-gradient(90deg, rgba(255,255,255,0) 0%, ${activeTile.c1}dd 50%, rgba(255,255,255,0) 100%)`,
+                  'linear-gradient(90deg, rgba(255,255,255,0) 0%, rgba(255,255,255,0.98) 50%, rgba(255,255,255,0) 100%)',
               }}
             />
-            {/* Hollow 3D Faceted Diamond-Crystal Rim Outline */}
+            {/* Hollow 3D Faceted Pure White Crystal Rim Outline */}
             <span
               aria-hidden="true"
               className="pointer-events-none absolute inset-0"
               style={{
                 clipPath:
-                  'polygon(evenodd, 16px 0%, calc(100% - 16px) 0%, 100% 50%, calc(100% - 16px) 100%, 16px 100%, 0% 50%, 16px 0%, 16.8px 1.8px, calc(100% - 16.8px) 1.8px, calc(100% - 2.4px) 50%, calc(100% - 16.8px) calc(100% - 1.8px), 16.8px calc(100% - 1.8px), 2.4px 50%, 16.8px 1.8px)',
-                background: `linear-gradient(135deg, rgba(255,255,255,0.96) 0%, ${activeTile.c1}cc 30%, rgba(255,255,255,0.88) 54%, ${activeTile.c2}cc 78%, rgba(255,255,255,0.96) 100%)`,
+                  'polygon(evenodd, 16px 0%, calc(100% - 16px) 0%, 100% 50%, calc(100% - 16px) 100%, 16px 100%, 0% 50%, 16px 0%, 16.8px 1.6px, calc(100% - 16.8px) 1.6px, calc(100% - 2.2px) 50%, calc(100% - 16.8px) calc(100% - 1.6px), 16.8px calc(100% - 1.6px), 2.2px 50%, 16.8px 1.6px)',
+                background:
+                  'linear-gradient(135deg, rgba(255,255,255,0.98) 0%, rgba(255,255,255,0.52) 48%, rgba(255,255,255,0.96) 100%)',
               }}
             />
             <span
               aria-hidden="true"
-              className="relative z-10 w-[7px] h-[7px] rotate-45 shrink-0"
-              style={{
-                background: `linear-gradient(135deg, #ffffff, ${activeTile.c1})`,
-                boxShadow: `0 0 10px ${activeTile.c1}`,
-              }}
+              className="relative z-10 w-[6px] h-[6px] rotate-45 shrink-0 bg-white/90 shadow-[0_0_8px_rgba(255,255,255,0.85)]"
             />
             <span
               className="relative z-10 font-extrabold uppercase whitespace-nowrap truncate leading-none text-center"
@@ -689,18 +685,14 @@ export const HomeWheel3D: React.FC<HomeWheel3DProps> = ({
                 fontSize: portrait ? 14.5 : 18.5,
                 letterSpacing: '0.13em',
                 color: '#ffffff',
-                textShadow: `0 2px 10px rgba(0,0,0,0.85), 0 0 14px ${activeTile.c1}aa`,
+                textShadow: '0 2px 10px rgba(0,0,0,0.82)',
               }}
             >
               {activeTile.name}
             </span>
             <span
               aria-hidden="true"
-              className="relative z-10 w-[7px] h-[7px] rotate-45 shrink-0"
-              style={{
-                background: `linear-gradient(135deg, #ffffff, ${activeTile.c2})`,
-                boxShadow: `0 0 10px ${activeTile.c2}`,
-              }}
+              className="relative z-10 w-[6px] h-[6px] rotate-45 shrink-0 bg-white/90 shadow-[0_0_8px_rgba(255,255,255,0.85)]"
             />
           </div>
         </div>

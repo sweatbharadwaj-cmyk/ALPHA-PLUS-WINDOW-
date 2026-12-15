@@ -2481,38 +2481,16 @@ export default function YtProApp({
           data-testid="yttv-auth-error-banner"
           className="relative z-20 w-full max-w-[1680px] mx-auto px-3 sm:px-5 pb-1.5"
         >
-          <div className="crystal-glass-strong rounded-2xl px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2.5 border border-rose-300/70">
-            <p className="text-xs font-bold text-[#0F172A] leading-snug flex-1 min-w-[200px]">
+          <div className="crystal-glass-strong rounded-2xl px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2.5 border border-white/40">
+            <p className="text-xs font-bold text-white leading-snug flex-1 min-w-[200px]">
               {authError}
             </p>
             <div className="flex items-center gap-2 shrink-0 flex-wrap">
-              {authErrorDetails?.kind === 'unauthorized-domain' && (
-                <a
-                  href="https://www.youtube.com"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="h-8 px-3.5 rounded-xl crystal-orb-active text-amber-950 text-xs font-extrabold inline-flex items-center gap-1.5 no-underline"
-                >
-                  <ExternalLink className="w-3.5 h-3.5" />
-                  <span>Open Real YouTube</span>
-                </a>
-              )}
-              {authErrorDetails?.suggestNewTab && authErrorDetails?.kind !== 'unauthorized-domain' && (
-                <a
-                  href={buildNewTabSignInUrl(undefined, 'yttv')}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="h-8 px-3.5 rounded-xl crystal-orb-active text-amber-950 text-xs font-extrabold inline-flex items-center gap-1.5 no-underline"
-                >
-                  <ExternalLink className="w-3.5 h-3.5" />
-                  <span>Open in New Tab</span>
-                </a>
-              )}
               <button
                 type="button"
                 onClick={handleSignInGoogle}
                 disabled={authLoading}
-                className="h-8 px-3.5 rounded-xl crystal-orb text-[#0F172A] text-xs font-extrabold cursor-pointer"
+                className="h-8 px-3.5 rounded-full crystal-orb text-white text-xs font-extrabold cursor-pointer"
               >
                 Retry Sign-In
               </button>
@@ -2523,7 +2501,7 @@ export default function YtProApp({
                   setAuthErrorDetails(null);
                 }}
                 aria-label="Dismiss sign-in message"
-                className="w-7 h-7 rounded-full crystal-orb flex items-center justify-center text-slate-700 cursor-pointer"
+                className="w-7 h-7 rounded-full crystal-orb flex items-center justify-center text-white cursor-pointer"
               >
                 <X className="w-3.5 h-3.5" />
               </button>
@@ -2674,19 +2652,10 @@ export default function YtProApp({
                       <button
                         type="button"
                         onClick={() => openHub('account')}
-                        className="h-8 px-3 rounded-xl crystal-orb-active text-amber-950 text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer"
+                        className="h-8 px-3.5 rounded-full crystal-orb-active text-white text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer"
                       >
                         <span>My YouTube Library</span>
                       </button>
-                      <a
-                        href="https://www.youtube.com"
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="h-8 px-3 rounded-xl crystal-orb text-white text-xs font-extrabold inline-flex items-center gap-1.5 no-underline"
-                      >
-                        <span>youtube.com</span>
-                        <ExternalLink className="w-3.5 h-3.5" />
-                      </a>
                     </>
                   ) : (
                     <>
@@ -2695,10 +2664,10 @@ export default function YtProApp({
                         data-testid="yttv-foryou-google-signin"
                         onClick={handleSignInGoogle}
                         disabled={authLoading}
-                        className="h-8 px-3.5 rounded-xl bg-white text-[#1f1f1f] hover:bg-slate-50 border border-white/80 shadow-md text-xs font-extrabold inline-flex items-center gap-2 cursor-pointer disabled:opacity-65"
+                        className="h-8 px-3.5 rounded-full crystal-orb text-white text-xs font-extrabold inline-flex items-center gap-2 cursor-pointer disabled:opacity-65"
                       >
                         {authLoading ? (
-                          <Loader2 className="w-3.5 h-3.5 animate-spin text-amber-700" />
+                          <Loader2 className="w-3.5 h-3.5 animate-spin text-white" />
                         ) : (
                           <svg className="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
                             <path
@@ -2721,15 +2690,6 @@ export default function YtProApp({
                         )}
                         <span>{authLoading ? 'Signing in…' : 'Sign in with Google'}</span>
                       </button>
-                      <a
-                        href="https://www.youtube.com"
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="h-8 px-3 rounded-xl crystal-orb text-white text-xs font-extrabold inline-flex items-center gap-1.5 no-underline"
-                      >
-                        <span>Real YouTube</span>
-                        <ExternalLink className="w-3.5 h-3.5" />
-                      </a>
                     </>
                   )}
                 </div>

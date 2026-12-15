@@ -59,6 +59,13 @@ const LIVE_GITHUB_SOURCES: Array<{
 let bundledChannelsCache: GithubTvChannel[] | null = null;
 let liveMergedCache: { at: number; channels: GithubTvChannel[]; liveSyncedCount: number } | null = null;
 
+const KNOWN_DEAD_URL_PATTERNS = [
+  /mumt03\.tangotv\.in/i,
+  /amgplt0747\.playout\.now3\.amagi\.tv\/b4um001/i,
+  /dmi\.mangomolo\.com\/dubaisports/i,
+  /abudhabisports/i,
+];
+
 const PRIORITY_WORKING_NAMES = [
   'aaj tak',
   'abp news',
@@ -70,22 +77,27 @@ const PRIORITY_WORKING_NAMES = [
   'tv9 bharatvarsh',
   'republic bharat',
   'b4u movies',
-  'b4u music',
-  '9xm',
-  'mastiii',
+  'goldmines movies',
+  'zee action',
   'shemaroo tv',
   'dd national',
   'dd news',
   'dd bharati',
   'dd sports',
-  'goldmines',
   'manoranjan tv',
+  'ndtv india',
+  'zee news',
+  'red bull tv hd',
 ];
 
 function priorityRank(name: string): number {
   const lower = name.trim().toLowerCase();
   const exactIdx = PRIORITY_WORKING_NAMES.findIndex((p) => lower === p || lower.startsWith(`${p} `));
   return exactIdx >= 0 ? exactIdx : 9999;
+}
+
+function isKnownDeadStreamUrl(url: string): boolean {
+  return KNOWN_DEAD_URL_PATTERNS.some((rx) => rx.test(url));
 }
 
 function loadBundledGithubChannels(): GithubTvChannel[] {
@@ -95,7 +107,8 @@ function loadBundledGithubChannels(): GithubTvChannel[] {
     const raw = fs.readFileSync(jsonPath, 'utf8');
     const parsed = JSON.parse(raw) as GithubTvChannel[];
     if (Array.isArray(parsed)) {
-      const sorted = [...parsed].sort((a, b) => {
+      const aliveFirst = parsed.filter((ch) => ch.streamUrl && !isKnownDeadStreamUrl(ch.streamUrl));
+      const sorted = [...aliveFirst].sort((a, b) => {
         const ra = priorityRank(a.name || '');
         const rb = priorityRank(b.name || '');
         if (ra !== rb) return ra - rb;

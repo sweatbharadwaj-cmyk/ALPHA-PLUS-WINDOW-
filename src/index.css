@@ -27,7 +27,7 @@
     overflow: hidden;
     font-family: var(--font-sans);
     user-select: none;
-    background: #a42621;
+    background: linear-gradient(155deg, #5e1a42 0%, #481232 52%, #2f0921 100%);
   }
 }
 
@@ -36,71 +36,76 @@
    Ultra-transparent real glass panes with razor-sharp specular refraction
    ============================================================================ */
 
-/* Top 5 Ultra-Clear Optical Crystal Glass 3D Widget Panes (ZERO milky white haze!) */
+/* Top 5 Ultra-Clear 3D Glossy Crystal Glass Widget Panes (Exact YT-TV Glossy Pill Polish!) */
 .crystal-glass {
   position: relative;
   overflow: hidden;
   background: linear-gradient(
-    148deg,
-    rgba(255, 255, 255, calc(0.06 + var(--alpha-glass-opacity, 0.35) * 0.22)) 0%,
-    rgba(255, 255, 255, calc(0.02 + var(--alpha-glass-opacity, 0.35) * 0.08)) 38%,
-    rgba(8, 13, 30, calc(0.05 + var(--alpha-glass-opacity, 0.35) * 0.68)) 72%,
-    rgba(255, 255, 255, calc(0.04 + var(--alpha-glass-opacity, 0.35) * 0.14)) 100%
+    180deg,
+    rgba(255, 255, 255, 0.22) 0%,
+    rgba(0, 0, 0, 0.14) 50%,
+    rgba(0, 0, 0, 0.40) 100%
   );
-  backdrop-filter: blur(calc(10px + var(--alpha-glass-opacity, 0.35) * 26px)) saturate(185%) brightness(1.04);
-  -webkit-backdrop-filter: blur(calc(10px + var(--alpha-glass-opacity, 0.35) * 26px)) saturate(185%) brightness(1.04);
-  border: 1.25px solid rgba(255, 255, 255, 0.52);
+  backdrop-filter: blur(calc(10px + var(--alpha-glass-opacity, 0.35) * 16px)) saturate(175%) brightness(1.04);
+  -webkit-backdrop-filter: blur(calc(10px + var(--alpha-glass-opacity, 0.35) * 16px)) saturate(175%) brightness(1.04);
+  border: 1.8px solid rgba(255, 255, 255, 0.96);
   box-shadow:
-    0 18px 38px -12px rgba(0, 0, 0, 0.48),
-    0 4px 14px -4px rgba(0, 0, 0, 0.24),
-    inset 0 1.5px 1.5px rgba(255, 255, 255, 0.88),
-    inset 1px 0 2px rgba(255, 255, 255, 0.34),
-    inset -1px 0 2px rgba(255, 255, 255, 0.24),
-    inset 0 -3px 8px rgba(0, 0, 0, 0.18);
+    0 14px 32px -10px rgba(0, 0, 0, 0.56),
+    0 0 16px -3px rgba(255, 255, 255, 0.30),
+    inset 0 2px 3px rgba(255, 255, 255, 0.98),
+    inset 1px 0 2px rgba(255, 255, 255, 0.45),
+    inset -1px 0 2px rgba(255, 255, 255, 0.35),
+    inset 0 -2px 6px rgba(255, 255, 255, 0.38);
   transition: transform 180ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 200ms ease, border-color 180ms ease;
 }
 
 .crystal-glass:hover {
   transform: translateY(-1.5px);
-  border-color: rgba(255, 255, 255, 0.84);
+  border-color: rgba(255, 255, 255, 1);
   box-shadow:
-    0 22px 44px -10px rgba(0, 0, 0, 0.54),
-    0 0 24px -4px rgba(255, 255, 255, 0.30),
-    inset 0 2px 2px rgba(255, 255, 255, 0.98),
-    inset 0 -3px 8px rgba(0, 0, 0, 0.16);
+    0 20px 40px -10px rgba(0, 0, 0, 0.62),
+    0 0 24px -2px rgba(255, 255, 255, 0.48),
+    inset 0 2px 3px rgba(255, 255, 255, 1),
+    inset 0 -3px 8px rgba(255, 255, 255, 0.45);
 }
 
-/* Razor-thin diagonal optical glass reflection (sheesha glint — ZERO cloudy fog!) */
+/* Signature YT-TV Bold Upper Glossy White Dome Highlight on every Top Widget */
 .crystal-glass::before {
   content: '';
   position: absolute;
-  inset: 0;
+  left: 4px;
+  right: 4px;
+  top: 2px;
+  height: 48%;
+  border-radius: 14px;
   pointer-events: none;
+  z-index: 15;
   background: linear-gradient(
-    132deg,
-    rgba(255, 255, 255, 0.18) 0%,
-    rgba(255, 255, 255, 0.04) 24%,
-    rgba(255, 255, 255, 0) 44%,
-    rgba(255, 255, 255, 0) 76%,
-    rgba(255, 255, 255, 0.09) 100%
+    180deg,
+    rgba(255, 255, 255, 0.68) 0%,
+    rgba(255, 255, 255, 0.24) 52%,
+    rgba(255, 255, 255, 0) 100%
   );
 }
 
-/* Crisp bottom internal caustic line */
+/* Crisp glowing white bottom caustic line */
 .crystal-glass::after {
   content: '';
   position: absolute;
-  left: 10%;
-  right: 10%;
-  bottom: 0.5px;
-  height: 1.2px;
+  left: 8%;
+  right: 8%;
+  bottom: 0;
+  height: 2.2px;
+  border-radius: 9999px;
   pointer-events: none;
+  z-index: 15;
   background: linear-gradient(
     90deg,
     rgba(255, 255, 255, 0) 0%,
-    rgba(255, 255, 255, 0.86) 50%,
+    rgba(255, 255, 255, 1) 50%,
     rgba(255, 255, 255, 0) 100%
   );
+  box-shadow: 0 0 8px rgba(255, 255, 255, 0.92);
 }
 
 /* Razor-Clean 8D Prismatic Chrome-Glass & Subtle Neon Bevel Frame for Top Widget Cards */
@@ -133,17 +138,17 @@
   border-radius: 9999px;
   background: radial-gradient(
     circle at 36% 24%,
-    rgba(255, 255, 255, 0.14) 0%,
-    rgba(255, 255, 255, 0.02) 48%,
-    rgba(8, 12, 28, 0.12) 82%,
-    rgba(255, 255, 255, 0.22) 100%
+    rgba(255, 255, 255, 0.16) 0%,
+    rgba(255, 255, 255, 0.03) 50%,
+    rgba(255, 255, 255, 0.015) 78%,
+    rgba(255, 255, 255, 0.18) 100%
   );
-  backdrop-filter: blur(12px) saturate(165%);
-  -webkit-backdrop-filter: blur(12px) saturate(165%);
-  border: 1.4px solid rgba(255, 255, 255, 0.82);
+  backdrop-filter: blur(10px) saturate(155%);
+  -webkit-backdrop-filter: blur(10px) saturate(155%);
+  border: 1.4px solid rgba(255, 255, 255, 0.86);
   box-shadow:
-    0 18px 36px -12px rgba(0, 0, 0, 0.46),
-    inset 0 2px 3px rgba(255, 255, 255, 0.94),
+    0 16px 32px -12px rgba(0, 0, 0, 0.42),
+    inset 0 2px 3px rgba(255, 255, 255, 0.96),
     inset 0 -3px 8px rgba(255, 255, 255, 0.28),
     inset 2px 0 5px rgba(255, 255, 255, 0.22),
     inset -2px 0 5px rgba(255, 255, 255, 0.22);
@@ -155,18 +160,18 @@
   border-radius: 9999px;
   background: radial-gradient(
     circle at 34% 22%,
-    rgba(255, 255, 255, 0.18) 0%,
-    rgba(255, 255, 255, 0.025) 46%,
-    rgba(8, 12, 28, 0.14) 82%,
-    rgba(255, 255, 255, 0.28) 100%
+    rgba(255, 255, 255, 0.22) 0%,
+    rgba(255, 255, 255, 0.04) 48%,
+    rgba(255, 255, 255, 0.02) 78%,
+    rgba(255, 255, 255, 0.24) 100%
   );
-  backdrop-filter: blur(14px) saturate(175%);
-  -webkit-backdrop-filter: blur(14px) saturate(175%);
+  backdrop-filter: blur(12px) saturate(165%);
+  -webkit-backdrop-filter: blur(12px) saturate(165%);
   border: 1.8px solid transparent;
   background-clip: padding-box;
   box-shadow:
-    0 30px 60px -16px rgba(0, 0, 0, 0.56),
-    0 8px 22px -6px rgba(0, 0, 0, 0.28),
+    0 26px 52px -16px rgba(0, 0, 0, 0.50),
+    0 6px 18px -6px rgba(0, 0, 0, 0.24),
     inset 0 2.5px 4px rgba(255, 255, 255, 0.98),
     inset 0 -4px 10px rgba(255, 255, 255, 0.36),
     inset 2.5px 0 7px rgba(255, 255, 255, 0.28),
@@ -304,150 +309,325 @@
   animation: luxuryGlassSheen 5.6s cubic-bezier(0.22, 1, 0.36, 1) infinite;
 }
 
-/* Bottom Circular Ultra-Clear Transparent Refractive Crystal Glass Orbs (Prev, Play/Music, Next, Menu Gear) */
+/* Circular 3D Pure Glossy Crystal Glass Orbs (Prev, Play/Music, Next, Menu) */
 .crystal-orb {
   position: relative;
   overflow: hidden;
   background: linear-gradient(
-    165deg,
-    rgba(255, 255, 255, 0.15) 0%,
-    rgba(255, 255, 255, 0.025) 48%,
-    rgba(255, 255, 255, 0.09) 100%
+    180deg,
+    rgba(255, 255, 255, 0.22) 0%,
+    rgba(0, 0, 0, 0.14) 50%,
+    rgba(0, 0, 0, 0.38) 100%
   );
-  backdrop-filter: blur(8px) saturate(155%);
-  -webkit-backdrop-filter: blur(8px) saturate(155%);
-  border: 1.5px solid rgba(255, 255, 255, 0.90);
+  backdrop-filter: blur(12px) saturate(175%);
+  -webkit-backdrop-filter: blur(12px) saturate(175%);
+  border: 1.8px solid rgba(255, 255, 255, 0.96);
   box-shadow:
-    0 8px 22px -6px rgba(0, 0, 0, 0.36),
-    inset 0 1.5px 2px rgba(255, 255, 255, 0.96),
-    inset 0 -2px 4px rgba(255, 255, 255, 0.22);
+    0 10px 24px -6px rgba(0, 0, 0, 0.56),
+    0 0 14px -2px rgba(255, 255, 255, 0.32),
+    inset 0 2px 3px rgba(255, 255, 255, 0.98),
+    inset 0 -2px 5px rgba(255, 255, 255, 0.42);
   transition: transform 150ms cubic-bezier(0.22, 1, 0.36, 1), background 160ms ease, box-shadow 160ms ease;
 }
 
 .crystal-orb::before {
   content: '';
   position: absolute;
-  left: 16%;
-  right: 16%;
+  left: 10%;
+  right: 10%;
   top: 2px;
-  height: 34%;
+  height: 48%;
   border-radius: 9999px;
   pointer-events: none;
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.44), rgba(255, 255, 255, 0));
+  z-index: 1;
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.84) 0%,
+    rgba(255, 255, 255, 0.32) 55%,
+    rgba(255, 255, 255, 0) 100%
+  );
+}
+
+.crystal-orb::after {
+  content: '';
+  position: absolute;
+  left: 18%;
+  right: 18%;
+  bottom: 0;
+  height: 2px;
+  border-radius: 9999px;
+  pointer-events: none;
+  z-index: 1;
+  background: linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0) 0%,
+    rgba(255, 255, 255, 1) 50%,
+    rgba(255, 255, 255, 0) 100%
+  );
+  box-shadow: 0 0 7px rgba(255, 255, 255, 0.9);
 }
 
 .crystal-orb:hover {
   transform: scale(1.07);
   background: linear-gradient(
-    165deg,
-    rgba(255, 255, 255, 0.24) 0%,
-    rgba(255, 255, 255, 0.06) 50%,
-    rgba(255, 255, 255, 0.14) 100%
+    180deg,
+    rgba(255, 255, 255, 0.32) 0%,
+    rgba(255, 255, 255, 0.08) 50%,
+    rgba(0, 0, 0, 0.28) 100%
   );
   box-shadow:
-    0 10px 24px -4px rgba(0, 0, 0, 0.42),
-    0 0 18px rgba(255, 255, 255, 0.48),
-    inset 0 2px 2.5px rgba(255, 255, 255, 0.98);
+    0 12px 26px -5px rgba(0, 0, 0, 0.62),
+    0 0 22px rgba(255, 255, 255, 0.58),
+    inset 0 2px 3px rgba(255, 255, 255, 1);
 }
 
-/* Luxury Flagship Home Back Pill Button (Used across S.OTT, S.MUSIC, Radio, YT TV, Live TV) */
-.crystal-home-pill {
-  position: relative;
-  overflow: hidden;
-  background: linear-gradient(
-    155deg,
-    rgba(255, 255, 255, 0.28) 0%,
-    rgba(255, 255, 255, 0.08) 46%,
-    rgba(255, 255, 255, 0.18) 100%
-  );
-  backdrop-filter: blur(14px) saturate(165%);
-  -webkit-backdrop-filter: blur(14px) saturate(165%);
-  border: 1.6px solid rgba(255, 255, 255, 0.92);
-  box-shadow:
-    0 10px 24px -6px rgba(0, 0, 0, 0.42),
-    0 0 14px -3px rgba(255, 255, 255, 0.30),
-    inset 0 2px 2px rgba(255, 255, 255, 0.96),
-    inset 0 -2px 4px rgba(255, 255, 255, 0.24);
-  transition: transform 150ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 180ms ease, background 180ms ease;
-}
-
-.crystal-home-pill::before {
-  content: '';
-  position: absolute;
-  left: 8%;
-  right: 8%;
-  top: 1.5px;
-  height: 44%;
-  border-radius: 9999px;
-  pointer-events: none;
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.48), rgba(255, 255, 255, 0));
-}
-
-.crystal-home-pill:hover {
-  transform: translateY(-1px) scale(1.03);
-  box-shadow:
-    0 14px 28px -6px rgba(0, 0, 0, 0.46),
-    0 0 20px rgba(255, 255, 255, 0.44),
-    inset 0 2px 2.5px rgba(255, 255, 255, 1);
-}
-
-.crystal-home-pill:active {
-  transform: scale(0.95);
-}
-
-/* 8D Poly-Shine 3D Crystal Dome Button for Inner Hubs / Players / Settings */
+/* ============================================================================
+   SIGNATURE YT-TV 3D GLOSSY LIQUID-CRYSTAL PILL SYSTEM (EVERY BUTTON APP-WIDE!)
+   Exact match to YT-TV pill: smoked translucent glass + bold milky-white top dome
+   + crisp 1.8px pure-white rim + glowing pure-white bottom caustic line
+   ============================================================================ */
+.crystal-3d-pill,
+.crystal-home-pill,
 .crystal-poly-btn,
 .dome-pill {
   position: relative;
   overflow: hidden;
-  border: 1.5px solid rgba(255, 255, 255, 0.72);
-  backdrop-filter: blur(12px) saturate(160%);
-  -webkit-backdrop-filter: blur(12px) saturate(160%);
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.20) 0%,
+    rgba(0, 0, 0, 0.14) 48%,
+    rgba(0, 0, 0, 0.40) 100%
+  );
+  backdrop-filter: blur(12px) saturate(175%);
+  -webkit-backdrop-filter: blur(12px) saturate(175%);
+  border: 1.8px solid rgba(255, 255, 255, 0.96);
+  text-shadow: 0 1.5px 6px rgba(0, 0, 0, 0.85);
   box-shadow:
-    0 10px 22px -6px rgba(14, 30, 96, 0.38),
-    0 0 16px -4px rgba(56, 189, 248, 0.28),
-    inset 0 2px 1.5px rgba(255, 255, 255, 0.78),
-    inset 0 -3px 6px rgba(30, 27, 110, 0.24);
-  transition: transform 150ms cubic-bezier(0.22, 1, 0.36, 1), filter 160ms ease;
+    0 10px 24px -6px rgba(0, 0, 0, 0.58),
+    0 0 14px -2px rgba(255, 255, 255, 0.30),
+    inset 0 2px 3px rgba(255, 255, 255, 0.98),
+    inset 0 -2px 6px rgba(255, 255, 255, 0.40);
+  transition: transform 150ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 180ms ease, background 180ms ease, border-color 180ms ease, filter 160ms ease;
 }
 
+.crystal-3d-pill::before,
+.crystal-home-pill::before,
+.crystal-poly-btn::before,
+.dome-pill::before {
+  content: '';
+  position: absolute;
+  left: 4px;
+  right: 4px;
+  top: 2px;
+  height: 50%;
+  border-radius: 9999px;
+  pointer-events: none;
+  z-index: 1;
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.84) 0%,
+    rgba(255, 255, 255, 0.34) 55%,
+    rgba(255, 255, 255, 0.02) 100%
+  );
+}
+
+.crystal-3d-pill::after,
+.crystal-home-pill::after,
 .crystal-poly-btn::after,
 .dome-pill::after {
   content: '';
   position: absolute;
-  left: 6%;
-  right: 6%;
-  top: 2px;
-  height: 46%;
+  left: 10%;
+  right: 10%;
+  bottom: 0;
+  height: 2.2px;
   border-radius: 9999px;
   pointer-events: none;
+  z-index: 1;
   background: linear-gradient(
-    180deg,
-    rgba(255, 255, 255, 0.50) 0%,
-    rgba(255, 255, 255, 0.12) 56%,
+    90deg,
+    rgba(255, 255, 255, 0) 0%,
+    rgba(255, 255, 255, 1) 50%,
     rgba(255, 255, 255, 0) 100%
   );
+  box-shadow: 0 0 8px rgba(255, 255, 255, 0.92);
 }
 
+.crystal-3d-pill:hover,
+.crystal-home-pill:hover,
 .crystal-poly-btn:hover,
 .dome-pill:hover {
-  filter: brightness(1.08);
+  transform: translateY(-1px) scale(1.028);
+  border-color: rgba(255, 255, 255, 1);
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.30) 0%,
+    rgba(255, 255, 255, 0.06) 48%,
+    rgba(0, 0, 0, 0.28) 100%
+  );
+  box-shadow:
+    0 14px 28px -6px rgba(0, 0, 0, 0.62),
+    0 0 22px -2px rgba(255, 255, 255, 0.56),
+    inset 0 2px 3px rgba(255, 255, 255, 1),
+    inset 0 -2.5px 6px rgba(255, 255, 255, 0.48);
 }
 
+.crystal-3d-pill:active,
+.crystal-home-pill:active,
 .crystal-poly-btn:active,
 .dome-pill:active {
   transform: scale(0.95);
 }
 
-/* 3D Glossy Round Transport Controls (Radio/Music Hub) */
+.crystal-3d-pill-active {
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.34) 0%,
+    rgba(255, 255, 255, 0.08) 48%,
+    rgba(0, 0, 0, 0.26) 100%
+  ) !important;
+  backdrop-filter: blur(12px) saturate(185%);
+  -webkit-backdrop-filter: blur(12px) saturate(185%);
+  border: 2px solid rgba(255, 255, 255, 1) !important;
+  text-shadow: 0 1.5px 6px rgba(0, 0, 0, 0.85);
+  box-shadow:
+    0 12px 26px -6px rgba(0, 0, 0, 0.60),
+    0 0 24px -2px rgba(255, 255, 255, 0.72),
+    inset 0 2px 3px rgba(255, 255, 255, 1),
+    inset 0 -2.5px 6px rgba(255, 255, 255, 0.54) !important;
+}
+
+.crystal-3d-pill-active::before {
+  content: '';
+  position: absolute;
+  left: 4px;
+  right: 4px;
+  top: 2px;
+  height: 50%;
+  border-radius: 9999px;
+  pointer-events: none;
+  z-index: 1;
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.88) 0%,
+    rgba(255, 255, 255, 0.38) 55%,
+    rgba(255, 255, 255, 0.04) 100%
+  );
+}
+
+.crystal-3d-pill-active::after {
+  content: '';
+  position: absolute;
+  left: 10%;
+  right: 10%;
+  bottom: 0;
+  height: 2.2px;
+  border-radius: 9999px;
+  pointer-events: none;
+  z-index: 1;
+  background: linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0) 0%,
+    rgba(255, 255, 255, 1) 50%,
+    rgba(255, 255, 255, 0) 100%
+  );
+  box-shadow: 0 0 8px rgba(255, 255, 255, 0.95);
+}
+
+/* 3D Glossy Crystal Pill Search Bar & Text Input (Exact YT-TV Liquid Glass!) */
+.crystal-3d-input {
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.20) 0%,
+    rgba(0, 0, 0, 0.14) 48%,
+    rgba(0, 0, 0, 0.40) 100%
+  );
+  backdrop-filter: blur(14px) saturate(175%);
+  -webkit-backdrop-filter: blur(14px) saturate(175%);
+  border: 1.8px solid rgba(255, 255, 255, 0.95);
+  box-shadow:
+    0 10px 24px -6px rgba(0, 0, 0, 0.56),
+    0 0 12px -2px rgba(255, 255, 255, 0.26),
+    inset 0 2px 3px rgba(255, 255, 255, 0.96),
+    inset 0 -2px 5px rgba(255, 255, 255, 0.36);
+  transition: border-color 160ms ease, box-shadow 180ms ease, background 180ms ease;
+}
+
+.crystal-3d-input::before {
+  content: '';
+  position: absolute;
+  left: 5px;
+  right: 5px;
+  top: 2px;
+  height: 48%;
+  border-radius: 9999px;
+  pointer-events: none;
+  z-index: 1;
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.72) 0%,
+    rgba(255, 255, 255, 0.26) 55%,
+    rgba(255, 255, 255, 0) 100%
+  );
+}
+
+.crystal-3d-input::after {
+  content: '';
+  position: absolute;
+  left: 10%;
+  right: 10%;
+  bottom: 0;
+  height: 2px;
+  border-radius: 9999px;
+  pointer-events: none;
+  z-index: 1;
+  background: linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0) 0%,
+    rgba(255, 255, 255, 0.98) 50%,
+    rgba(255, 255, 255, 0) 100%
+  );
+  box-shadow: 0 0 7px rgba(255, 255, 255, 0.9);
+}
+
+.crystal-3d-input:focus-within,
+.crystal-3d-input:focus {
+  border-color: rgba(255, 255, 255, 1);
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.28) 0%,
+    rgba(0, 0, 0, 0.10) 48%,
+    rgba(0, 0, 0, 0.32) 100%
+  );
+  box-shadow:
+    0 12px 26px -6px rgba(0, 0, 0, 0.60),
+    0 0 22px -2px rgba(255, 255, 255, 0.56),
+    inset 0 2px 3px rgba(255, 255, 255, 1),
+    inset 0 -2px 5px rgba(255, 255, 255, 0.42);
+}
+
+/* 3D Glossy Crystal Transport Controls */
 .music-gloss-btn {
   position: relative;
   overflow: hidden;
-  border: 1.6px solid rgba(255, 255, 255, 0.80);
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.22) 0%,
+    rgba(255, 255, 255, 0.08) 50%,
+    rgba(0, 0, 0, 0.22) 100%
+  );
+  backdrop-filter: blur(10px) saturate(165%);
+  -webkit-backdrop-filter: blur(10px) saturate(165%);
+  border: 1.6px solid rgba(255, 255, 255, 0.94);
   box-shadow:
-    0 8px 18px -4px rgba(20, 20, 80, 0.38),
-    inset 0 2px 1.5px rgba(255, 255, 255, 0.86);
-  transition: transform 140ms ease, filter 160ms ease;
+    0 8px 18px -5px rgba(0, 0, 0, 0.48),
+    inset 0 1.8px 2px rgba(255, 255, 255, 0.96),
+    inset 0 -2px 4px rgba(255, 255, 255, 0.32);
+  transition: transform 140ms ease, filter 160ms ease, box-shadow 160ms ease;
 }
 
 .music-gloss-btn::after {
@@ -459,128 +639,125 @@
   height: 46%;
   border-radius: 9999px;
   pointer-events: none;
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.65), rgba(255, 255, 255, 0.04));
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.68), rgba(255, 255, 255, 0));
 }
 
 /* ============================================================================
-   ULTRA-POLISHED 8D LIQUID-CRYSTAL "Menu & Settings" MODAL & CRYSTAL CONTROLS
-   100% Pure Clear Optical Glass ("Sheesha") — ZERO opaque plastic!
+   100% PURE TRANSPARENT OPTICAL CRYSTAL "Menu & Settings" MODAL & CONTROLS
+   ZERO solid fills, ZERO dark-blue slabs, ZERO opaque plastic!
    ============================================================================ */
 .menu-glass-shell {
   position: relative;
   background: linear-gradient(
-    148deg,
-    rgba(255, 255, 255, calc(0.05 + var(--alpha-glass-opacity, 0.35) * 0.24)) 0%,
-    rgba(255, 255, 255, calc(0.02 + var(--alpha-glass-opacity, 0.35) * 0.10)) 38%,
-    rgba(8, 12, 28, calc(0.06 + var(--alpha-glass-opacity, 0.35) * 0.82)) 76%,
-    rgba(255, 255, 255, calc(0.04 + var(--alpha-glass-opacity, 0.35) * 0.18)) 100%
+    165deg,
+    rgba(255, 255, 255, calc(0.14 + var(--alpha-glass-opacity, 0.35) * 0.14)) 0%,
+    rgba(255, 255, 255, calc(0.04 + var(--alpha-glass-opacity, 0.35) * 0.08)) 48%,
+    rgba(0, 0, 0, calc(0.32 + var(--alpha-glass-opacity, 0.35) * 0.30)) 100%
   ) !important;
-  backdrop-filter: blur(calc(12px + var(--alpha-glass-opacity, 0.35) * 32px)) saturate(190%) brightness(1.06);
-  -webkit-backdrop-filter: blur(calc(12px + var(--alpha-glass-opacity, 0.35) * 32px)) saturate(190%) brightness(1.06);
-  border: 1.5px solid rgba(255, 255, 255, 0.62) !important;
+  backdrop-filter: blur(calc(16px + var(--alpha-glass-opacity, 0.35) * 26px)) saturate(175%) brightness(1.04);
+  -webkit-backdrop-filter: blur(calc(16px + var(--alpha-glass-opacity, 0.35) * 26px)) saturate(175%) brightness(1.04);
+  border: 1.6px solid rgba(255, 255, 255, 0.88) !important;
   box-shadow:
-    0 36px 84px -14px rgba(0, 0, 0, 0.64),
-    0 0 40px -8px rgba(255, 255, 255, 0.22),
-    inset 0 2px 2.5px rgba(255, 255, 255, 0.92),
-    inset 0 -3px 10px rgba(0, 0, 0, 0.28),
-    inset 0 0 0 1px rgba(255, 255, 255, 0.14);
+    0 32px 76px -14px rgba(0, 0, 0, 0.62),
+    0 0 28px -6px rgba(255, 255, 255, 0.24),
+    inset 0 2px 2.5px rgba(255, 255, 255, 0.96),
+    inset 0 -3px 8px rgba(255, 255, 255, 0.22);
 }
 
-.menu-coral-pill {
-  position: relative;
-  overflow: hidden;
-  background: linear-gradient(
-    152deg,
-    rgba(255, 255, 255, 0.14) 0%,
-    rgba(255, 255, 255, 0.04) 48%,
-    rgba(10, 16, 36, 0.22) 100%
-  );
-  backdrop-filter: blur(18px) saturate(175%);
-  -webkit-backdrop-filter: blur(18px) saturate(175%);
-  border: 1.15px solid rgba(255, 255, 255, 0.44);
-  box-shadow:
-    0 8px 18px -6px rgba(0, 0, 0, 0.38),
-    inset 0 1.25px 1.5px rgba(255, 255, 255, 0.78),
-    inset 0 -2px 5px rgba(0, 0, 0, 0.22);
-  transition: transform 150ms cubic-bezier(0.22, 1, 0.36, 1), background 160ms ease, box-shadow 160ms ease, border-color 160ms ease;
-}
-
-.menu-coral-pill::before {
-  content: '';
-  position: absolute;
-  left: 6%;
-  right: 6%;
-  top: 0.5px;
-  height: 36%;
-  border-radius: 9999px;
-  pointer-events: none;
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.24), rgba(255, 255, 255, 0));
-}
-
-.menu-coral-pill:hover {
-  transform: translateY(-1px);
-  background: linear-gradient(
-    152deg,
-    rgba(255, 255, 255, 0.22) 0%,
-    rgba(255, 255, 255, 0.08) 52%,
-    rgba(15, 23, 42, 0.18) 100%
-  );
-  border-color: rgba(255, 255, 255, 0.88);
-  box-shadow:
-    0 12px 24px -6px rgba(0, 0, 0, 0.44),
-    0 0 18px -3px rgba(255, 255, 255, 0.34),
-    inset 0 1.5px 2px rgba(255, 255, 255, 0.94);
-}
-
-.menu-coral-pill-active {
-  background: linear-gradient(
-    145deg,
-    rgba(255, 255, 255, 0.28) 0%,
-    rgba(56, 189, 248, 0.18) 52%,
-    rgba(254, 240, 138, 0.22) 100%
-  );
-  border-color: rgba(255, 255, 255, 0.96);
-  box-shadow:
-    0 0 22px rgba(125, 211, 252, 0.46),
-    0 10px 22px -6px rgba(0, 0, 0, 0.44),
-    inset 0 1.5px 2.5px rgba(255, 255, 255, 0.98);
-}
-
-.menu-blue-pill {
-  position: relative;
-  overflow: hidden;
-  background: linear-gradient(150deg, rgba(56, 189, 248, 0.30) 0%, rgba(37, 99, 235, 0.22) 55%, rgba(15, 23, 42, 0.28) 100%);
-  backdrop-filter: blur(18px) saturate(185%);
-  -webkit-backdrop-filter: blur(18px) saturate(185%);
-  border: 1.25px solid rgba(186, 230, 253, 0.72);
-  box-shadow:
-    0 8px 18px -4px rgba(15, 35, 95, 0.42),
-    inset 0 1.5px 1.5px rgba(255, 255, 255, 0.84);
-}
-
+.menu-coral-pill,
+.menu-blue-pill,
 .menu-teal-pill {
   position: relative;
   overflow: hidden;
-  background: linear-gradient(150deg, rgba(45, 212, 191, 0.28) 0%, rgba(13, 148, 136, 0.20) 55%, rgba(15, 23, 42, 0.28) 100%);
-  backdrop-filter: blur(18px) saturate(185%);
-  -webkit-backdrop-filter: blur(18px) saturate(185%);
-  border: 1.25px solid rgba(153, 246, 228, 0.72);
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.20) 0%,
+    rgba(0, 0, 0, 0.14) 48%,
+    rgba(0, 0, 0, 0.40) 100%
+  );
+  backdrop-filter: blur(12px) saturate(175%);
+  -webkit-backdrop-filter: blur(12px) saturate(175%);
+  border: 1.8px solid rgba(255, 255, 255, 0.96);
+  text-shadow: 0 1.5px 6px rgba(0, 0, 0, 0.85);
   box-shadow:
-    0 8px 18px -4px rgba(8, 65, 75, 0.42),
-    inset 0 1.5px 1.5px rgba(255, 255, 255, 0.84);
+    0 10px 24px -6px rgba(0, 0, 0, 0.56),
+    0 0 14px -2px rgba(255, 255, 255, 0.28),
+    inset 0 2px 3px rgba(255, 255, 255, 0.98),
+    inset 0 -2px 6px rgba(255, 255, 255, 0.40);
+  transition: transform 150ms cubic-bezier(0.22, 1, 0.36, 1), background 160ms ease, box-shadow 160ms ease, border-color 160ms ease;
 }
 
+.menu-coral-pill::before,
 .menu-blue-pill::before,
 .menu-teal-pill::before {
   content: '';
   position: absolute;
-  left: 6%;
-  right: 6%;
-  top: 0.5px;
-  height: 36%;
+  left: 4px;
+  right: 4px;
+  top: 2px;
+  height: 50%;
   border-radius: 9999px;
   pointer-events: none;
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.28), rgba(255, 255, 255, 0));
+  z-index: 1;
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.84) 0%,
+    rgba(255, 255, 255, 0.34) 55%,
+    rgba(255, 255, 255, 0.02) 100%
+  );
+}
+
+.menu-coral-pill::after,
+.menu-blue-pill::after,
+.menu-teal-pill::after {
+  content: '';
+  position: absolute;
+  left: 10%;
+  right: 10%;
+  bottom: 0;
+  height: 2px;
+  border-radius: 9999px;
+  pointer-events: none;
+  z-index: 1;
+  background: linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0) 0%,
+    rgba(255, 255, 255, 1) 50%,
+    rgba(255, 255, 255, 0) 100%
+  );
+  box-shadow: 0 0 8px rgba(255, 255, 255, 0.92);
+}
+
+.menu-coral-pill:hover,
+.menu-blue-pill:hover,
+.menu-teal-pill:hover {
+  transform: translateY(-1px);
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.30) 0%,
+    rgba(255, 255, 255, 0.06) 48%,
+    rgba(0, 0, 0, 0.28) 100%
+  );
+  border-color: rgba(255, 255, 255, 1);
+  box-shadow:
+    0 12px 26px -6px rgba(0, 0, 0, 0.62),
+    0 0 20px -2px rgba(255, 255, 255, 0.54),
+    inset 0 2px 3px rgba(255, 255, 255, 1);
+}
+
+.menu-coral-pill-active {
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.34) 0%,
+    rgba(255, 255, 255, 0.08) 48%,
+    rgba(0, 0, 0, 0.26) 100%
+  );
+  border-color: rgba(255, 255, 255, 1);
+  box-shadow:
+    0 0 24px -2px rgba(255, 255, 255, 0.68),
+    0 10px 24px -6px rgba(0, 0, 0, 0.60),
+    inset 0 2px 3px rgba(255, 255, 255, 1),
+    inset 0 -2px 6px rgba(255, 255, 255, 0.50);
 }
 
 .no-scrollbar::-webkit-scrollbar {
@@ -686,45 +863,77 @@
   animation: diamondGlint 2.8s ease-in-out infinite;
 }
 
-/* 3D HD Refractive Crystal Jewel Button (Matches Home Screen 3D Orb Polish across all IPTV & Player Controls) */
+/* 3D Glossy Liquid-Crystal Button (Exact YT-TV Pill Polish!) */
 .crystal-3d-btn {
   position: relative;
   overflow: hidden;
   background: linear-gradient(
-    162deg,
-    rgba(255, 255, 255, 0.24) 0%,
-    rgba(255, 255, 255, 0.06) 46%,
-    rgba(15, 23, 42, 0.28) 78%,
-    rgba(255, 255, 255, 0.14) 100%
+    180deg,
+    rgba(255, 255, 255, 0.20) 0%,
+    rgba(0, 0, 0, 0.14) 48%,
+    rgba(0, 0, 0, 0.40) 100%
   );
-  backdrop-filter: blur(12px) saturate(165%);
-  -webkit-backdrop-filter: blur(12px) saturate(165%);
-  border: 1.5px solid rgba(255, 255, 255, 0.84);
+  backdrop-filter: blur(12px) saturate(175%);
+  -webkit-backdrop-filter: blur(12px) saturate(175%);
+  border: 1.8px solid rgba(255, 255, 255, 0.96);
+  text-shadow: 0 1.5px 6px rgba(0, 0, 0, 0.85);
   box-shadow:
-    0 10px 24px -6px rgba(0, 0, 0, 0.46),
-    inset 0 2px 2.5px rgba(255, 255, 255, 0.94),
-    inset 0 -3px 6px rgba(0, 0, 0, 0.30);
-  transition: transform 150ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 180ms ease, filter 160ms ease;
+    0 10px 24px -6px rgba(0, 0, 0, 0.58),
+    0 0 14px -2px rgba(255, 255, 255, 0.30),
+    inset 0 2px 3px rgba(255, 255, 255, 0.98),
+    inset 0 -2px 6px rgba(255, 255, 255, 0.40);
+  transition: transform 150ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 180ms ease, filter 160ms ease, background 180ms ease;
 }
 
 .crystal-3d-btn::before {
   content: '';
   position: absolute;
-  left: 10%;
-  right: 10%;
-  top: 1.5px;
-  height: 42%;
+  left: 4px;
+  right: 4px;
+  top: 2px;
+  height: 50%;
   border-radius: 9999px;
   pointer-events: none;
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.56) 0%, rgba(255, 255, 255, 0) 100%);
+  z-index: 1;
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.84) 0%,
+    rgba(255, 255, 255, 0.34) 55%,
+    rgba(255, 255, 255, 0.02) 100%
+  );
+}
+
+.crystal-3d-btn::after {
+  content: '';
+  position: absolute;
+  left: 10%;
+  right: 10%;
+  bottom: 0;
+  height: 2px;
+  border-radius: 9999px;
+  pointer-events: none;
+  z-index: 1;
+  background: linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0) 0%,
+    rgba(255, 255, 255, 1) 50%,
+    rgba(255, 255, 255, 0) 100%
+  );
+  box-shadow: 0 0 8px rgba(255, 255, 255, 0.92);
 }
 
 .crystal-3d-btn:hover {
-  transform: translateY(-1px) scale(1.04);
-  filter: brightness(1.08);
+  transform: translateY(-1px) scale(1.03);
+  border-color: rgba(255, 255, 255, 1);
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.30) 0%,
+    rgba(255, 255, 255, 0.06) 48%,
+    rgba(0, 0, 0, 0.28) 100%
+  );
   box-shadow:
-    0 14px 28px -6px rgba(0, 0, 0, 0.52),
-    0 0 18px -2px rgba(255, 255, 255, 0.42),
+    0 12px 26px -6px rgba(0, 0, 0, 0.62),
+    0 0 20px -2px rgba(255, 255, 255, 0.54),
     inset 0 2px 3px rgba(255, 255, 255, 1);
 }
 
@@ -733,63 +942,72 @@
 }
 
 .crystal-3d-btn-active {
-  border-color: rgba(254, 240, 138, 0.96);
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.34) 0%,
+    rgba(255, 255, 255, 0.08) 48%,
+    rgba(0, 0, 0, 0.26) 100%
+  );
+  border-color: rgba(255, 255, 255, 1);
   box-shadow:
-    0 12px 26px -6px rgba(0, 0, 0, 0.50),
-    0 0 20px -2px rgba(250, 204, 21, 0.72),
-    inset 0 2px 3px rgba(255, 255, 255, 0.98),
-    inset 0 -3px 6px rgba(180, 83, 9, 0.36);
+    0 12px 26px -6px rgba(0, 0, 0, 0.60),
+    0 0 24px -2px rgba(255, 255, 255, 0.72),
+    inset 0 2px 3px rgba(255, 255, 255, 1),
+    inset 0 -2px 6px rgba(255, 255, 255, 0.52);
 }
 
-/* MX Player Slim Vertical Gesture Meter (ClaudeSidePill style) */
+/* Pure Transparent Crystal Vertical Gesture Meter */
 .mx-side-pill {
-  background: linear-gradient(180deg, rgba(15, 23, 42, 0.42) 0%, rgba(15, 23, 42, 0.28) 100%);
-  backdrop-filter: blur(10px) saturate(165%);
-  -webkit-backdrop-filter: blur(10px) saturate(165%);
-  border: 1.3px solid rgba(255, 255, 255, 0.72);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.20) 0%, rgba(0, 0, 0, 0.34) 100%);
+  backdrop-filter: blur(12px) saturate(165%);
+  -webkit-backdrop-filter: blur(12px) saturate(165%);
+  border: 1.6px solid rgba(255, 255, 255, 0.92);
   box-shadow:
-    0 14px 32px -6px rgba(0, 0, 0, 0.52),
-    inset 0 1.5px 2px rgba(255, 255, 255, 0.82);
+    0 12px 28px -6px rgba(0, 0, 0, 0.52),
+    inset 0 2px 3px rgba(255, 255, 255, 0.96);
 }
 
-/* Global Ultra-Transparent Round Crystal Player Orbs (Matches YouTube Pro Vision HUD) */
+/* Global 3D Glossy Crystal Round Orbs (Exact YT-TV Glossy Polish!) */
 .vision-3d-orb {
   position: relative;
   overflow: hidden;
   border-radius: 9999px;
-  background: radial-gradient(
-    circle at 28% 16%,
-    rgba(255, 255, 255, 0.34) 0%,
-    rgba(255, 255, 255, 0.08) 46%,
-    rgba(255, 255, 255, 0.02) 100%
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.22) 0%,
+    rgba(0, 0, 0, 0.14) 50%,
+    rgba(0, 0, 0, 0.38) 100%
   );
-  border: 1.25px solid rgba(255, 255, 255, 0.72);
+  backdrop-filter: blur(10px) saturate(170%);
+  -webkit-backdrop-filter: blur(10px) saturate(170%);
+  border: 1.8px solid rgba(255, 255, 255, 0.95);
   box-shadow:
-    0 8px 18px -5px rgba(2, 6, 23, 0.56),
-    0 1px 0 rgba(255, 255, 255, 0.42),
-    inset 0 2px 2.5px rgba(255, 255, 255, 0.88),
-    inset 0 -2px 4px rgba(15, 23, 42, 0.26);
+    0 8px 20px -5px rgba(0, 0, 0, 0.52),
+    inset 0 2px 3px rgba(255, 255, 255, 0.96),
+    inset 0 -2px 5px rgba(255, 255, 255, 0.36);
   transition: transform 150ms cubic-bezier(0.22, 1, 0.36, 1), border-color 150ms ease, box-shadow 150ms ease;
 }
 
 .vision-3d-orb::before {
   content: '';
   position: absolute;
-  top: 1.5px;
-  left: 16%;
-  right: 16%;
-  height: 38%;
+  top: 2px;
+  left: 12%;
+  right: 12%;
+  height: 46%;
   border-radius: 9999px;
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.74) 0%, rgba(255, 255, 255, 0) 100%);
+  z-index: 1;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.82) 0%, rgba(255, 255, 255, 0.30) 56%, rgba(255, 255, 255, 0) 100%);
   pointer-events: none;
 }
 
 .vision-3d-orb:hover {
   transform: translateY(-1.5px) scale(1.08);
-  border-color: rgba(255, 255, 255, 0.96);
+  border-color: rgba(255, 255, 255, 1);
   box-shadow:
-    0 12px 22px -5px rgba(34, 211, 238, 0.48),
-    inset 0 2.5px 3px rgba(255, 255, 255, 0.96);
+    0 12px 24px -5px rgba(0, 0, 0, 0.58),
+    0 0 20px -2px rgba(255, 255, 255, 0.54),
+    inset 0 2.5px 3px rgba(255, 255, 255, 1);
 }
 
 .vision-3d-orb:active {
@@ -800,29 +1018,32 @@
   position: relative;
   overflow: hidden;
   border-radius: 9999px;
-  background: radial-gradient(
-    circle at 28% 16%,
-    rgba(255, 255, 255, 0.54) 0%,
-    rgba(34, 211, 238, 0.34) 48%,
-    rgba(245, 158, 11, 0.28) 100%
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.34) 0%,
+    rgba(255, 255, 255, 0.08) 50%,
+    rgba(0, 0, 0, 0.26) 100%
   );
-  border: 1.5px solid rgba(255, 255, 255, 0.98);
+  backdrop-filter: blur(10px) saturate(175%);
+  -webkit-backdrop-filter: blur(10px) saturate(175%);
+  border: 2px solid rgba(255, 255, 255, 1);
   box-shadow:
-    0 10px 22px -4px rgba(34, 211, 238, 0.58),
-    0 0 16px -2px rgba(250, 204, 21, 0.48),
-    inset 0 2.5px 3px rgba(255, 255, 255, 0.98);
+    0 10px 24px -4px rgba(0, 0, 0, 0.56),
+    0 0 22px -2px rgba(255, 255, 255, 0.68),
+    inset 0 2.5px 3px rgba(255, 255, 255, 1);
   transition: transform 150ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 150ms ease;
 }
 
 .vision-3d-orb-active::before {
   content: '';
   position: absolute;
-  top: 1.5px;
-  left: 14%;
-  right: 14%;
-  height: 40%;
+  top: 2px;
+  left: 12%;
+  right: 12%;
+  height: 48%;
   border-radius: 9999px;
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.88) 0%, rgba(255, 255, 255, 0) 100%);
+  z-index: 1;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.88) 0%, rgba(255, 255, 255, 0.36) 56%, rgba(255, 255, 255, 0) 100%);
   pointer-events: none;
 }
 

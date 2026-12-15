@@ -9,6 +9,45 @@ import iconMusicPlayer from '../assets/images/musicplayer_orb_v2_1797070025887.j
 import iconVideoPlayer from '../assets/images/videoplayer_orb_v2_1797070027119.jpg';
 import iconRadioMusic from '../assets/images/icon_radio_music.png';
 import iconMessagePlus from '../assets/images/message_plus_medallion_1797234295188.jpg';
+import iconRainbowCrystal from '../assets/images/rainbow_crystal_icon_1797336874326.jpg';
+
+/** Flagship Rainbow Crystal Prism App Icon for Alpha + (Home Menu, Settings, Windows App) */
+export const RainbowCrystalAppIcon: React.FC<{ size?: number; className?: string }> = ({
+  size = 38,
+  className = '',
+}) => (
+  <span
+    style={{
+      width: size,
+      height: size,
+      padding: '1.5px',
+      background:
+        'conic-gradient(from 200deg, rgba(255,255,255,0.96) 0deg, rgba(125,211,252,0.85) 60deg, rgba(196,181,253,0.85) 120deg, rgba(249,168,212,0.85) 180deg, rgba(253,224,71,0.85) 240deg, rgba(134,239,172,0.85) 300deg, rgba(255,255,255,0.96) 360deg)',
+      boxShadow:
+        '0 8px 18px -6px rgba(0,0,0,0.45), inset 0 1px 2px rgba(255,255,255,0.95)',
+    }}
+    className={`relative inline-flex items-center justify-center rounded-full shrink-0 overflow-hidden select-none ${className}`}
+  >
+    <span className="relative w-full h-full rounded-full overflow-hidden block">
+      <img
+        src={iconRainbowCrystal}
+        alt="Alpha + Rainbow Crystal Prism Icon"
+        width={size}
+        height={size}
+        draggable={false}
+        className="w-full h-full object-cover scale-[1.12] pointer-events-none select-none"
+      />
+      <span
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 rounded-full"
+        style={{
+          background:
+            'radial-gradient(ellipse 68% 34% at 50% 8%, rgba(255,255,255,0.52) 0%, rgba(255,255,255,0.06) 54%, transparent 100%)',
+        }}
+      />
+    </span>
+  </span>
+);
 
 const NANO_BANANA_ICONS: Record<
   string,
@@ -1583,36 +1622,41 @@ export const BrandMark: React.FC<BrandMarkProps> = ({ brand, size = 140, round =
           style={{
             width: size,
             height: size,
+            padding: '1.8px',
+            background:
+              'conic-gradient(from 210deg, rgba(255,255,255,0.95) 0deg, rgba(147,197,253,0.72) 60deg, rgba(216,180,254,0.72) 120deg, rgba(251,182,206,0.72) 180deg, rgba(254,240,138,0.72) 240deg, rgba(167,243,208,0.72) 300deg, rgba(255,255,255,0.95) 360deg)',
             boxShadow:
-              '0 12px 24px -6px rgba(45, 14, 22, 0.34), 0 0 14px -2px rgba(255, 248, 225, 0.42), inset 0 2px 4px rgba(255, 255, 255, 0.92), inset 0 -2px 5px rgba(255, 232, 190, 0.35)',
+              '0 12px 24px -8px rgba(0, 0, 0, 0.36), inset 0 1.5px 3px rgba(255, 255, 255, 0.92)',
           }}
-          className="relative rounded-full overflow-hidden shrink-0 pointer-events-none select-none border-[1.5px] border-white/75"
+          className="relative rounded-full overflow-hidden shrink-0 pointer-events-none select-none"
         >
-          <img
-            src={asset.src}
-            alt={asset.alt}
-            width={size}
-            height={size}
-            draggable={false}
-            referrerPolicy="no-referrer"
-            onError={() => setImgFailed(true)}
-            style={{
-              width: '100%',
-              height: '100%',
-              transform: `scale(${asset.roundScale ?? 1.07})`,
-            }}
-            className="block object-cover pointer-events-none select-none"
-          />
-          {/* Crystal-glass top specular dome reflection so the 3D jewel looks sculpted onto optical glass */}
-          <span
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-0 rounded-full"
-            style={{
-              background:
-                'radial-gradient(ellipse 68% 32% at 50% 6%, rgba(255,255,255,0.42) 0%, rgba(255,255,255,0.08) 54%, rgba(255,255,255,0) 100%)',
-              boxShadow: 'inset 0 0 0 1.5px rgba(255,255,255,0.48)',
-            }}
-          />
+          <div className="relative w-full h-full rounded-full overflow-hidden">
+            <img
+              src={asset.src}
+              alt={asset.alt}
+              width={size}
+              height={size}
+              draggable={false}
+              referrerPolicy="no-referrer"
+              onError={() => setImgFailed(true)}
+              style={{
+                width: '100%',
+                height: '100%',
+                transform: `scale(${asset.roundScale ?? 1.07})`,
+              }}
+              className="block object-cover pointer-events-none select-none"
+            />
+            {/* Pure optical water-drop top specular dome reflection */}
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 rounded-full"
+              style={{
+                background:
+                  'radial-gradient(ellipse 68% 32% at 50% 6%, rgba(255,255,255,0.44) 0%, rgba(255,255,255,0.08) 54%, rgba(255,255,255,0) 100%)',
+                boxShadow: 'inset 0 0 0 1.25px rgba(255,255,255,0.52)',
+              }}
+            />
+          </div>
         </div>
       );
     }

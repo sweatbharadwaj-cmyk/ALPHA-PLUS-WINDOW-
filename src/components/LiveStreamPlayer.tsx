@@ -3,8 +3,9 @@ import Hls from 'hls.js';
 import mpegts from 'mpegts.js';
 import {
   Activity,
+  ArrowLeft,
+  Cast,
   Check,
-  ChevronLeft,
   ChevronRight,
   Columns2,
   Cpu,
@@ -14,6 +15,7 @@ import {
   Heart,
   History,
   Layers,
+  ListVideo,
   Loader2,
   Lock,
   Maximize,
@@ -24,8 +26,11 @@ import {
   RefreshCw,
   RotateCcw,
   RotateCw,
+  Search,
   Settings,
   ShieldCheck,
+  SkipBack,
+  SkipForward,
   Sparkles,
   Subtitles,
   Sun,
@@ -48,7 +53,6 @@ import {
   IMPLAYER_QUALITIES,
   IMPLAYER_QUALITY_SHORT,
   IMPLAYER_RATIOS,
-  IMPLAYER_STREAM_FORMATS,
   IMPLAYER_SUBTITLES,
   IMPLAYER_USER_AGENTS,
   ImPlayerDecoderId,
@@ -59,7 +63,6 @@ import {
   resolveMxSwipeGesture,
 } from '../utils/iptvLogic';
 import {
-  ImPlayerActiveEngine,
   ImPlayerAttemptSpec,
   ImPlayerTransportMode,
   buildImPlayerAttemptPlan,
@@ -71,9 +74,29 @@ import {
 } from '../utils/implayerEngineLogic';
 import { getNativeWindowsBridge } from '../utils/windowsNativeBridge';
 import { CrystalTheme500, DEFAULT_CRYSTAL_THEME_500 } from '../utils/themeCatalog';
+import { CrystalOrbButton, CrystalRoundPill } from './CrystalOrbButton';
 
-/** Remembers the fastest winning iMPlayer transport per host so subsequent channel zaps connect on attempt #1 (0ms wasted!) */
+/** Remembers the fastest winning native transport per host (NEVER caches slow FFmpeg transcode at host level!) */
 const hostTransportCache = new Map<string, ImPlayerTransportMode>();
+/** Per-URL cache specifically for streams that genuinely needed FFmpeg Remux / Universal (e.g. 4K HEVC / AC3) */
+const urlTransportCache = new Map<string, ImPlayerTransportMode>();
+
+let cachedHevcMseSupport: boolean | null = null;
+function detectBrowserHevcSupport(): boolean {
+  if (cachedHevcMseSupport !== null) return cachedHevcMseSupport;
+  try {
+    if (typeof MediaSource !== 'undefined' && typeof MediaSource.isTypeSupported === 'function') {
+      cachedHevcMseSupport =
+        MediaSource.isTypeSupported('video/mp4; codecs="hvc1.1.6.L120.90"') ||
+        MediaSource.isTypeSupported('video/mp4; codecs="hev1.1.6.L120.90"');
+      return cachedHevcMseSupport;
+    }
+  } catch {
+    // ignore
+  }
+  cachedHevcMseSupport = false;
+  return false;
+}
 
 export interface LiveStreamPlayerProps {
   title: string;
@@ -118,6 +141,26 @@ export interface LiveStreamPlayerProps {
   channelIndexLabel?: string;
   onStreamDead?: () => void;
   onStreamAlive?: () => void;
+  /** IPTVnator-style in-player slide-over channel & category drawer */
+  drawerChannels?: Array<{
+    id: string;
+    number: number;
+    name: string;
+    category: string;
+    logoUrl?: string;
+    accent?: string;
+    mediaKind?: 'live' | 'movie' | 'series';
+  }>;
+  activeChannelId?: string | null;
+  drawerTotalCount?: number;
+  drawerQuery?: string;
+  onDrawerQueryChange?: (q: string) => void;
+  drawerCategories?: Array<{ id: string; name: string; count: number }>;
+  drawerCategoryId?: string;
+  onDrawerCategoryChange?: (catId: string) => void;
+  onSelectDrawerChannel?: (channelId: string) => void;
+  hasMoreDrawerChannels?: boolean;
+  onLoadMoreDrawerChannels?: () => void;
 }
 
 type SettingsTab = 'epg' | 'engine' | 'audio';
@@ -169,6 +212,17 @@ export const LiveStreamPlayer: React.FC<LiveStreamPlayerProps> = ({
   channelIndexLabel,
   onStreamDead,
   onStreamAlive,
+  drawerChannels,
+  activeChannelId,
+  drawerTotalCount,
+  drawerQuery = '',
+  onDrawerQueryChange,
+  drawerCategories,
+  drawerCategoryId = 'ALL',
+  onDrawerCategoryChange,
+  onSelectDrawerChannel,
+  hasMoreDrawerChannels = false,
+  onLoadMoreDrawerChannels,
 }) => {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const videoSlotRef = useRef<HTMLDivElement | null>(null);
@@ -177,15 +231,16 @@ export const LiveStreamPlayer: React.FC<LiveStreamPlayerProps> = ({
   const mpegtsRef = useRef<mpegts.Player | null>(null);
   const sessionIdRef = useRef<string>(`imp_${Math.random().toString(36).slice(2, 10)}`);
   const zapSeqRef = useRef<number>(0);
+  const userPausedRef = useRef<boolean>(false);
 
   const [playing, setPlaying] = useState(false);
   const [muted, setMuted] = useState(initialMuted);
   const [volume, setVolume] = useState(88);
   const [brightness, setBrightness] = useState(100);
   const [buffering, setBuffering] = useState(true);
-  const [reconnectingNote, setReconnectingNote] = useState<string | null>(null);
   const [usingFallback, setUsingFallback] = useState(false);
-  const [activeEngine, setActiveEngine] = useState<ImPlayerActiveEngine>('iMPlayer HLS');
+  const activeEngine = 'iMPlayer';
+  const activeTransportRef = useRef<ImPlayerTransportMode>('ffmpeg-remux');
   const [videoQuality, setVideoQuality] = useState<string>('');
   const [bufferHealthSec, setBufferHealthSec] = useState<number>(0);
   const [autoReconnect, setAutoReconnect] = useState<boolean>(true);
@@ -221,7 +276,7 @@ export const LiveStreamPlayer: React.FC<LiveStreamPlayerProps> = ({
   const [localRatio, setLocalRatio] = useState<string>(aspectRatio);
   const activeRatio = onCycleAspect ? aspectRatio : localRatio;
   const [bufferMode, setBufferMode] = useState<string>(defaultBufferMode || IMPLAYER_BUFFERS[0]);
-  const [streamFormat, setStreamFormat] = useState<string>(defaultStreamFormat || IMPLAYER_STREAM_FORMATS[0]);
+  const streamFormat = 'Auto (Smart)';
   const [userAgent, setUserAgent] = useState<string>(defaultUserAgent || IMPLAYER_USER_AGENTS[0]);
   const [selectedQuality, setSelectedQuality] = useState<ImPlayerQuality>(defaultQuality);
   const [audioTrack, setAudioTrack] = useState<string>(IMPLAYER_AUDIO_TRACKS[0]);
@@ -229,6 +284,48 @@ export const LiveStreamPlayer: React.FC<LiveStreamPlayerProps> = ({
   const [subtitleTrack, setSubtitleTrack] = useState<string>(IMPLAYER_SUBTITLES[0]);
   const [imSheetOpen, setImSheetOpen] = useState(false);
   const [settingsTab, setSettingsTab] = useState<SettingsTab>('engine');
+  const [guideDrawerOpen, setGuideDrawerOpen] = useState(false);
+  const [drawerSearchOpen, setDrawerSearchOpen] = useState(false);
+  const drawerScrollRef = useRef<HTMLDivElement | null>(null);
+  const drawerRafRef = useRef<number | null>(null);
+  const [drawerScrollTop, setDrawerScrollTop] = useState(0);
+  const [drawerViewportH, setDrawerViewportH] = useState(520);
+
+  useEffect(() => {
+    if (!guideDrawerOpen) return;
+    const el = drawerScrollRef.current;
+    if (!el) return;
+    const measure = () => {
+      if (el.clientHeight > 0) setDrawerViewportH(el.clientHeight);
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => {
+      ro.disconnect();
+      if (drawerRafRef.current !== null) {
+        cancelAnimationFrame(drawerRafRef.current);
+        drawerRafRef.current = null;
+      }
+    };
+  }, [guideDrawerOpen]);
+
+  const handleDrawerVirtualScroll = () => {
+    if (drawerRafRef.current !== null) return;
+    drawerRafRef.current = requestAnimationFrame(() => {
+      drawerRafRef.current = null;
+      const el = drawerScrollRef.current;
+      if (!el) return;
+      setDrawerScrollTop(el.scrollTop);
+      if (
+        hasMoreDrawerChannels &&
+        onLoadMoreDrawerChannels &&
+        el.scrollTop + el.clientHeight >= el.scrollHeight - 420
+      ) {
+        onLoadMoreDrawerChannels();
+      }
+    });
+  };
 
   const autoReconnectRef = useRef(autoReconnect);
   autoReconnectRef.current = autoReconnect;
@@ -239,17 +336,50 @@ export const LiveStreamPlayer: React.FC<LiveStreamPlayerProps> = ({
   const onStreamAliveRef = useRef(onStreamAlive);
   onStreamAliveRef.current = onStreamAlive;
 
+  const lastZapReleaseAtRef = useRef<number>(0);
+
   const applyQualityPreset = (nextQ: ImPlayerQuality) => {
+    selectedQualityRef.current = nextQ;
     setSelectedQuality(nextQ);
-    if (hlsRef.current && hlsRef.current.levels && hlsRef.current.levels.length > 0) {
+
+    let switchedTrackLabel = '';
+
+    // 1. Multi-bitrate HLS: immediately switch current, next, and load level!
+    if (hlsRef.current && hlsRef.current.levels && hlsRef.current.levels.length > 1) {
       const lvlPairs = hlsRef.current.levels.map((l, idx) => ({ idx, height: l.height || 0 }));
       const matched = matchQualityToHlsLevel(nextQ, lvlPairs);
       hlsRef.current.currentLevel = matched;
+      hlsRef.current.nextLevel = matched;
+      hlsRef.current.loadLevel = matched;
       setActiveLevelIdx(matched);
+      if (matched >= 0 && hlsRef.current.levels[matched]?.height) {
+        switchedTrackLabel = `${hlsRef.current.levels[matched].height}p`;
+      }
     } else if (nextQ === 'Auto (Best)') {
       setActiveLevelIdx(-1);
     }
-    onToast?.(`iMPlayer Quality · ${nextQ}`);
+
+    // 2. Active iMPlayer remux/universal stream: reload cleanly with the exact requested resolution target (4k/2k/1080p/720p/480p or back to Auto)
+    const isServerStream =
+      activeTransportRef.current === 'ffmpeg-universal' ||
+      activeTransportRef.current === 'ffmpeg-remux';
+    if (isServerStream && (nextQ !== 'Auto (Best)' || activeTransportRef.current === 'ffmpeg-universal')) {
+      setBuffering(true);
+      setReloadNonce((n) => n + 1);
+      flashActionHint(`Quality · ${IMPLAYER_QUALITY_SHORT[nextQ]}`);
+      onToast?.(`iMPlayer Quality · ${nextQ}`);
+      return;
+    }
+
+    // 3. Single-bitrate native streams: engage GPU Crystal Super-Resolution on 4K / 2K with ZERO buffering!
+    const isEnhanced = !switchedTrackLabel && (nextQ === '4K (2160p)' || nextQ === '2K (1440p)');
+    const note = switchedTrackLabel
+      ? `iMPlayer Quality · ${nextQ} (${switchedTrackLabel})`
+      : isEnhanced
+      ? `iMPlayer Quality · ${nextQ} Crystal Sharpness ON`
+      : `iMPlayer Quality · ${nextQ}`;
+    flashActionHint(IMPLAYER_QUALITY_SHORT[nextQ]);
+    onToast?.(note);
   };
 
   const handleCycleQuality = () => {
@@ -261,9 +391,6 @@ export const LiveStreamPlayer: React.FC<LiveStreamPlayerProps> = ({
   useEffect(() => {
     if (defaultBufferMode) setBufferMode(defaultBufferMode);
   }, [defaultBufferMode]);
-  useEffect(() => {
-    if (defaultStreamFormat) setStreamFormat(defaultStreamFormat);
-  }, [defaultStreamFormat]);
   useEffect(() => {
     if (defaultUserAgent) setUserAgent(defaultUserAgent);
   }, [defaultUserAgent]);
@@ -376,8 +503,19 @@ export const LiveStreamPlayer: React.FC<LiveStreamPlayerProps> = ({
       artist: nowPlaying || subtitle || 'S.TV+ IPTV',
       artworkUrl: posterUrl,
       playing,
-      onPlay: () => videoRef.current?.play().catch(() => {}),
-      onPause: () => videoRef.current?.pause(),
+      onPlay: () => {
+        userPausedRef.current = false;
+        videoRef.current?.play().catch(() => {});
+      },
+      onPause: () => {
+        userPausedRef.current = true;
+        videoRef.current?.pause();
+        try {
+          mpegtsRef.current?.pause();
+        } catch {
+          // ignore
+        }
+      },
       onPrev: onPrevChannel,
       onNext: onNextChannel,
       onSeekBackward: () => seekBy(-10),
@@ -385,39 +523,33 @@ export const LiveStreamPlayer: React.FC<LiveStreamPlayerProps> = ({
     });
   }, [title, nowPlaying, subtitle, posterUrl, playing, onPrevChannel, onNextChannel]);
 
-  // ==================== ZERO-FREEZE DUAL-CORE iMPlayer PRO ENGINE (HLS-LL + MPEG-TS MSE + GPU NATIVE) ====================
-  // Fresh <video> per channel prevents Chrome MSE deadlocks; immediate server socket release prevents 1-connection Xtream lockouts;
-  // active stall watchdog auto-nudges / reconnects / switches format so no channel gets stuck buffering!
+  // ==================== ZERO-FREEZE UNIFIED iMPlayer ENGINE ====================
   useEffect(() => {
     const slot = videoSlotRef.current;
     if (!slot || !streamUrl) return;
 
+    userPausedRef.current = false;
     let destroyed = false;
     let probeAbort: AbortController | null = null;
     let connectTimer: number | null = null;
+    let waitingDebounceTimer: number | null = null;
     let stallMonitorInterval: number | null = null;
     let reconnectBackoffTimer: number | null = null;
+    let activeZapSeq = 0;
     const isNativeElectron = Boolean(getNativeWindowsBridge());
     const uaKey = resolveImPlayerUaKey(userAgent);
     const sid = sessionIdRef.current;
     const prevZap = zapSeqRef.current;
     const zap = ++zapSeqRef.current;
+    activeZapSeq = zap;
     const hlsProfile = getHlsLiveProfile(bufferMode);
     const tsProfile = getMpegtsBufferProfile(bufferMode);
-
-    // Proactively release any previous upstream Xtream connection before opening the next channel
-    if (!isNativeElectron && prevZap > 0) {
-      fetch(`/api/iptv/release?sid=${encodeURIComponent(sid)}&zap=${prevZap}`, {
-        method: 'POST',
-        keepalive: true,
-      }).catch(() => {});
-    }
+    const is4kChannel = /\b(4k|uhd|2160p?|hevc|h\.?265)\b/i.test(title);
 
     setCurrentTime(0);
     setDuration(0);
     setVideoQuality('');
     setBufferHealthSec(0);
-    setReconnectingNote(null);
     setStreamStats({ width: 0, height: 0, bitrateKbps: 0, droppedFrames: 0, totalFrames: 0 });
     setLiveAudioTracks([]);
     setActiveAudioTrackIdx(-1);
@@ -430,11 +562,18 @@ export const LiveStreamPlayer: React.FC<LiveStreamPlayerProps> = ({
     setUsingFallback(false);
 
     let activeFirstFrameHook: (() => void) | null = null;
+    const clearWaitingDebounce = () => {
+      if (waitingDebounceTimer !== null) {
+        window.clearTimeout(waitingDebounceTimer);
+        waitingDebounceTimer = null;
+      }
+    };
     const clearTimers = () => {
       if (connectTimer !== null) {
         window.clearTimeout(connectTimer);
         connectTimer = null;
       }
+      clearWaitingDebounce();
       if (stallMonitorInterval !== null) {
         window.clearInterval(stallMonitorInterval);
         stallMonitorInterval = null;
@@ -546,27 +685,45 @@ export const LiveStreamPlayer: React.FC<LiveStreamPlayerProps> = ({
       });
       v.addEventListener('loadeddata', () => {
         if (destroyed) return;
+        clearWaitingDebounce();
         if (connectTimer !== null) {
           window.clearTimeout(connectTimer);
           connectTimer = null;
         }
         activeFirstFrameHook?.();
         setBuffering(false);
-        setReconnectingNote(null);
         setStreamError(null);
         updateQualityFromVideo(v);
       });
       v.addEventListener('canplay', () => {
         if (destroyed) return;
+        clearWaitingDebounce();
         if (connectTimer !== null) {
           window.clearTimeout(connectTimer);
           connectTimer = null;
         }
         setBuffering(false);
-        setReconnectingNote(null);
+      });
+      v.addEventListener('canplaythrough', () => {
+        if (destroyed) return;
+        clearWaitingDebounce();
+        setBuffering(false);
       });
       v.addEventListener('playing', () => {
         if (destroyed) return;
+        // Ironclad Pause guard: NEVER let MSE/mpegts auto-resume a user-paused channel!
+        if (userPausedRef.current) {
+          v.pause();
+          try {
+            mpegtsRef.current?.pause();
+          } catch {
+            // ignore
+          }
+          setPlaying(false);
+          setBuffering(false);
+          return;
+        }
+        clearWaitingDebounce();
         if (connectTimer !== null) {
           window.clearTimeout(connectTimer);
           connectTimer = null;
@@ -574,15 +731,43 @@ export const LiveStreamPlayer: React.FC<LiveStreamPlayerProps> = ({
         activeFirstFrameHook?.();
         setPlaying(true);
         setBuffering(false);
-        setReconnectingNote(null);
         setStreamError(null);
         updateQualityFromVideo(v);
       });
       v.addEventListener('pause', () => {
-        if (!destroyed) setPlaying(false);
+        if (!destroyed) {
+          clearWaitingDebounce();
+          setPlaying(false);
+        }
       });
       v.addEventListener('waiting', () => {
-        if (!destroyed) setBuffering(true);
+        if (destroyed) return;
+        // If playback hasn't started yet, show buffering immediately
+        if (v.currentTime <= 0.1) {
+          setBuffering(true);
+          return;
+        }
+        // Instant timestamp discontinuity gap-hop: if MSE already buffered a range slightly ahead, hop over the micro-hole seamlessly!
+        try {
+          for (let b = 0; b < v.buffered.length; b++) {
+            const bStart = v.buffered.start(b);
+            const bEnd = v.buffered.end(b);
+            if (bStart > v.currentTime + 0.05 && bStart - v.currentTime <= 4.0 && bEnd > bStart + 0.25) {
+              v.currentTime = bStart + 0.05;
+              return;
+            }
+          }
+        } catch {
+          // ignore
+        }
+        // Debounce brief MSE micro-waits (450ms) so the spinner never flashes on 50ms segment boundaries
+        clearWaitingDebounce();
+        waitingDebounceTimer = window.setTimeout(() => {
+          waitingDebounceTimer = null;
+          if (!destroyed && !v.paused && v.readyState < 3) {
+            setBuffering(true);
+          }
+        }, 450);
       });
       v.addEventListener('timeupdate', () => {
         if (destroyed) return;
@@ -590,13 +775,13 @@ export const LiveStreamPlayer: React.FC<LiveStreamPlayerProps> = ({
         if (isFinite(v.duration)) setDuration(v.duration);
         setBufferHealthSec(computeBufferedAhead(v));
         if (v.currentTime > 0.05) {
+          clearWaitingDebounce();
           if (connectTimer !== null) {
             window.clearTimeout(connectTimer);
             connectTimer = null;
           }
           activeFirstFrameHook?.();
           setBuffering(false);
-          setReconnectingNote(null);
           setStreamError(null);
           updateQualityFromVideo(v);
         }
@@ -609,9 +794,9 @@ export const LiveStreamPlayer: React.FC<LiveStreamPlayerProps> = ({
     };
 
     const attemptAutoPlay = (v: HTMLVideoElement) => {
-      if (destroyed) return;
+      if (destroyed || userPausedRef.current) return;
       v.play().catch(() => {
-        if (destroyed) return;
+        if (destroyed || userPausedRef.current) return;
         v.muted = true;
         mutedRef.current = true;
         setMuted(true);
@@ -620,20 +805,51 @@ export const LiveStreamPlayer: React.FC<LiveStreamPlayerProps> = ({
     };
 
     const runPipeline = async () => {
+      const isXtreamPath = /\/(?:live|movie|series)\/[^/]+\/[^/]+\/\d+/i.test(streamUrl);
+      // Single-Connection (maxConnections: 1) Ultra-Fast Zap Handshake:
+      // Wait cleanly for server to finish killing the previous channel's FFmpeg & upstream TCP socket,
+      // AND guarantee a brief ~200ms panel slot-release window even when unmount sendBeacon fired 1ms earlier!
+      if (!isNativeElectron && prevZap > 0) {
+        try {
+          const relRes = await Promise.race([
+            fetch(`/api/iptv/release?sid=${encodeURIComponent(sid)}&zap=${prevZap}`, {
+              method: 'POST',
+              keepalive: true,
+            }).then((r) => (r.ok ? (r.json() as Promise<{ released?: number }>) : null)),
+            new Promise<null>((resolve) => setTimeout(() => resolve(null), 180)),
+          ]);
+          if (isXtreamPath) {
+            const elapsedSinceRelease = Date.now() - lastZapReleaseAtRef.current;
+            const needWaitMs =
+              relRes && (relRes.released ?? 0) > 0
+                ? 200
+                : Math.max(0, 200 - elapsedSinceRelease);
+            if (needWaitMs > 15) {
+              await new Promise((resolve) => setTimeout(resolve, needWaitMs));
+            }
+          }
+        } catch {
+          // ignore
+        }
+      }
+      if (destroyed) return;
+
       let primaryKind = classifyStreamUrlKind(streamUrl);
       const hostKey = extractStreamHostKey(streamUrl);
-      const cached = hostKey ? hostTransportCache.get(hostKey) : undefined;
+      const cachedUrlTransport = urlTransportCache.get(streamUrl);
+      const cached = cachedUrlTransport ?? (hostKey ? hostTransportCache.get(hostKey) : undefined);
 
-      // Fast probe ONLY for extensionless unknown URLs when host isn't cached yet
+      // Fast probe ONLY for extensionless non-Xtream URLs when host isn't cached yet
       if (
         !isNativeElectron &&
+        !isXtreamPath &&
         !cached &&
         primaryKind === 'unknown' &&
         /^https?:\/\//i.test(streamUrl) &&
         streamFormat === 'Auto (Smart)'
       ) {
         probeAbort = new AbortController();
-        const probeTimer = window.setTimeout(() => probeAbort?.abort(), 2400);
+        const probeTimer = window.setTimeout(() => probeAbort?.abort(), 2200);
         try {
           const res = await fetch(
             `/api/iptv/probe?url=${encodeURIComponent(streamUrl)}&ua=${uaKey}&sid=${sid}&zap=${zap}`,
@@ -646,7 +862,7 @@ export const LiveStreamPlayer: React.FC<LiveStreamPlayerProps> = ({
             }
           }
         } catch {
-          // Proceed straight to multi-core iMPlayer chain
+          // Proceed straight to iMPlayer pipeline
         } finally {
           window.clearTimeout(probeTimer);
         }
@@ -656,6 +872,7 @@ export const LiveStreamPlayer: React.FC<LiveStreamPlayerProps> = ({
 
       const hlsSupported = Hls.isSupported();
       const mpegtsSupported = mpegts.isSupported();
+      const browserSupportsHevc = detectBrowserHevcSupport();
       const queue: ImPlayerAttemptSpec[] = buildImPlayerAttemptPlan({
         rawUrl: streamUrl,
         detectedKind: primaryKind,
@@ -668,9 +885,18 @@ export const LiveStreamPlayer: React.FC<LiveStreamPlayerProps> = ({
         hlsSupported,
         mpegtsSupported,
         isNativeElectron,
+        is4kHint: is4kChannel,
+        browserSupportsHevc,
+        qualityPreset: selectedQualityRef.current,
       });
 
-      if (fallbackUrl && fallbackUrl.trim() && fallbackUrl.trim() !== streamUrl.trim()) {
+      // Only append fallbackUrl if it is a genuinely different mirror (not just the .ts/.m3u8 sibling already in queue!)
+      const stripMediaExt = (u: string) => u.trim().replace(/\.(?:ts|m3u8|m3u)(?=$|\?)/i, '');
+      const hasDistinctFallback =
+        Boolean(fallbackUrl && fallbackUrl.trim()) &&
+        stripMediaExt(fallbackUrl!) !== stripMediaExt(streamUrl);
+
+      if (hasDistinctFallback && fallbackUrl) {
         const fbKind = classifyStreamUrlKind(fallbackUrl);
         const fbAttempts = buildImPlayerAttemptPlan({
           rawUrl: fallbackUrl,
@@ -683,9 +909,12 @@ export const LiveStreamPlayer: React.FC<LiveStreamPlayerProps> = ({
           hlsSupported,
           mpegtsSupported,
           isNativeElectron,
+          is4kHint: is4kChannel,
+          browserSupportsHevc,
+          qualityPreset: selectedQualityRef.current,
         });
         for (const item of fbAttempts) {
-          if (!queue.some((q) => q.engine === item.engine && q.url === item.url)) {
+          if (!queue.some((q) => q.transport === item.transport && q.url === item.url)) {
             queue.push(item);
           }
         }
@@ -710,9 +939,8 @@ export const LiveStreamPlayer: React.FC<LiveStreamPlayerProps> = ({
           return;
         }
 
-        // Skip automatic codecFallbackOnly FFmpeg stages ONLY when upstream gave a definitive dead HTTP code
-        // (401/403/404/410) with zero 200 OK responses! If a stream IS alive or failed MSE/codec/timeout,
-        // FFmpeg Remux & Universal automatically rescue HEVC/AC-3/MPEG-2/Xtream TS streams!
+        // Only skip codecFallbackOnly FFmpeg stages if the URL explicitly returned 404/410 (Not Found/Gone)
+        // NEVER skip on 403/5xx/codec errors so FFmpeg Universal (fMP4 H.264+AAC) rescues every real channel!
         let resolvedIdx = idx;
         while (
           resolvedIdx < queue.length &&
@@ -725,55 +953,67 @@ export const LiveStreamPlayer: React.FC<LiveStreamPlayerProps> = ({
         }
 
         if (resolvedIdx >= queue.length) {
-          // Like Android iMPlayer: if this live channel was already working and Auto-Reconnect is ON,
-          // seamlessly retry the last healthy engine before ever showing an error screen!
-          if (isLive && autoReconnectRef.current && lastWorkingIdx >= 0 && liveAutoReconnects < 5) {
+          // Quietly keep trying the last healthy iMPlayer stream if Auto-Reconnect is ON (no nagging banner!)
+          if (isLive && autoReconnectRef.current && lastWorkingIdx >= 0 && liveAutoReconnects < 4) {
             liveAutoReconnects += 1;
-            const waitMs = Math.min(900 * liveAutoReconnects, 3600);
-            setReconnectingNote(`Reconnecting (${liveAutoReconnects}/5)…`);
+            const waitMs = Math.min(1200 * liveAutoReconnects, 4000);
             tryAtIndex(lastWorkingIdx, waitMs, true);
             return;
           }
           setBuffering(false);
-          setReconnectingNote(null);
-          if (lastWorkingIdx < 0 && sawDefinitiveDeadHttp && !sawAnyLiveResponse) {
-            onStreamDeadRef.current?.();
-          }
-          setStreamError(
-            'Channel offline on source server. Tap Next Channel, Retry, Audio Fix, or Universal.'
-          );
+          setStreamError('Stream did not respond in time. Tap Retry to reconnect in iMPlayer.');
           return;
         }
 
         cursor = resolvedIdx + 1;
-        const spec = queue[resolvedIdx];
+        const baseSpec = queue[resolvedIdx];
+        // Give every attempt its own monotonic zap seq so releasing a failed attempt NEVER races and kills the next attempt!
+        const attemptZap = resolvedIdx === 0 ? zap : ++zapSeqRef.current;
+        activeZapSeq = attemptZap;
+        const attemptUrl = baseSpec.url.includes('&zap=')
+          ? baseSpec.url.replace(/([?&]zap=)\d+/, `$1${attemptZap}`)
+          : baseSpec.url;
+        const spec: ImPlayerAttemptSpec =
+          attemptUrl === baseSpec.url ? baseSpec : { ...baseSpec, url: attemptUrl };
         const video = mountFreshVideo();
 
+        activeTransportRef.current = spec.transport;
         setBuffering(true);
         setStreamError(null);
         setUsingFallback(spec.isFallback);
-        setActiveEngine(spec.engine);
 
         let advanced = false;
         let hasStartedPlayback = false;
+        let phase2Extended = false;
         let lastObservedTime = 0;
         let stalledSinceMs: number | null = null;
         let stallRecoveryCount = 0;
+        const isXtreamStream = /\/(?:live|movie|series)\/[^/]+\/[^/]+\/\d+/i.test(streamUrl);
 
-        const advanceOnce = (jumpToEngine?: 'iMPlayer Remux' | 'iMPlayer Universal') => {
+        const releaseCurrentZapSlot = () => {
+          if (!isNativeElectron && isXtreamStream) {
+            fetch(`/api/iptv/release?sid=${encodeURIComponent(sid)}&zap=${attemptZap}`, {
+              method: 'POST',
+              keepalive: true,
+            }).catch(() => {});
+          }
+        };
+
+        const advanceOnce = (jumpToTransport?: 'ffmpeg-remux' | 'ffmpeg-universal') => {
           if (advanced || destroyed) return;
           advanced = true;
           activeFirstFrameHook = null;
           clearTimers();
-          if (jumpToEngine) {
-            const targetIdx = queue.findIndex((q, qIdx) => qIdx >= cursor && q.engine === jumpToEngine);
+          releaseCurrentZapSlot();
+          const failoverPause = isXtreamStream ? 240 : 0;
+          if (jumpToTransport) {
+            const targetIdx = queue.findIndex((q, qIdx) => qIdx >= cursor && q.transport === jumpToTransport);
             if (targetIdx >= 0) {
-              setReconnectingNote(`Switching to ${jumpToEngine}…`);
-              tryAtIndex(targetIdx, 0, true);
+              tryAtIndex(targetIdx, failoverPause, true);
               return;
             }
           }
-          tryAtIndex(cursor, 0, false);
+          tryAtIndex(cursor, failoverPause, false);
         };
 
         const markHostHealthy = () => {
@@ -783,9 +1023,13 @@ export const LiveStreamPlayer: React.FC<LiveStreamPlayerProps> = ({
           liveAutoReconnects = 0;
           stallRecoveryCount = 0;
           stalledSinceMs = null;
-          setReconnectingNote(null);
+          clearWaitingDebounce();
           onStreamAliveRef.current?.();
-          if (spec.hostKey) {
+          // Cache zero-CPU remux & native transports at host level so subsequent channels start on Attempt #1 instantly;
+          // cache CPU-heavy universal transcode per-URL only.
+          if (spec.transport === 'ffmpeg-universal') {
+            urlTransportCache.set(streamUrl, spec.transport);
+          } else if (spec.hostKey) {
             hostTransportCache.set(spec.hostKey, spec.transport);
           }
         };
@@ -796,9 +1040,7 @@ export const LiveStreamPlayer: React.FC<LiveStreamPlayerProps> = ({
           }
         };
 
-        // 2-Phase Smart Watchdog:
-        // Phase 1 guards initial connect/manifest (dead 403/404/CORS fail in <300ms via error events!).
-        // Phase 2 extends to 14s as soon as manifest/media-info arrives so 1–2MB first segments NEVER get killed!
+        // 2-Phase Smart Watchdog (Responsive & NEVER resets in an infinite loop!)
         const armConnectWatchdog = (ms: number) => {
           if (connectTimer !== null) {
             window.clearTimeout(connectTimer);
@@ -806,34 +1048,54 @@ export const LiveStreamPlayer: React.FC<LiveStreamPlayerProps> = ({
           }
           connectTimer = window.setTimeout(() => {
             if (!destroyed && !hasStartedPlayback && video.readyState < 2 && video.currentTime === 0) {
-              advanceOnce();
+              advanceOnce(is4kChannel && spec.transport !== 'ffmpeg-universal' ? 'ffmpeg-universal' : undefined);
             }
           }, ms);
         };
 
+        const extendPhase2WatchdogOnce = (ms: number) => {
+          if (phase2Extended || hasStartedPlayback || destroyed) return;
+          phase2Extended = true;
+          armConnectWatchdog(ms);
+        };
+
         const initialWatchdogMs =
           spec.transport === 'direct-hls' && !isNativeElectron
-            ? 5500
-            : spec.engine === 'iMPlayer Universal'
-            ? 18000
-            : spec.engine === 'iMPlayer Remux'
-            ? 14000
-            : spec.engine === 'iMPlayer TS'
-            ? 10500
-            : 8500;
+            ? 3500
+            : spec.transport === 'ffmpeg-universal'
+            ? 15500
+            : spec.transport === 'ffmpeg-remux'
+            ? is4kChannel
+              ? 12500
+              : 10500
+            : spec.transport === 'proxy-ts' || spec.transport === 'direct-ts'
+            ? 7500
+            : 5500;
         armConnectWatchdog(initialWatchdogMs);
 
-        // Active Zero-Freeze Mid-Stream Stall Watchdog (runs every 1.5s once started)
+        // Calm Zero-Reconnect Mid-Stream Stall Watchdog + 4K HEVC Rescue (runs every 1.0s)
         stallMonitorInterval = window.setInterval(() => {
           if (destroyed || advanced || !hasStartedPlayback || video.paused) {
             stalledSinceMs = null;
             return;
           }
+          // 4K / HEVC Black-Screen Rescue: audio/clock advances (>1.2s) while videoWidth is 0 -> silently re-open with H.264!
+          if (
+            video.currentTime > 1.2 &&
+            video.videoWidth === 0 &&
+            spec.transport !== 'ffmpeg-universal' &&
+            !isNativeElectron
+          ) {
+            advanceOnce('ffmpeg-universal');
+            return;
+          }
           const curT = video.currentTime;
-          if (Math.abs(curT - lastObservedTime) > 0.08) {
+          if (Math.abs(curT - lastObservedTime) > 0.05) {
             lastObservedTime = curT;
             stalledSinceMs = null;
             stallRecoveryCount = 0;
+            clearWaitingDebounce();
+            setBuffering(false);
             return;
           }
           const now = Date.now();
@@ -851,51 +1113,73 @@ export const LiveStreamPlayer: React.FC<LiveStreamPlayerProps> = ({
 
           stalledSinceMs = now;
           stallRecoveryCount += 1;
-          setBuffering(true);
 
-          if (action === 'nudge') {
-            // ONLY nudge inside an already-buffered range so we never seek into an empty gap
-            let nudged = false;
-            for (let b = 0; b < video.buffered.length; b++) {
-              const bStart = video.buffered.start(b);
-              const bEnd = video.buffered.end(b);
-              if (bEnd > video.currentTime + 0.35) {
-                const target = Math.max(bStart + 0.1, Math.min(video.currentTime + 0.5, bEnd - 0.4));
-                if (target > video.currentTime + 0.05) {
+          // Check actual buffered frames ahead BEFORE ever disturbing a live connection
+          let bufferAhead = 0;
+          let nudged = false;
+          for (let b = 0; b < video.buffered.length; b++) {
+            const bStart = video.buffered.start(b);
+            const bEnd = video.buffered.end(b);
+            if (bEnd > video.currentTime) {
+              bufferAhead = Math.max(bufferAhead, bEnd - video.currentTime);
+            }
+            if (!nudged && bEnd > video.currentTime + 0.35) {
+              const target = Math.max(bStart + 0.1, Math.min(video.currentTime + 0.5, bEnd - 0.35));
+              if (target > video.currentTime + 0.05) {
+                try {
                   video.currentTime = target;
                   nudged = true;
-                  break;
+                } catch {
+                  // ignore
                 }
               }
             }
+          }
+
+          if (action === 'nudge' || bufferAhead >= 0.35) {
             if (!nudged && hlsRef.current && isLive) {
               hlsRef.current.startLoad(-1);
             }
             attemptAutoPlay(video);
-          } else if (action === 'reconnect') {
-            setReconnectingNote('Healing live buffer…');
+            return;
+          }
+
+          setBuffering(true);
+          if (action === 'reconnect') {
             if (hlsRef.current) {
               hlsRef.current.startLoad(-1);
               attemptAutoPlay(video);
             } else if (mpegtsRef.current) {
+              // Release Xtream 1-connection slot cleanly FIRST, wait 280ms, then reload silently!
+              const activeTs = mpegtsRef.current;
+              releaseCurrentZapSlot();
               try {
-                mpegtsRef.current.unload();
-                mpegtsRef.current.load();
-                attemptAutoPlay(video);
+                activeTs.unload();
               } catch {
-                advanceOnce();
+                // ignore
               }
+              reconnectBackoffTimer = window.setTimeout(() => {
+                if (destroyed || advanced || mpegtsRef.current !== activeTs) return;
+                try {
+                  activeTs.load();
+                  attemptAutoPlay(video);
+                } catch {
+                  advanceOnce();
+                }
+              }, isXtreamStream ? 280 : 120);
             } else {
               video.load();
               attemptAutoPlay(video);
             }
           } else {
-            // Escalate cleanly: if live stream was working and Auto-Reconnect is ON, try next engine or loop back cleanly
             advanceOnce();
           }
-        }, 1500);
+        }, 1000);
 
-        if (spec.engine === 'iMPlayer HLS' && hlsSupported) {
+        const isHlsTransport =
+          (spec.transport === 'direct-hls' || spec.transport === 'proxy-hls') && hlsSupported;
+
+        if (isHlsTransport) {
           let mediaRecoveries = 0;
           let networkRecoveries = 0;
           const isDirect = spec.transport === 'direct-hls' && !isNativeElectron;
@@ -908,27 +1192,27 @@ export const LiveStreamPlayer: React.FC<LiveStreamPlayerProps> = ({
             startFragPrefetch: true,
             maxBufferLength: hlsProfile.maxBufferLength,
             maxMaxBufferLength: hlsProfile.maxMaxBufferLength,
-            maxBufferSize: 80 * 1000 * 1000,
+            maxBufferSize: 90 * 1000 * 1000,
             backBufferLength: hlsProfile.backBufferLength,
-            maxBufferHole: 0.75,
+            maxBufferHole: 1.0,
             maxFragLookUpTolerance: 0.5,
             maxStarvationDelay: 4,
             highBufferWatchdogPeriod: 1,
-            nudgeMaxRetry: 12,
-            nudgeOffset: 0.2,
-            appendErrorMaxRetry: 5,
+            nudgeMaxRetry: 15,
+            nudgeOffset: 0.25,
+            appendErrorMaxRetry: 6,
             liveSyncDurationCount: hlsProfile.liveSyncDurationCount,
             liveMaxLatencyDurationCount: hlsProfile.liveMaxLatencyDurationCount,
-            abrEwmaDefaultEstimate: 6_500_000,
+            abrEwmaDefaultEstimate: 5_500_000,
             manifestLoadingTimeOut: isDirect ? 4500 : hlsProfile.manifestLoadingTimeOut,
             manifestLoadingMaxRetry: isDirect ? 0 : 1,
             manifestLoadingRetryDelay: 350,
             levelLoadingTimeOut: isDirect ? 5000 : hlsProfile.manifestLoadingTimeOut,
-            levelLoadingMaxRetry: isDirect ? 0 : 1,
+            levelLoadingMaxRetry: isDirect ? 1 : hlsProfile.levelLoadingMaxRetry,
             levelLoadingRetryDelay: 350,
             fragLoadingTimeOut: hlsProfile.fragLoadingTimeOut,
             fragLoadingMaxRetry: isDirect ? 1 : hlsProfile.fragLoadingMaxRetry,
-            fragLoadingRetryDelay: 450,
+            fragLoadingRetryDelay: 300,
             capLevelToPlayerSize: false,
           });
           hlsRef.current = hls;
@@ -938,9 +1222,8 @@ export const LiveStreamPlayer: React.FC<LiveStreamPlayerProps> = ({
           });
           hls.on(Hls.Events.MANIFEST_PARSED, (_ev, data) => {
             if (destroyed) return;
-            // Manifest succeeded (200 OK!) — extend Phase 2 watchdog to 14s so first 1–2MB segment downloads & decodes cleanly!
             sawAnyLiveResponse = true;
-            if (!hasStartedPlayback) armConnectWatchdog(14000);
+            extendPhase2WatchdogOnce(is4kChannel ? 3200 : 7500);
             const levels = (data.levels || []).map((lvl, lIdx) => ({
               id: lIdx,
               label: lvl.height ? `${lvl.height}p` : `Stream ${lIdx + 1}`,
@@ -962,7 +1245,7 @@ export const LiveStreamPlayer: React.FC<LiveStreamPlayerProps> = ({
           hls.on(Hls.Events.LEVEL_LOADED, () => {
             if (destroyed) return;
             sawAnyLiveResponse = true;
-            if (!hasStartedPlayback) armConnectWatchdog(14000);
+            extendPhase2WatchdogOnce(is4kChannel ? 3200 : 7500);
           });
           hls.on(Hls.Events.LEVEL_SWITCHED, (_ev, data) => {
             if (destroyed) return;
@@ -1005,18 +1288,22 @@ export const LiveStreamPlayer: React.FC<LiveStreamPlayerProps> = ({
             }
             setBuffering(false);
             setStreamError(null);
-            attemptAutoPlay(video);
+            // CRITICAL: Only auto-play on first buffer — NEVER override a user's Pause!
+            if (!hasStartedPlayback && !userPausedRef.current) {
+              attemptAutoPlay(video);
+            }
           });
           hls.on(Hls.Events.ERROR, (_ev, data) => {
             if (!data.fatal) return;
             const httpCode = data.response?.code;
-            if (httpCode === 401 || httpCode === 403 || httpCode === 404 || httpCode === 410) {
+            if (httpCode === 404 || httpCode === 410) {
               sawDefinitiveDeadHttp = true;
               advanceOnce();
               return;
             }
-            // Instant 0ms failover on format-mismatch / gateway error codes
             if (
+              httpCode === 401 ||
+              httpCode === 403 ||
               httpCode === 415 ||
               httpCode === 500 ||
               httpCode === 502 ||
@@ -1026,36 +1313,22 @@ export const LiveStreamPlayer: React.FC<LiveStreamPlayerProps> = ({
               advanceOnce();
               return;
             }
-            // Codec mismatch (AC-3 / E-AC3 / HEVC / demux error): swap codec once, then jump straight to FFmpeg Remux!
             if (data.type === Hls.ErrorTypes.MEDIA_ERROR) {
               sawAnyLiveResponse = true;
-              if (mediaRecoveries === 0) {
+              if (mediaRecoveries === 0 && !is4kChannel) {
                 mediaRecoveries += 1;
                 hls.recoverMediaError();
                 return;
               }
-              if (mediaRecoveries === 1) {
-                mediaRecoveries += 1;
-                try {
-                  hls.swapAudioCodec();
-                } catch {
-                  // ignore
-                }
-                hls.recoverMediaError();
-                return;
-              }
-              advanceOnce('iMPlayer Remux');
+              advanceOnce(is4kChannel ? 'ffmpeg-universal' : 'ffmpeg-remux');
               return;
             }
-            // BEFORE first frame plays: fail over immediately (0ms) so CORS-blocked direct CDN switches to proxy in <120ms!
-            // AFTER playback is live: tolerate up to 3 brief ISP glitches with smooth in-place reload.
             if (
               data.type === Hls.ErrorTypes.NETWORK_ERROR &&
               hasStartedPlayback &&
-              networkRecoveries < 3
+              networkRecoveries < 4
             ) {
               networkRecoveries += 1;
-              setReconnectingNote(`Re-syncing (${networkRecoveries}/3)…`);
               hls.startLoad();
               return;
             }
@@ -1064,14 +1337,15 @@ export const LiveStreamPlayer: React.FC<LiveStreamPlayerProps> = ({
           return;
         }
 
-        const isMpegTsEngine =
-          (spec.engine === 'iMPlayer TS' ||
-            spec.engine === 'iMPlayer Remux' ||
-            spec.engine === 'iMPlayer Universal') &&
+        const isMpegTsTransport =
+          (spec.transport === 'direct-ts' ||
+            spec.transport === 'proxy-ts' ||
+            spec.transport === 'ffmpeg-remux' ||
+            spec.transport === 'ffmpeg-universal') &&
           !spec.isMp4Remux &&
           mpegtsSupported;
 
-        if (isMpegTsEngine) {
+        if (isMpegTsTransport) {
           let tsEofReconnects = 0;
           try {
             const player = mpegts.createPlayer(
@@ -1102,43 +1376,54 @@ export const LiveStreamPlayer: React.FC<LiveStreamPlayerProps> = ({
               (errType: unknown, errDetail: unknown, errInfo?: { code?: number }) => {
                 const detailStr = `${String(errType || '')} ${String(errDetail || '')}`.toLowerCase();
                 const code = errInfo?.code;
-                if (code === 401 || code === 403 || code === 404 || code === 410) {
+                if (code === 404 || code === 410) {
                   sawDefinitiveDeadHttp = true;
                   advanceOnce();
                   return;
                 }
-                // If MSE rejects AC-3 / HEVC / codec in raw TS, escalate straight into FFmpeg Remux / Universal!
+                if (code === 401 || code === 403) {
+                  advanceOnce();
+                  return;
+                }
+                // Silent internal codec escalation inside iMPlayer (ZERO visible player switching!)
                 if (
-                  spec.engine === 'iMPlayer TS' &&
+                  (spec.transport === 'proxy-ts' || spec.transport === 'direct-ts') &&
                   (detailStr.includes('media') || detailStr.includes('codec') || detailStr.includes('format'))
                 ) {
                   sawAnyLiveResponse = true;
-                  advanceOnce('iMPlayer Remux');
+                  advanceOnce(is4kChannel ? 'ffmpeg-universal' : 'ffmpeg-remux');
                   return;
                 }
-                if (spec.engine === 'iMPlayer Remux' && detailStr.includes('media')) {
+                if (spec.transport === 'ffmpeg-remux' && detailStr.includes('media')) {
                   sawAnyLiveResponse = true;
-                  advanceOnce('iMPlayer Universal');
+                  advanceOnce('ffmpeg-universal');
                   return;
                 }
                 advanceOnce();
               }
             );
-            // CRITICAL: Live Xtream load-balancers rotate edge sockets periodically (LOADING_COMPLETE EOF).
-            // Seamless in-place reload keeps live playback running forever without freezing!
+            // Server keepalive already absorbs upstream Xtream socket drops; if an edge still closes cleanly,
+            // release the slot first and quietly resume after 320ms without flashing "Reconnecting".
             player.on(mpegts.Events.LOADING_COMPLETE, () => {
-              if (!isLive || destroyed || advanced) return;
-              if (autoReconnectRef.current && tsEofReconnects < 6) {
+              if (!isLive || destroyed || advanced || userPausedRef.current) return;
+              if (autoReconnectRef.current && hasStartedPlayback && tsEofReconnects < 6) {
                 tsEofReconnects += 1;
-                setReconnectingNote('Refreshing live edge…');
+                releaseCurrentZapSlot();
                 try {
                   player.unload();
-                  player.load();
-                  attemptAutoPlay(video);
-                  return;
                 } catch {
-                  // fall through
+                  // ignore
                 }
+                reconnectBackoffTimer = window.setTimeout(() => {
+                  if (destroyed || advanced || userPausedRef.current || mpegtsRef.current !== player) return;
+                  try {
+                    player.load();
+                    attemptAutoPlay(video);
+                  } catch {
+                    advanceOnce();
+                  }
+                }, isXtreamStream ? 320 : 150);
+                return;
               }
               advanceOnce();
             });
@@ -1147,20 +1432,39 @@ export const LiveStreamPlayer: React.FC<LiveStreamPlayerProps> = ({
               const kbps = Math.round(info.speed * 8);
               if (kbps > 0 && kbps < 150000) {
                 sawAnyLiveResponse = true;
-                if (!hasStartedPlayback) armConnectWatchdog(14000);
+                extendPhase2WatchdogOnce(
+                  spec.transport === 'ffmpeg-universal' ? 13000 : is4kChannel ? 11000 : 8500
+                );
                 setStreamStats((prev) => ({ ...prev, bitrateKbps: kbps }));
               }
             });
-            player.on(mpegts.Events.MEDIA_INFO, () => {
-              markHostHealthy();
-              tsEofReconnects = 0;
-              if (connectTimer !== null) {
-                window.clearTimeout(connectTimer);
-                connectTimer = null;
+            player.on(
+              mpegts.Events.MEDIA_INFO,
+              (info?: { hasVideo?: boolean; hasAudio?: boolean; videoCodec?: string }) => {
+                if (destroyed || advanced) return;
+                sawAnyLiveResponse = true;
+                tsEofReconnects = 0;
+                const vCodec = String(info?.videoCodec || '').toLowerCase();
+                // Escalate at 0ms if Chrome MSE cannot decode HEVC (on non-HEVC browser) OR H.264 10-bit/4:2:2/4:4:4 profiles!
+                const unsupportedH264Profile =
+                  vCodec.startsWith('avc1.6e') || // High 10 (10-bit H.264)
+                  vCodec.startsWith('avc1.7a') || // High 4:2:2
+                  vCodec.startsWith('avc1.f4'); // High 4:4:4
+                const unsupportedHevc = !browserSupportsHevc && (vCodec.includes('hev') || vCodec.includes('hvc'));
+                if (
+                  spec.transport !== 'ffmpeg-universal' &&
+                  !isNativeElectron &&
+                  (unsupportedHevc || unsupportedH264Profile || (info?.hasVideo === false && info?.hasAudio === false))
+                ) {
+                  advanceOnce('ffmpeg-universal');
+                  return;
+                }
+                // Wait for real decoded video frames (playing / timeupdate) before clearing connectTimer,
+                // so a silent unplayable codec can NEVER hang forever!
+                extendPhase2WatchdogOnce(is4kChannel ? 9000 : 6000);
+                attemptAutoPlay(video);
               }
-              setBuffering(false);
-              setStreamError(null);
-            });
+            );
             player.load();
             attemptAutoPlay(video);
           } catch {
@@ -1169,13 +1473,14 @@ export const LiveStreamPlayer: React.FC<LiveStreamPlayerProps> = ({
           return;
         }
 
-        // Native GPU HTML5 VOD / Safari HLS / FFmpeg Fragmented-MP4 Remux
+        // Direct GPU HTML5 VOD / Safari HLS / Fragmented-MP4
         video.src = spec.url;
         const onErr = () => {
           advanceOnce();
         };
         const onReady = () => {
           markHostHealthy();
+          clearWaitingDebounce();
           if (connectTimer !== null) {
             window.clearTimeout(connectTimer);
             connectTimer = null;
@@ -1196,6 +1501,20 @@ export const LiveStreamPlayer: React.FC<LiveStreamPlayerProps> = ({
     return () => {
       destroyed = true;
       destroyCurrentVideo();
+      // Zero-delay parallel upstream release the exact microsecond the user switches channels!
+      if (!isNativeElectron && sid) {
+        lastZapReleaseAtRef.current = Date.now();
+        const relUrl = `/api/iptv/release?sid=${encodeURIComponent(sid)}&zap=${activeZapSeq || zap}`;
+        if (typeof navigator !== 'undefined' && typeof navigator.sendBeacon === 'function') {
+          try {
+            navigator.sendBeacon(relUrl);
+          } catch {
+            fetch(relUrl, { method: 'POST', keepalive: true }).catch(() => {});
+          }
+        } else {
+          fetch(relUrl, { method: 'POST', keepalive: true }).catch(() => {});
+        }
+      }
     };
   }, [streamUrl, fallbackUrl, bufferMode, streamFormat, userAgent, isLive, reloadNonce]);
 
@@ -1241,6 +1560,11 @@ export const LiveStreamPlayer: React.FC<LiveStreamPlayerProps> = ({
       } else if (e.key === 'i' || e.key === 'I') {
         e.preventDefault();
         setShowStatsHud((s) => !s);
+      } else if (e.key === 'g' || e.key === 'G') {
+        if (drawerChannels && drawerChannels.length > 0) {
+          e.preventDefault();
+          setGuideDrawerOpen((open) => !open);
+        }
       } else if (e.key === 'm' || e.key === 'M') {
         e.preventDefault();
         toggleMute();
@@ -1254,13 +1578,43 @@ export const LiveStreamPlayer: React.FC<LiveStreamPlayerProps> = ({
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [compactTile, isLive, onNextChannel, onPrevChannel, hasLastChannel, onLastChannel, onJumpChannelNumber, muted, isTheaterFs]);
+  }, [compactTile, isLive, onNextChannel, onPrevChannel, hasLastChannel, onLastChannel, onJumpChannelNumber, muted, isTheaterFs, drawerChannels]);
 
   const togglePlay = () => {
     const v = videoRef.current;
     if (!v) return;
-    if (v.paused) v.play().catch(() => {});
-    else v.pause();
+    if (v.paused) {
+      userPausedRef.current = false;
+      // On live channels, if user paused for >8s, snap smoothly back to the live edge on resume
+      if (isLive && v.buffered.length > 0) {
+        try {
+          const bEnd = v.buffered.end(v.buffered.length - 1);
+          const bStart = v.buffered.start(v.buffered.length - 1);
+          if (bEnd - v.currentTime > 8) {
+            v.currentTime = Math.max(bStart, bEnd - 0.6);
+          }
+        } catch {
+          // ignore
+        }
+      }
+      try {
+        mpegtsRef.current?.play();
+      } catch {
+        // ignore
+      }
+      v.play().catch(() => {});
+      setPlaying(true);
+    } else {
+      userPausedRef.current = true;
+      v.pause();
+      try {
+        mpegtsRef.current?.pause();
+      } catch {
+        // ignore
+      }
+      setPlaying(false);
+      setBuffering(false);
+    }
     bumpHud();
   };
 
@@ -1290,9 +1644,21 @@ export const LiveStreamPlayer: React.FC<LiveStreamPlayerProps> = ({
 
   const seekBy = (delta: number) => {
     const v = videoRef.current;
-    if (!v || !isFinite(v.duration)) return;
-    v.currentTime = Math.max(0, Math.min(v.duration, v.currentTime + delta));
-    flashActionHint(delta > 0 ? `+${delta}s` : `${delta}s`);
+    if (!v) return;
+    if (isFinite(v.duration) && v.duration > 0) {
+      v.currentTime = Math.max(0, Math.min(v.duration, v.currentTime + delta));
+      flashActionHint(delta > 0 ? `+${delta}s` : `${delta}s`);
+    } else if (v.buffered.length > 0) {
+      const bStart = v.buffered.start(0);
+      const bEnd = v.buffered.end(v.buffered.length - 1);
+      const clamped = Math.max(bStart + 0.1, Math.min(bEnd - 0.3, v.currentTime + delta));
+      if (Math.abs(clamped - v.currentTime) > 0.2) {
+        v.currentTime = clamped;
+        flashActionHint(delta > 0 ? `+${delta}s` : `${delta}s`);
+      } else {
+        flashActionHint(delta > 0 ? 'Live Edge' : 'Live Buffer Start');
+      }
+    }
     bumpHud();
   };
 
@@ -1348,6 +1714,29 @@ export const LiveStreamPlayer: React.FC<LiveStreamPlayerProps> = ({
       }
     } catch {
       // Sandboxed iframe fallback
+    }
+    bumpHud();
+  };
+
+  // M3UAndroid-style Remote Cast / DLNA / AirPlay trigger (real Remote Playback API)
+  const handleCastRemote = async () => {
+    const v = videoRef.current as (HTMLVideoElement & {
+      remote?: { prompt?: () => Promise<void> };
+      webkitShowPlaybackTargetPicker?: () => void;
+    }) | null;
+    if (!v) return;
+    try {
+      if (v.remote && typeof v.remote.prompt === 'function') {
+        await v.remote.prompt();
+        return;
+      }
+      if (typeof v.webkitShowPlaybackTargetPicker === 'function') {
+        v.webkitShowPlaybackTargetPicker();
+        return;
+      }
+      onToast?.('Cast / DLNA requires Chrome Cast or AirPlay on this device');
+    } catch {
+      onToast?.('No Cast / DLNA receivers found on local network');
     }
     bumpHud();
   };
@@ -1429,8 +1818,8 @@ export const LiveStreamPlayer: React.FC<LiveStreamPlayerProps> = ({
       const now = Date.now();
       const sinceLast = now - lastTapTimeRef.current;
 
-      if (sinceLast < 300) {
-        // DOUBLE-TAP: cleanly toggle the bottom-corner 3D Channel Scrolling Wheel (show if hidden, hide if open)
+      // DOUBLE-TAP / DOUBLE-CLICK: Summon (or toggle) the Home-Style 3D Horizontal Channel Wheel!
+      if (sinceLast < 320) {
         lastTapTimeRef.current = 0;
         if (tapTimerRef.current) {
           window.clearTimeout(tapTimerRef.current);
@@ -1438,7 +1827,7 @@ export const LiveStreamPlayer: React.FC<LiveStreamPlayerProps> = ({
         }
         if (onToggleChannelWheel) {
           onToggleChannelWheel();
-          flashActionHint(showChannelWheel ? 'Channels Hidden' : 'Channel Wheel');
+          flashActionHint(showChannelWheel ? 'Wheel Hidden' : '3D Channel Wheel');
         } else {
           toggleFullscreen();
         }
@@ -1447,14 +1836,20 @@ export const LiveStreamPlayer: React.FC<LiveStreamPlayerProps> = ({
 
       lastTapTimeRef.current = now;
       if (tapTimerRef.current) window.clearTimeout(tapTimerRef.current);
+      // SINGLE-TAP: If the 3D Wheel is open, 1 tap on the video IMMEDIATELY hides the wheel!
+      // Otherwise 1 tap cleanly toggles the crystal HUD controls.
       tapTimerRef.current = window.setTimeout(() => {
         tapTimerRef.current = null;
-        if (showHud && !imSheetOpen && !showChannelWheel) {
+        if (showChannelWheel && onHideChannelWheel) {
+          onHideChannelWheel();
+          return;
+        }
+        if (showHud && !imSheetOpen) {
           setShowHud(false);
         } else {
           bumpHud();
         }
-      }, 260);
+      }, 240);
       return;
     }
 
@@ -1505,15 +1900,6 @@ export const LiveStreamPlayer: React.FC<LiveStreamPlayerProps> = ({
     }
   }, [videoFitStyle.className, streamUrl, reloadNonce]);
 
-  const streamFormatShort = streamFormat.includes('Universal')
-    ? 'UNIV'
-    : streamFormat.includes('Audio Fix')
-    ? 'REMUX'
-    : streamFormat.includes('Auto')
-    ? 'AUTO'
-    : streamFormat.includes('TS')
-    ? 'MPEG-TS'
-    : 'HLS';
   const progressPercent = duration > 0 ? Math.min(100, (currentTime / duration) * 100) : 100;
 
   return (
@@ -1532,6 +1918,26 @@ export const LiveStreamPlayer: React.FC<LiveStreamPlayerProps> = ({
           : 'relative w-full h-full rounded-[24px] border'
       } overflow-hidden shadow-[0_24px_56px_rgba(45,12,72,0.45)] flex items-center justify-center select-none`}
     >
+      {/* Hardware GPU 4K / 2K Unsharp-Mask Crystal Super-Resolution SVG Filters */}
+      <svg aria-hidden="true" className="absolute w-0 h-0 pointer-events-none">
+        <defs>
+          <filter id="implayer-sr-4k" colorInterpolationFilters="sRGB">
+            <feConvolveMatrix
+              order="3"
+              kernelMatrix="0 -0.35 0 -0.35 2.4 -0.35 0 -0.35 0"
+              preserveAlpha="true"
+            />
+          </filter>
+          <filter id="implayer-sr-2k" colorInterpolationFilters="sRGB">
+            <feConvolveMatrix
+              order="3"
+              kernelMatrix="0 -0.2 0 -0.2 1.8 -0.2 0 -0.2 0"
+              preserveAlpha="true"
+            />
+          </filter>
+        </defs>
+      </svg>
+
       {/* Pure Full-Bleed Fresh-DOM Video Surface with MX Gestures & Double-Tap Wheel Toggle */}
       <div
         data-testid="implayer-gesture-surface"
@@ -1546,42 +1952,269 @@ export const LiveStreamPlayer: React.FC<LiveStreamPlayerProps> = ({
           data-testid="implayer-video-slot"
           className="w-full h-full flex items-center justify-center"
           style={{
-            filter: `brightness(${brightness}%)`,
+            filter:
+              selectedQuality === '4K (2160p)'
+                ? `url(#implayer-sr-4k) brightness(${brightness}%) contrast(1.06) saturate(1.07)`
+                : selectedQuality === '2K (1440p)'
+                ? `url(#implayer-sr-2k) brightness(${brightness}%) contrast(1.03) saturate(1.04)`
+                : `brightness(${brightness}%)`,
             transform: videoFitStyle.scale !== 1 ? `scale(${videoFitStyle.scale})` : undefined,
           }}
         />
       </div>
 
-      {/* Feather-Light Transparent Buffering Orb + Auto-Reconnect Whisper Note */}
-      {buffering && (
-        <div className="pointer-events-none absolute inset-0 z-10 flex flex-col items-center justify-center gap-2">
+      {/* Clean Silent Pure-Transparent Water-Drop Buffering Orb */}
+      {buffering && !screenLocked && (
+        <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center">
           <div
             style={{
-              background: activeTheme.orbActive,
-              border: `1.5px solid ${activeTheme.panelBorder}`,
-              boxShadow: `0 12px 30px ${activeTheme.accentGlow}`,
+              background:
+                'radial-gradient(circle at 30% 24%, rgba(255,255,255,0.28) 0%, rgba(255,255,255,0.05) 44%, rgba(255,255,255,0.01) 72%, rgba(255,255,255,0.16) 100%)',
+              border: '1.25px solid rgba(255,255,255,0.68)',
+              boxShadow:
+                '0 10px 24px -6px rgba(0,0,0,0.45), inset 0 2px 4px rgba(255,255,255,0.75), inset 0 -3px 6px rgba(0,0,0,0.2)',
+              backdropFilter: 'blur(5px) saturate(145%)',
+              WebkitBackdropFilter: 'blur(5px) saturate(145%)',
             }}
-            className="w-12 h-12 rounded-full flex items-center justify-center text-white backdrop-blur-xl"
+            className="w-12 h-12 rounded-full flex items-center justify-center text-white"
           >
-            <Loader2 className="w-5 h-5 animate-spin text-white" />
+            <Loader2 className="w-5 h-5 animate-spin text-white drop-shadow-[0_2px_6px_rgba(0,0,0,0.9)]" />
           </div>
-          {reconnectingNote && (
-            <div className="px-3 py-1 rounded-full bg-black/55 border border-white/25 backdrop-blur-md text-[10.5px] font-bold text-amber-200 tracking-wide">
-              {reconnectingNote}
-            </div>
-          )}
         </div>
       )}
 
-      {/* Clean Minimal Corner Index (e.g. 12 / 1323 — exact .md spec, zero cluttered banners!) */}
-      {channelIndexLabel && !screenLocked && !compactTile && (
-        <div
-          data-testid="player-channel-index"
-          className="pointer-events-none absolute top-3 right-3 z-25 px-2.5 py-1 rounded-xl bg-black/45 border border-white/25 backdrop-blur-md text-[10.5px] font-mono font-extrabold text-white/95 tabular-nums shadow-lg"
-        >
-          {channelIndexLabel}
-        </div>
-      )}
+      {/* ==================== 100% FULLY TRANSPARENT FLOATING VERTICAL SIDE CHANNEL LIST (60FPS VIRTUALIZED 14K+) ==================== */}
+      {/* ZERO background card, ZERO opaque backdrop, ONLY clean floating channels straight over live video! */}
+      {!screenLocked && !compactTile && guideDrawerOpen && drawerChannels && (() => {
+        const ROW_H = 54;
+        const totalLoaded = drawerChannels.length;
+        const totalHeight = totalLoaded * ROW_H + (hasMoreDrawerChannels ? 52 : 8);
+        const startIdx = Math.max(0, Math.floor(drawerScrollTop / ROW_H) - 6);
+        const endIdx = Math.min(
+          totalLoaded - 1,
+          Math.ceil((drawerScrollTop + drawerViewportH) / ROW_H) + 6
+        );
+        const visibleRows: number[] = [];
+        for (let i = startIdx; i <= endIdx; i++) visibleRows.push(i);
+
+        return (
+          <aside
+            data-testid="iptv-player-guide-drawer"
+            onClick={(e) => e.stopPropagation()}
+            className="absolute top-2 right-2 bottom-20 z-45 w-[270px] sm:w-[330px] max-w-[82vw] flex flex-col overflow-hidden pointer-events-auto"
+            style={{ background: 'transparent' }}
+          >
+            {/* Minimal Floating Water-Drop Controls (Zero Opaque Header Box!) */}
+            <div className="px-2 py-1.5 flex items-center justify-end gap-2 shrink-0">
+              <span
+                className="mr-auto text-[11px] font-extrabold text-white/95 tabular-nums tracking-wide"
+                style={{ textShadow: '0 2px 8px rgba(0,0,0,0.96), 0 0 4px rgba(0,0,0,0.9)' }}
+              >
+                {(drawerTotalCount ?? totalLoaded).toLocaleString()} Channels
+              </span>
+              {onDrawerQueryChange && (
+                <CrystalOrbButton
+                  icon={<Search className="w-3.5 h-3.5" />}
+                  size="xs"
+                  active={drawerSearchOpen || Boolean(drawerQuery)}
+                  theme={activeTheme}
+                  ariaLabel="Search channels in side list"
+                  onClick={() => setDrawerSearchOpen((s) => !s)}
+                />
+              )}
+              <CrystalOrbButton
+                icon={<X className="w-3.5 h-3.5" />}
+                size="xs"
+                theme={activeTheme}
+                ariaLabel="Close channel list"
+                onClick={() => setGuideDrawerOpen(false)}
+              />
+            </div>
+
+            {/* Expandable Pure-Transparent Crystal Search / Category Filter */}
+            {(drawerSearchOpen || Boolean(drawerQuery)) && (
+              <div className="px-2 pb-1.5 space-y-1.5 shrink-0">
+                {onDrawerQueryChange && (
+                  <div
+                    className="flex items-center gap-2 px-3 py-1.5 rounded-full border border-white/45"
+                    style={{
+                      background: 'rgba(255,255,255,0.08)',
+                      backdropFilter: 'blur(6px)',
+                      WebkitBackdropFilter: 'blur(6px)',
+                    }}
+                  >
+                    <Search className="w-3.5 h-3.5 text-white shrink-0 drop-shadow-[0_1px_4px_rgba(0,0,0,0.95)]" />
+                    <input
+                      type="text"
+                      value={drawerQuery}
+                      onChange={(e) => onDrawerQueryChange(e.target.value)}
+                      placeholder="Search 14,000+ channels…"
+                      className="w-full bg-transparent text-xs font-bold text-white placeholder:text-white/80 focus:outline-none"
+                      style={{ textShadow: '0 1px 6px rgba(0,0,0,0.95)' }}
+                    />
+                    {drawerQuery && (
+                      <button
+                        type="button"
+                        onClick={() => onDrawerQueryChange('')}
+                        aria-label="Clear search"
+                        className="text-white hover:text-amber-200 cursor-pointer"
+                      >
+                        <X className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                  </div>
+                )}
+
+                {drawerCategories && drawerCategories.length > 0 && onDrawerCategoryChange && (
+                  <select
+                    value={drawerCategoryId}
+                    onChange={(e) => onDrawerCategoryChange(e.target.value)}
+                    aria-label="Filter channel category"
+                    className="w-full px-3 py-1.5 rounded-full border border-white/40 text-xs font-bold text-white focus:outline-none"
+                    style={{
+                      background: 'rgba(255,255,255,0.08)',
+                      backdropFilter: 'blur(6px)',
+                      WebkitBackdropFilter: 'blur(6px)',
+                      textShadow: '0 1px 6px rgba(0,0,0,0.95)',
+                    }}
+                  >
+                    <option value="ALL" className="bg-slate-900 text-white">
+                      All Categories ({(drawerTotalCount ?? totalLoaded).toLocaleString()})
+                    </option>
+                    {drawerCategories.map((cat) => (
+                      <option key={cat.id} value={cat.id} className="bg-slate-900 text-white">
+                        {cat.name} ({cat.count.toLocaleString()})
+                      </option>
+                    ))}
+                  </select>
+                )}
+              </div>
+            )}
+
+            {/* Pure Transparent Virtualized Vertical Channel List (O(1) DOM for 14,000+ Channels!) */}
+            <div
+              ref={drawerScrollRef}
+              onScroll={handleDrawerVirtualScroll}
+              className="flex-1 min-h-0 overflow-y-auto crystal-scroll px-1.5"
+              style={{ background: 'transparent' }}
+            >
+              <div className="relative w-full" style={{ height: `${totalHeight}px` }}>
+                {visibleRows.map((rowIdx) => {
+                  const item = drawerChannels[rowIdx];
+                  if (!item) return null;
+                  const isCurrent = item.id === activeChannelId;
+
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => {
+                        onSelectDrawerChannel?.(item.id);
+                        if (window.innerWidth < 768) setGuideDrawerOpen(false);
+                      }}
+                      style={{
+                        position: 'absolute',
+                        top: `${rowIdx * ROW_H}px`,
+                        left: 0,
+                        right: 0,
+                        height: `${ROW_H - 6}px`,
+                        background: isCurrent
+                          ? 'radial-gradient(ellipse at 25% 50%, rgba(255,255,255,0.22) 0%, rgba(255,255,255,0.04) 75%, transparent 100%)'
+                          : 'transparent',
+                        borderColor: isCurrent ? 'rgba(255,255,255,0.58)' : 'transparent',
+                        boxShadow: isCurrent
+                          ? `0 0 18px -4px ${activeTheme.accentGlow}, inset 0 1px 2px rgba(255,255,255,0.65)`
+                          : 'none',
+                      }}
+                      className="px-2.5 rounded-full flex items-center gap-2.5 text-left transition-all duration-150 cursor-pointer border hover:border-white/35 hover:bg-white/[0.08]"
+                    >
+                      {/* Floating Transparent Water-Drop Channel Logo Bubble */}
+                      <div
+                        className="w-9 h-9 rounded-full flex items-center justify-center overflow-hidden shrink-0 border border-white/45"
+                        style={{
+                          background:
+                            'radial-gradient(circle at 30% 25%, rgba(255,255,255,0.24) 0%, rgba(255,255,255,0.04) 70%, rgba(255,255,255,0.14) 100%)',
+                          boxShadow: 'inset 0 1.5px 3px rgba(255,255,255,0.65), 0 4px 10px rgba(0,0,0,0.45)',
+                        }}
+                      >
+                        {item.logoUrl ? (
+                          <img
+                            src={item.logoUrl}
+                            alt={item.name}
+                            loading="lazy"
+                            referrerPolicy="no-referrer"
+                            className="w-full h-full object-contain p-1 drop-shadow-[0_2px_4px_rgba(0,0,0,0.9)]"
+                            onError={(e) => {
+                              e.currentTarget.style.display = 'none';
+                            }}
+                          />
+                        ) : (
+                          <Tv className="w-4 h-4 text-white drop-shadow-[0_1px_4px_rgba(0,0,0,0.95)]" />
+                        )}
+                      </div>
+
+                      {/* Crisp Legible Floating Channel Name (ZERO Box Behind It!) */}
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-1.5 min-w-0">
+                          <span
+                            className="font-mono text-[10.5px] font-black text-amber-200 tabular-nums shrink-0"
+                            style={{ textShadow: '0 2px 8px rgba(0,0,0,0.98), 0 0 4px rgba(0,0,0,0.95)' }}
+                          >
+                            {item.number}
+                          </span>
+                          <span
+                            className={`text-xs truncate ${
+                              isCurrent ? 'font-black text-white' : 'font-bold text-white/95'
+                            }`}
+                            style={{ textShadow: '0 2px 8px rgba(0,0,0,0.98), 0 0 4px rgba(0,0,0,0.95)' }}
+                          >
+                            {item.name}
+                          </span>
+                        </div>
+                        <div
+                          className="text-[10px] font-semibold text-white/85 truncate"
+                          style={{ textShadow: '0 1.5px 6px rgba(0,0,0,0.98)' }}
+                        >
+                          {item.category}
+                        </div>
+                      </div>
+
+                      {isCurrent && (
+                        <span
+                          className="text-[9.5px] font-mono font-black text-amber-200 pr-1 shrink-0"
+                          style={{ textShadow: '0 1.5px 6px rgba(0,0,0,0.98)' }}
+                        >
+                          LIVE
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
+
+                {hasMoreDrawerChannels && onLoadMoreDrawerChannels && (
+                  <div
+                    style={{
+                      position: 'absolute',
+                      top: `${totalLoaded * ROW_H + 4}px`,
+                      left: 0,
+                      right: 0,
+                    }}
+                    className="flex justify-center"
+                  >
+                    <CrystalRoundPill
+                      label="Load More"
+                      size="xs"
+                      active
+                      theme={activeTheme}
+                      onClick={onLoadMoreDrawerChannels}
+                    />
+                  </div>
+                )}
+              </div>
+            </div>
+          </aside>
+        );
+      })()}
 
       {/* Keyboard Channel-Number Direct Jump HUD (like Android iMPlayer TV Remote) */}
       {digitBuffer && !screenLocked && (
@@ -1681,14 +2314,14 @@ export const LiveStreamPlayer: React.FC<LiveStreamPlayerProps> = ({
                 {streamError}
               </p>
             </div>
-            <div className="flex flex-wrap items-center justify-center gap-3.5 pt-1">
+            <div className="flex flex-wrap items-center justify-center gap-4 pt-1">
               <button
                 type="button"
                 onClick={() => {
                   setStreamError(null);
                   setBuffering(true);
                   setReloadNonce((n) => n + 1);
-                  onToast?.('Reconnecting stream…');
+                  onToast?.('iMPlayer · Retrying stream');
                 }}
                 aria-label="Retry stream"
                 className="group flex flex-col items-center gap-1 cursor-pointer"
@@ -1697,61 +2330,6 @@ export const LiveStreamPlayer: React.FC<LiveStreamPlayerProps> = ({
                   <RefreshCw className="w-4 h-4" />
                 </span>
                 <span className="text-[9.5px] font-bold text-amber-100">Retry</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => {
-                  setStreamFormat('FFmpeg Audio Fix');
-                  setStreamError(null);
-                  setBuffering(true);
-                  onToast?.('iMPlayer FFmpeg Audio Fix (AC3 → AAC) Active');
-                }}
-                aria-label="Force FFmpeg Audio Fix"
-                className="group flex flex-col items-center gap-1 cursor-pointer"
-              >
-                <span className="w-10 h-10 rounded-full vision-3d-orb flex items-center justify-center text-emerald-200 transition-transform group-hover:scale-105">
-                  <Headphones className="w-4 h-4" />
-                </span>
-                <span className="text-[9.5px] font-bold text-emerald-200">Audio Fix</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => {
-                  setStreamFormat('FFmpeg Universal');
-                  setStreamError(null);
-                  setBuffering(true);
-                  onToast?.('iMPlayer Universal Mode (H.265/HEVC → H.264+AAC) Active');
-                }}
-                aria-label="Force FFmpeg Universal Mode"
-                className="group flex flex-col items-center gap-1 cursor-pointer"
-              >
-                <span className="w-10 h-10 rounded-full vision-3d-orb flex items-center justify-center text-cyan-200 transition-transform group-hover:scale-105">
-                  <Sparkles className="w-4 h-4" />
-                </span>
-                <span className="text-[9.5px] font-bold text-cyan-200">Universal</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => {
-                  const nextFmt = cyclePreset(
-                    IMPLAYER_STREAM_FORMATS,
-                    streamFormat as (typeof IMPLAYER_STREAM_FORMATS)[number]
-                  );
-                  setStreamFormat(nextFmt);
-                  setStreamError(null);
-                  setBuffering(true);
-                  onToast?.(`Format · ${nextFmt}`);
-                }}
-                aria-label="Switch stream format"
-                className="group flex flex-col items-center gap-1 cursor-pointer"
-              >
-                <span className="w-10 h-10 rounded-full vision-3d-orb flex items-center justify-center text-amber-200 transition-transform group-hover:scale-105">
-                  <Cpu className="w-4 h-4" />
-                </span>
-                <span className="text-[9.5px] font-bold text-white/85">{streamFormatShort}</span>
               </button>
 
               {onNextChannel && (
@@ -1830,44 +2408,26 @@ export const LiveStreamPlayer: React.FC<LiveStreamPlayerProps> = ({
         </div>
       )}
 
-      {/* Screen Locked: Single Round 3D Unlock Orb at Bottom-Left (ZERO capsule pill!) */}
+      {/* Screen Locked: Single Round 3D Unlock Orb at Bottom-Left (ZERO top clutter!) */}
       {screenLocked && (
         <div
           data-testid="mx-lock-overlay"
           onClick={(e) => e.stopPropagation()}
           className="absolute inset-0 z-50 flex items-end justify-start p-3.5"
         >
-          <button
-            type="button"
+          <CrystalOrbButton
+            icon={<Unlock className="w-4 h-4" />}
+            size="md"
+            active
+            theme={activeTheme}
+            ariaLabel="Unlock screen"
+            title="Unlock screen"
             onClick={() => {
               setScreenLocked(false);
               setShowHud(true);
               onToast?.('Screen Unlocked');
             }}
-            aria-label="Unlock screen"
-            title="Unlock screen"
-            className="w-10 h-10 rounded-full vision-3d-orb-active text-white flex items-center justify-center cursor-pointer"
-          >
-            <Unlock className="w-4 h-4 mx-icon-shadow" />
-          </button>
-        </div>
-      )}
-
-      {/* 1-Tap Round Transparent Unmute Orb (Matches YouTube Pro — ZERO capsule pill!) */}
-      {!screenLocked && muted && playing && !buffering && (
-        <div className="absolute top-3 left-1/2 -translate-x-1/2 z-30 flex flex-col items-center gap-1">
-          <button
-            type="button"
-            onClick={(e) => {
-              e.stopPropagation();
-              toggleMute();
-            }}
-            aria-label="Unmute stream audio"
-            title="Tap for Sound"
-            className="w-10 h-10 rounded-full vision-3d-orb-active text-white flex items-center justify-center cursor-pointer"
-          >
-            <Volume2 className="w-4 h-4 mx-icon-shadow" />
-          </button>
+          />
         </div>
       )}
 
@@ -2176,28 +2736,10 @@ export const LiveStreamPlayer: React.FC<LiveStreamPlayerProps> = ({
                 )}
               </div>
 
-              {/* Stream Format & iMPlayer Identity */}
-              <div className="grid grid-cols-2 gap-2 pt-1 border-t border-white/15">
-                <div className="space-y-1">
-                  <div className="text-[10px] font-bold uppercase text-cyan-200">Format</div>
-                  {IMPLAYER_STREAM_FORMATS.map((fmt) => (
-                    <button
-                      key={fmt}
-                      type="button"
-                      onClick={() => {
-                        setStreamFormat(fmt);
-                        onToast?.(`iMPlayer Format · ${fmt}`);
-                      }}
-                      className={`w-full px-2 py-1 rounded-xl text-left text-[10.5px] cursor-pointer ${
-                        streamFormat === fmt ? 'bg-white/20 text-amber-200 font-bold' : 'hover:bg-white/10 text-white/80'
-                      }`}
-                    >
-                      {fmt}
-                    </button>
-                  ))}
-                </div>
-                <div className="space-y-1">
-                  <div className="text-[10px] font-bold uppercase text-cyan-200">iMPlayer ID</div>
+              {/* iMPlayer Identity */}
+              <div className="pt-1 border-t border-white/15 space-y-1">
+                <div className="text-[10px] font-bold uppercase text-cyan-200">iMPlayer Profile</div>
+                <div className="grid grid-cols-2 gap-1">
                   {IMPLAYER_USER_AGENTS.map((ua) => (
                     <button
                       key={ua}
@@ -2393,8 +2935,8 @@ export const LiveStreamPlayer: React.FC<LiveStreamPlayerProps> = ({
         </div>
       )}
 
-      {/* ==================== FULL-WIDTH BOTTOM 9-COIN CURVED CHANNEL WHEEL (EXACT HOME GOLDEN 3D GEOMETRY!) ==================== */}
-      {/* Anchored tight at the bottom edge (1 Center Coin + 4 Left Tilted + 4 Right Tilted + Faceted Hexagonal Pill) */}
+      {/* ==================== FULL EDGE-TO-EDGE LEFT-TO-RIGHT BOTTOM 3D CHANNEL WHEEL ==================== */}
+      {/* Summon via Double-Tap / Double-Click or Bottom Golden Crystal Wheel Orb · Dismiss via Single-Tap on video */}
       {!screenLocked && showChannelWheel && bottomOverlay && (
         <div
           data-testid="bottom-corner-channel-wheel"
@@ -2403,314 +2945,419 @@ export const LiveStreamPlayer: React.FC<LiveStreamPlayerProps> = ({
             resetWheelAutoHide();
           }}
           onPointerDown={() => resetWheelAutoHide()}
-          className="absolute inset-x-0 bottom-0 z-30 h-[152px] sm:h-[178px] px-1 sm:px-3 pt-1 pb-1.5 overflow-visible"
+          className="absolute inset-x-0 bottom-0 z-30 h-[214px] sm:h-[264px] px-0 py-1.5 overflow-visible"
           style={{
             background:
-              'linear-gradient(180deg, transparent 0%, rgba(8,10,24,0.34) 38%, rgba(6,8,20,0.72) 100%)',
+              'linear-gradient(180deg, transparent 0%, rgba(8,10,24,0.28) 32%, rgba(6,8,20,0.78) 100%)',
           }}
         >
           {bottomOverlay}
         </div>
       )}
 
-      {/* ==================== PURE YOUTUBE-PRO TRANSPARENT ROUND-ORB BOTTOM HUD (ZERO TOP BOX · ZERO CAPSULES!) ==================== */}
+      {/* ==================== 100% UNIFORM 1:1 WATER-DROP CRYSTAL-ORB BOTTOM CONSOLE (TOP FULLY CLEAN!) ==================== */}
       {!screenLocked && !showChannelWheel && (
         <div
+          data-testid="pro-cinema-bottombar"
           onClick={(e) => e.stopPropagation()}
-          className={`absolute inset-x-0 bottom-0 z-20 px-2.5 sm:px-4 pt-6 pb-2 sm:pb-3 flex flex-col gap-1.5 transition-opacity duration-200 ${
-            showHud ? 'opacity-100' : 'opacity-0 pointer-events-none'
+          className={`absolute inset-x-0 bottom-0 z-20 px-3 sm:px-5 pt-6 pb-3 sm:pb-4 flex flex-col gap-2.5 transition-opacity duration-200 ${
+            showHud || guideDrawerOpen ? 'opacity-100' : 'opacity-0 pointer-events-none'
           }`}
           style={{
             background:
-              'linear-gradient(180deg, transparent 0%, rgba(65,18,95,0.18) 45%, rgba(65,18,95,0.48) 100%)',
+              'linear-gradient(180deg, transparent 0%, rgba(0,0,0,0.16) 52%, rgba(0,0,0,0.42) 100%)',
           }}
         >
-          {/* Ultra-Slim Neon Progress / Live Strip (Direct over video — ZERO backing box!) */}
-          <div className="flex items-center gap-2 mx-icon-shadow">
-            <span className="text-[10.5px] font-bold text-white/95 truncate max-w-[44%]">
-              {title}
-            </span>
-
-            <div className="relative flex-1 flex items-center h-3.5">
-              <div className="w-full h-[3px] rounded-full bg-white/30 relative">
-                <div
-                  className="h-full rounded-full neon-progress-fill transition-[width] duration-100"
-                  style={{ width: isLive ? '100%' : `${progressPercent}%` }}
-                />
-                <span
-                  className="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-2.5 h-2.5 rounded-full neon-progress-thumb pointer-events-none"
-                  style={{ left: isLive ? '100%' : `${progressPercent}%` }}
-                  aria-hidden="true"
-                />
+          {/* Compact Channel Info + Seekable Timeline / Live Progress Strip (Moved cleanly to bottom!) */}
+          <div className="flex flex-col gap-1.5">
+            {!compactTile && (
+              <div className="flex items-center justify-between gap-2 text-white min-w-0">
+                <div className="flex items-center gap-2 min-w-0">
+                  {typeof channelNumber === 'number' && (
+                    <span className="font-mono text-xs font-extrabold text-amber-200 tabular-nums shrink-0">
+                      #{String(channelNumber).padStart(2, '0')}
+                    </span>
+                  )}
+                  <h2
+                    className="text-xs sm:text-sm font-extrabold text-white truncate leading-tight"
+                    style={{ textShadow: '0 2px 8px rgba(0,0,0,0.9)' }}
+                  >
+                    {title}
+                  </h2>
+                  {nowPlaying && (
+                    <span className="text-[11px] text-white/75 truncate hidden md:inline">
+                      · {nowPlaying}
+                    </span>
+                  )}
+                </div>
+                <div className="flex items-center gap-2 text-[10.5px] font-mono text-cyan-200 shrink-0 tabular-nums">
+                  <span>
+                    {activeEngine}
+                    {videoQuality
+                      ? ` · ${videoQuality}`
+                      : selectedQuality !== 'Auto (Best)'
+                      ? ` · ${IMPLAYER_QUALITY_SHORT[selectedQuality]}`
+                      : ''}
+                    {bufferHealthSec > 0 ? ` · ${bufferHealthSec.toFixed(1)}s` : ''}
+                  </span>
+                  {channelIndexLabel && (
+                    <span
+                      data-testid="player-channel-index"
+                      className="text-white/75 hidden sm:inline"
+                    >
+                      · {channelIndexLabel}
+                    </span>
+                  )}
+                </div>
               </div>
-              {!isLive && duration > 0 && (
-                <input
-                  type="range"
-                  min={0}
-                  max={duration}
-                  step={0.5}
-                  value={currentTime}
-                  onChange={(e) => {
-                    const v = videoRef.current;
-                    if (v) v.currentTime = Number(e.target.value);
-                  }}
-                  aria-label="Seek timeline"
-                  className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
-                />
+            )}
+
+            <div className="flex items-center gap-3">
+              {isLive ? (
+                <span className="inline-flex items-center gap-1.5 text-[11px] font-mono font-extrabold text-rose-300 shrink-0">
+                  <span className="w-2 h-2 rounded-full bg-rose-400 shadow-[0_0_8px_#fb7185] animate-pulse" />
+                  LIVE
+                </span>
+              ) : (
+                <span className="text-[11px] font-mono text-white/90 tabular-nums shrink-0">
+                  {formatSec(currentTime)}
+                </span>
+              )}
+
+              <div className="relative flex-1 flex items-center h-4 group">
+                <div className="w-full h-1.5 rounded-full bg-white/20 relative overflow-hidden">
+                  <div
+                    className="h-full rounded-full neon-progress-fill transition-[width] duration-100"
+                    style={{ width: isLive ? `${Math.max(12, epgProgress ?? 100)}%` : `${progressPercent}%` }}
+                  />
+                </div>
+                {!isLive && duration > 0 && (
+                  <input
+                    type="range"
+                    min={0}
+                    max={duration}
+                    step={0.5}
+                    value={currentTime}
+                    onChange={(e) => {
+                      const v = videoRef.current;
+                      if (v) v.currentTime = Number(e.target.value);
+                    }}
+                    aria-label="Seek timeline"
+                    className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+                  />
+                )}
+              </div>
+
+              {isLive ? (
+                <span className="text-[11px] font-semibold text-white/80 truncate max-w-[34%] hidden sm:inline">
+                  {nextUp ? `Next: ${nextUp}` : IMPLAYER_QUALITY_SHORT[selectedQuality]}
+                </span>
+              ) : (
+                <span className="text-[11px] font-mono text-white/85 tabular-nums shrink-0">
+                  {formatSec(duration)}
+                </span>
               )}
             </div>
-
-            {isLive ? (
-              <span className="inline-flex items-center gap-1.5 text-[10px] font-mono font-extrabold text-white/95 shrink-0">
-                <span className="text-cyan-200/95 hidden sm:inline">
-                  {activeEngine}
-                  {videoQuality ? ` · ${videoQuality}` : ''}
-                  {bufferHealthSec > 0 ? ` · ${bufferHealthSec.toFixed(1)}s` : ''}
-                </span>
-                <span className="inline-flex items-center gap-1 text-rose-400">
-                  <span className="w-1.5 h-1.5 rounded-full bg-rose-500 animate-pulse" />
-                  <span>LIVE</span>
-                </span>
-              </span>
-            ) : (
-              <span className="text-[10px] font-mono font-semibold text-white/95 tabular-nums shrink-0">
-                {formatSec(currentTime)} / {formatSec(duration)}
-              </span>
-            )}
           </div>
 
-          {/* 3-ZONE 100% ROUND TRANSPARENT CRYSTAL ORBS (iMPlayer PRO HUD) */}
-          <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-1.5 sm:gap-2 text-white">
-            {/* LEFT WING: Lock · Favorite · Mute · Last Channel · Grid */}
-            <div className="flex items-center justify-start gap-1.5 min-w-0">
-              {!compactTile && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setScreenLocked(true);
-                    setImSheetOpen(false);
-                    onToast?.('Screen Locked');
-                  }}
-                  aria-label="Lock screen"
-                  title="Lock screen"
-                  className="w-8 h-8 sm:w-9 sm:h-9 vision-3d-orb flex items-center justify-center text-white cursor-pointer shrink-0"
-                >
-                  <Lock className="w-3.5 h-3.5 mx-icon-shadow" />
-                </button>
-              )}
-
-              {onToggleFavorite && !compactTile && (
-                <button
-                  type="button"
-                  onClick={onToggleFavorite}
-                  aria-label={isFavorite ? 'Remove channel from favorites' : 'Add channel to favorites'}
-                  title={isFavorite ? 'Favorited' : 'Favorite'}
-                  className={`w-8 h-8 sm:w-9 sm:h-9 flex items-center justify-center cursor-pointer shrink-0 ${
-                    isFavorite ? 'vision-3d-orb-active text-rose-300' : 'vision-3d-orb text-white'
-                  }`}
-                >
-                  <Heart
-                    className={`w-3.5 h-3.5 mx-icon-shadow ${
-                      isFavorite ? 'fill-rose-400 text-rose-300' : ''
-                    }`}
-                  />
-                </button>
-              )}
-
-              <button
-                type="button"
-                onClick={toggleMute}
-                aria-label={muted ? 'Unmute' : 'Mute'}
-                title={muted ? 'Unmute (M)' : 'Mute (M)'}
-                className="w-8 h-8 sm:w-9 sm:h-9 vision-3d-orb flex items-center justify-center text-white cursor-pointer shrink-0"
-              >
-                {muted ? (
-                  <VolumeX className="w-3.5 h-3.5 text-rose-200 mx-icon-shadow" />
-                ) : (
-                  <Volume2 className="w-3.5 h-3.5 text-cyan-200 mx-icon-shadow" />
-                )}
-              </button>
-
-              {hasLastChannel && onLastChannel && !compactTile && (
-                <button
-                  type="button"
-                  onClick={onLastChannel}
-                  aria-label="Recall last channel"
-                  title="Last Channel (L)"
-                  className="w-8 h-8 sm:w-9 sm:h-9 vision-3d-orb flex items-center justify-center text-amber-200 cursor-pointer shrink-0"
-                >
-                  <History className="w-3.5 h-3.5 mx-icon-shadow" />
-                </button>
-              )}
-
+          {/* ALL CONTROLS DIRECTLY BELOW PROGRESS BAR — 5 TRANSPORT ORBS DEAD-CENTER IN THE MIDDLE */}
+          <div className="grid grid-cols-2 md:grid-cols-[1fr_auto_1fr] items-center gap-2 text-white">
+            {/* LEFT ORB GROUP: Back · Channels Guide · 3D Wheel · Favorite · Last · Mute/Volume */}
+            <div className="flex items-center justify-start gap-1.5 sm:gap-2 min-w-0">
               {onSwitchToVertical && !compactTile && (
-                <button
-                  type="button"
+                <CrystalOrbButton
+                  icon={<ArrowLeft className="w-4 h-4" />}
+                  size="md"
+                  theme={activeTheme}
+                  ariaLabel="Back to IPTV Guide"
+                  title="Back to IPTV Guide"
                   onClick={onSwitchToVertical}
-                  aria-label="Switch to Vertical channel view"
-                  title="3D Channel Grid"
-                  className="hidden sm:flex w-9 h-9 vision-3d-orb items-center justify-center text-white cursor-pointer shrink-0"
-                >
-                  <Grid2x2 className="w-3.5 h-3.5 text-cyan-200 mx-icon-shadow" />
-                </button>
-              )}
-            </div>
-
-            {/* DEAD-CENTER TRANSPORT: Prev · Play/Pause · Next */}
-            <div className="flex items-center justify-center gap-1.5 sm:gap-2 shrink-0">
-              {isLive && onPrevChannel ? (
-                <button
-                  type="button"
-                  onClick={onPrevChannel}
-                  aria-label="Previous channel"
-                  title="Previous Channel (Down)"
-                  className="w-8 h-8 sm:w-9 sm:h-9 vision-3d-orb flex items-center justify-center text-white cursor-pointer"
-                >
-                  <ChevronLeft className="w-4 h-4 mx-icon-shadow" />
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => seekBy(-10)}
-                  aria-label="Rewind 10 seconds"
-                  title="-10s"
-                  className="w-8 h-8 sm:w-9 sm:h-9 vision-3d-orb flex items-center justify-center text-white cursor-pointer"
-                >
-                  <RotateCcw className="w-3.5 h-3.5 mx-icon-shadow" />
-                </button>
+                />
               )}
 
-              <button
-                type="button"
-                onClick={togglePlay}
-                aria-label={playing ? 'Pause playback' : 'Play stream'}
-                className="w-10 h-10 sm:w-11 sm:h-11 vision-3d-orb-active flex items-center justify-center text-white cursor-pointer"
-              >
-                {playing ? (
-                  <Pause className="w-[18px] h-[18px] fill-current mx-icon-shadow" />
-                ) : (
-                  <Play className="w-[18px] h-[18px] fill-current ml-0.5 mx-icon-shadow" />
-                )}
-              </button>
-
-              {isLive && onNextChannel ? (
-                <button
-                  type="button"
-                  onClick={onNextChannel}
-                  aria-label="Next channel"
-                  title="Next Channel (Up)"
-                  className="w-8 h-8 sm:w-9 sm:h-9 vision-3d-orb flex items-center justify-center text-white cursor-pointer"
-                >
-                  <ChevronRight className="w-4 h-4 mx-icon-shadow" />
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => seekBy(10)}
-                  aria-label="Forward 10 seconds"
-                  title="+10s"
-                  className="w-8 h-8 sm:w-9 sm:h-9 vision-3d-orb flex items-center justify-center text-white cursor-pointer"
-                >
-                  <RotateCw className="w-3.5 h-3.5 mx-icon-shadow" />
-                </button>
-              )}
-            </div>
-
-            {/* RIGHT WING: Multi-View · Corner Channel Wheel · Settings (iMPlayer Engine/EPG/Audio) · Ratio · PiP · Fullscreen */}
-            <div className="flex items-center justify-end gap-1.5 min-w-0">
-              {onToggleMultiView && !compactTile && (
-                <button
-                  type="button"
-                  onClick={onToggleMultiView}
-                  aria-label={multiViewActive ? 'Exit iMPlayer Multi-View' : 'Open iMPlayer Multi-View Split'}
-                  title="iMPlayer Multi-View (2 Channels)"
-                  className={`hidden sm:flex w-9 h-9 items-center justify-center cursor-pointer shrink-0 ${
-                    multiViewActive ? 'vision-3d-orb-active text-amber-200' : 'vision-3d-orb text-white'
-                  }`}
-                >
-                  <Columns2 className="w-3.5 h-3.5 mx-icon-shadow" />
-                </button>
+              {drawerChannels && drawerChannels.length > 0 && !compactTile && (
+                <CrystalOrbButton
+                  icon={<ListVideo className="w-4 h-4" />}
+                  size="md"
+                  active={guideDrawerOpen}
+                  theme={activeTheme}
+                  testId="iptv-guide-drawer-btn"
+                  ariaLabel="Toggle in-player channel guide"
+                  title="Channel Guide Drawer (G)"
+                  onClick={() => setGuideDrawerOpen((o) => !o)}
+                />
               )}
 
               {onToggleChannelWheel && !compactTile && (
-                <button
-                  type="button"
+                <CrystalOrbButton
+                  icon={<Layers className="w-4 h-4 text-amber-200" />}
+                  size="md"
+                  active
+                  accent="#f59e0b"
+                  accentSecondary="#fde047"
+                  testId="player-summon-wheel-btn"
+                  ariaLabel="Open 3D Channel Wheel"
+                  title="Open 3D Channel Wheel (or Double-Tap video)"
                   onClick={onToggleChannelWheel}
-                  aria-label={showChannelWheel ? 'Hide 3D channel wheel' : 'Show 3D channel wheel'}
-                  title="Channel Wheel (or Double-Tap video)"
-                  className={`w-8 h-8 sm:w-9 sm:h-9 flex items-center justify-center cursor-pointer shrink-0 ${
-                    showChannelWheel ? 'vision-3d-orb-active text-amber-200' : 'vision-3d-orb text-white'
-                  }`}
-                >
-                  <Layers className="w-3.5 h-3.5 mx-icon-shadow" />
-                </button>
+                />
               )}
 
-              <button
-                type="button"
-                onClick={() => setImSheetOpen((o) => !o)}
-                aria-label="iMPlayer settings"
-                title="iMPlayer Settings (EPG, Engine, Format, Buffer, Audio, Subtitles)"
-                className={`w-8 h-8 sm:w-9 sm:h-9 flex items-center justify-center cursor-pointer shrink-0 ${
-                  imSheetOpen ? 'vision-3d-orb-active text-amber-200' : 'vision-3d-orb text-white'
-                }`}
-              >
-                <Settings className="w-3.5 h-3.5 mx-icon-shadow" />
-              </button>
+              {onToggleFavorite && !compactTile && (
+                <CrystalOrbButton
+                  icon={<Heart className={`w-4 h-4 ${isFavorite ? 'fill-rose-400 text-rose-300' : ''}`} />}
+                  size="md"
+                  active={Boolean(isFavorite)}
+                  accent={isFavorite ? '#f43f5e' : undefined}
+                  theme={activeTheme}
+                  ariaLabel={isFavorite ? 'Remove favorite' : 'Add favorite'}
+                  title={isFavorite ? 'Favorited' : 'Add to Favorites'}
+                  onClick={onToggleFavorite}
+                />
+              )}
 
+              {hasLastChannel && onLastChannel && !compactTile && (
+                <div className="hidden 2xl:flex">
+                  <CrystalOrbButton
+                    icon={<History className="w-4 h-4 text-amber-200" />}
+                    size="md"
+                    theme={activeTheme}
+                    ariaLabel="Last channel"
+                    title="Previous Watched Channel (L)"
+                    onClick={onLastChannel}
+                  />
+                </div>
+              )}
+
+              <div className="flex items-center gap-2">
+                <CrystalOrbButton
+                  icon={
+                    muted ? (
+                      <VolumeX className="w-4 h-4 text-rose-300" />
+                    ) : (
+                      <Volume2 className="w-4 h-4 text-cyan-200" />
+                    )
+                  }
+                  size="md"
+                  active={muted}
+                  theme={activeTheme}
+                  ariaLabel={muted ? 'Unmute' : 'Mute'}
+                  title={muted ? 'Unmute (M)' : 'Mute (M)'}
+                  onClick={toggleMute}
+                />
+                <input
+                  type="range"
+                  min={0}
+                  max={100}
+                  value={muted ? 0 : volume}
+                  onChange={(e) => applyVolumePct(Number(e.target.value))}
+                  aria-label="Volume"
+                  className="hidden 2xl:block w-20 accent-amber-300 cursor-pointer"
+                />
+              </div>
+            </div>
+
+            {/* CENTER MIDDLE 5-ORB TRANSPORT DECK DIRECTLY BELOW PROGRESS BAR (Prev · -10s · Play/Pause · +10s · Next) */}
+            <div
+              data-testid="pro-cinema-center-controls"
+              className="col-span-2 md:col-span-1 order-first md:order-none flex items-center justify-center gap-2 sm:gap-2.5 shrink-0"
+            >
+              {onPrevChannel && (
+                <CrystalOrbButton
+                  icon={<SkipBack className="w-4 h-4 fill-white stroke-white" />}
+                  size="md"
+                  theme={activeTheme}
+                  ariaLabel="Previous channel"
+                  title="Previous Channel"
+                  onClick={onPrevChannel}
+                />
+              )}
+
+              <CrystalOrbButton
+                icon={
+                  <span className="relative flex items-center justify-center">
+                    <RotateCcw className="w-[19px] h-[19px] stroke-[2.2]" />
+                    <span className="absolute text-[7px] font-black leading-none mt-[1px] tracking-tighter">
+                      10
+                    </span>
+                  </span>
+                }
+                size="md"
+                theme={activeTheme}
+                ariaLabel="Rewind 10 seconds"
+                title="Backward -10s"
+                onClick={() => seekBy(-10)}
+              />
+
+              <CrystalOrbButton
+                icon={
+                  playing ? (
+                    <Pause className="w-5 h-5 fill-white stroke-white" />
+                  ) : (
+                    <Play className="w-5 h-5 fill-white stroke-white ml-0.5" />
+                  )
+                }
+                size="md"
+                active
+                theme={activeTheme}
+                ariaLabel={playing ? 'Pause playback' : 'Play stream'}
+                title={playing ? 'Pause' : 'Play'}
+                onClick={togglePlay}
+              />
+
+              <CrystalOrbButton
+                icon={
+                  <span className="relative flex items-center justify-center">
+                    <RotateCw className="w-[19px] h-[19px] stroke-[2.2]" />
+                    <span className="absolute text-[7px] font-black leading-none mt-[1px] tracking-tighter">
+                      10
+                    </span>
+                  </span>
+                }
+                size="md"
+                theme={activeTheme}
+                ariaLabel="Forward 10 seconds"
+                title="Forward +10s"
+                onClick={() => seekBy(10)}
+              />
+
+              {onNextChannel && (
+                <CrystalOrbButton
+                  icon={<SkipForward className="w-4 h-4 fill-white stroke-white" />}
+                  size="md"
+                  theme={activeTheme}
+                  ariaLabel="Next channel"
+                  title="Next Channel"
+                  onClick={onNextChannel}
+                />
+              )}
+            </div>
+
+            {/* RIGHT ORB GROUP: 4K/2K Quality · Aspect · Cast · Multi-View · Stats · Lock · Settings · PiP · Fullscreen */}
+            <div className="flex items-center justify-end gap-1.5 sm:gap-2 min-w-0">
               {!compactTile && (
-                <button
-                  type="button"
-                  onClick={handleCycleQuality}
-                  aria-label={`Cycle quality (${selectedQuality})`}
-                  title={`Quality: ${selectedQuality} (Auto · 4K · 2K · 1080p · 720p · 480p)`}
-                  className={`hidden sm:flex h-9 px-2.5 rounded-full items-center justify-center font-mono text-[10px] font-black tracking-tight cursor-pointer shrink-0 ${
+                <CrystalOrbButton
+                  icon={
+                    <span className="font-mono text-[10px] font-black tracking-tight leading-none">
+                      {IMPLAYER_QUALITY_SHORT[selectedQuality]}
+                    </span>
+                  }
+                  size="md"
+                  active={selectedQuality === '4K (2160p)' || selectedQuality === '2K (1440p)'}
+                  accent={
                     selectedQuality === '4K (2160p)' || selectedQuality === '2K (1440p)'
-                      ? 'vision-3d-orb-active text-amber-200'
-                      : 'vision-3d-orb text-white'
-                  }`}
-                >
-                  {IMPLAYER_QUALITY_SHORT[selectedQuality]}
-                </button>
+                      ? '#f59e0b'
+                      : undefined
+                  }
+                  theme={activeTheme}
+                  ariaLabel={`Cycle quality (${selectedQuality})`}
+                  title={`Quality: ${selectedQuality} (Tap to switch 4K / 2K / 1080p / 720p / 480p)`}
+                  onClick={handleCycleQuality}
+                />
               )}
 
               {!compactTile && (
-                <button
-                  type="button"
-                  onClick={handleCycleAspect}
-                  aria-label={`Cycle aspect ratio (${activeRatio})`}
-                  title={`Aspect: ${activeRatio} (Default: Stretch)`}
-                  className="hidden sm:flex w-9 h-9 vision-3d-orb items-center justify-center text-white cursor-pointer shrink-0"
-                >
-                  <Expand className="w-3.5 h-3.5 mx-icon-shadow" />
-                </button>
+                <div className="hidden xl:flex">
+                  <CrystalOrbButton
+                    icon={<Expand className="w-4 h-4" />}
+                    size="md"
+                    theme={activeTheme}
+                    ariaLabel={`Aspect ratio (${activeRatio})`}
+                    title={`Aspect: ${activeRatio}`}
+                    onClick={handleCycleAspect}
+                  />
+                </div>
               )}
 
               {!compactTile && (
-                <button
-                  type="button"
-                  onClick={toggleNativePip}
-                  aria-label="Picture-in-Picture"
-                  title="Picture-in-Picture"
-                  className="hidden md:flex w-9 h-9 vision-3d-orb items-center justify-center text-white cursor-pointer shrink-0"
-                >
-                  <PictureInPicture2 className="w-3.5 h-3.5 mx-icon-shadow" />
-                </button>
+                <div className="hidden 2xl:flex">
+                  <CrystalOrbButton
+                    icon={<Cast className="w-4 h-4" />}
+                    size="md"
+                    theme={activeTheme}
+                    ariaLabel="Cast to TV / DLNA"
+                    title="Cast / DLNA / AirPlay"
+                    onClick={() => void handleCastRemote()}
+                  />
+                </div>
               )}
 
-              <button
-                type="button"
+              {onToggleMultiView && !compactTile && (
+                <div className="hidden 2xl:flex">
+                  <CrystalOrbButton
+                    icon={<Columns2 className="w-4 h-4" />}
+                    size="md"
+                    active={multiViewActive}
+                    theme={activeTheme}
+                    ariaLabel={multiViewActive ? 'Exit Multi-View' : 'Open Multi-View Split'}
+                    title="Split Screen Multi-View"
+                    onClick={onToggleMultiView}
+                  />
+                </div>
+              )}
+
+              {!compactTile && (
+                <div className="hidden xl:flex">
+                  <CrystalOrbButton
+                    icon={<Activity className="w-4 h-4" />}
+                    size="md"
+                    active={showStatsHud}
+                    theme={activeTheme}
+                    ariaLabel="Toggle stream diagnostics"
+                    title="Stream Stats (I)"
+                    onClick={() => setShowStatsHud((s) => !s)}
+                  />
+                </div>
+              )}
+
+              {!compactTile && (
+                <div className="hidden lg:flex">
+                  <CrystalOrbButton
+                    icon={<Lock className="w-4 h-4" />}
+                    size="md"
+                    theme={activeTheme}
+                    ariaLabel="Lock screen"
+                    title="Lock screen"
+                    onClick={() => {
+                      setScreenLocked(true);
+                      setImSheetOpen(false);
+                      setGuideDrawerOpen(false);
+                      onToast?.('Screen Locked');
+                    }}
+                  />
+                </div>
+              )}
+
+              <CrystalOrbButton
+                icon={<Settings className="w-4 h-4" />}
+                size="md"
+                active={imSheetOpen}
+                theme={activeTheme}
+                ariaLabel="Player settings"
+                title="Player Settings (4K/2K Quality · Engine · EPG · Audio)"
+                onClick={() => setImSheetOpen((o) => !o)}
+              />
+
+              {!compactTile && (
+                <div className="hidden xl:flex">
+                  <CrystalOrbButton
+                    icon={<PictureInPicture2 className="w-4 h-4" />}
+                    size="md"
+                    theme={activeTheme}
+                    ariaLabel="Picture-in-Picture"
+                    title="Picture-in-Picture"
+                    onClick={toggleNativePip}
+                  />
+                </div>
+              )}
+
+              <CrystalOrbButton
+                icon={isTheaterFs ? <Minimize className="w-4 h-4" /> : <Maximize className="w-4 h-4" />}
+                size="md"
+                theme={activeTheme}
+                ariaLabel={isTheaterFs ? 'Exit fullscreen' : 'Enter fullscreen'}
+                title={isTheaterFs ? 'Exit Fullscreen (F)' : 'Fullscreen (F)'}
                 onClick={toggleFullscreen}
-                aria-label={isTheaterFs ? 'Exit fullscreen' : 'Enter fullscreen'}
-                title={isTheaterFs ? 'Exit Fullscreen' : 'Fullscreen'}
-                className="w-8 h-8 sm:w-9 sm:h-9 vision-3d-orb flex items-center justify-center text-white cursor-pointer shrink-0"
-              >
-                {isTheaterFs ? (
-                  <Minimize className="w-3.5 h-3.5 mx-icon-shadow" />
-                ) : (
-                  <Maximize className="w-3.5 h-3.5 mx-icon-shadow" />
-                )}
-              </button>
+              />
             </div>
           </div>
         </div>

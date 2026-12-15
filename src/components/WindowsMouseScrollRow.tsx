@@ -122,9 +122,9 @@ export const WindowsMouseScrollRow: React.FC<WindowsMouseScrollRowProps> = ({
           onClick={() => scrollByAmount(-1)}
           aria-label="Scroll left"
           title="Scroll Left"
-          className="shrink-0 z-20 mr-1.5 w-8 h-8 rounded-full flex items-center justify-center bg-[#0d1424]/90 hover:bg-white/20 border border-white/25 text-white shadow-[0_4px_14px_rgba(0,0,0,0.45)] backdrop-blur-md transition-all cursor-pointer active:scale-95"
+          className="shrink-0 z-20 mr-1.5 w-8 h-8 rounded-full flex items-center justify-center crystal-orb text-white cursor-pointer active:scale-95"
         >
-          <ChevronLeft className="w-4 h-4" />
+          <ChevronLeft className="w-4 h-4 relative z-10" />
         </button>
       )}
 
@@ -155,9 +155,9 @@ export const WindowsMouseScrollRow: React.FC<WindowsMouseScrollRowProps> = ({
           onClick={() => scrollByAmount(1)}
           aria-label="Scroll right"
           title="Scroll Right"
-          className="shrink-0 z-20 ml-1.5 w-8 h-8 rounded-full flex items-center justify-center bg-[#0d1424]/90 hover:bg-white/20 border border-white/25 text-white shadow-[0_4px_14px_rgba(0,0,0,0.45)] backdrop-blur-md transition-all cursor-pointer active:scale-95"
+          className="shrink-0 z-20 ml-1.5 w-8 h-8 rounded-full flex items-center justify-center crystal-orb text-white cursor-pointer active:scale-95"
         >
-          <ChevronRight className="w-4 h-4" />
+          <ChevronRight className="w-4 h-4 relative z-10" />
         </button>
       )}
     </div>

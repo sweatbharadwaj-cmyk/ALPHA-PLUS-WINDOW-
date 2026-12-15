@@ -22,7 +22,6 @@ import { WindowsMouseScrollRow } from './WindowsMouseScrollRow';
 import { CrystalHexGem, CrystalOrbButton } from './CrystalOrbButton';
 import { InAppNativeBrowserStage } from './InAppNativeBrowserStage';
 import { CosmicStarfield } from './CosmicStarfield';
-import { CrystalStarGlints } from './CrystalStarGlints';
 
 interface MessagePlusHubViewProps {
   portrait: boolean;
@@ -88,22 +87,18 @@ export const MessagePlusHubView: React.FC<MessagePlusHubViewProps> = ({
     );
   }
 
-  // ==================== MAIN MESSAGE+ HUB (FULLY CIRCULAR 3D CRYSTAL ORBS + NO ARROW PILLS + RIGHT MENU ORB) ====================
-  const wash = activeTheme?.homeWash || ['#0284c7', '#0e7490', '#164e63'];
+  // ==================== MAIN MESSAGE+ HUB (DYNAMIC WHEEL-REACTIVE WALLPAPER + LIVING UNIVERSE) ====================
+  const appColor = centeredApp.color || '#0284c7';
 
   return (
     <div
       data-testid="message-plus-hub"
-      className="relative isolate z-0 w-full h-full flex flex-col overflow-hidden text-white select-none transition-all duration-500"
+      className="relative isolate z-0 w-full h-full flex flex-col overflow-hidden text-white select-none transition-[background] duration-500"
       style={{
-        background: `
-          radial-gradient(ellipse 70% 58% at 50% 50%, ${centeredApp.color}46 0%, ${centeredApp.accent2}24 44%, transparent 72%),
-          radial-gradient(ellipse 52% 44% at 82% 16%, ${accent}30 0%, transparent 62%),
-          linear-gradient(155deg, ${wash[0]} 0%, ${wash[1]} 54%, ${wash[2]} 100%)
-        `,
+        background: `radial-gradient(ellipse 92% 76% at 50% 42%, ${appColor}f0 0%, ${appColor}88 46%, #070d1f 100%)`,
       }}
     >
-      <CosmicStarfield accent={centeredApp.color} accent2={centeredApp.accent2} density="home" />
+      <CosmicStarfield accent={appColor} accent2={accent} intensity={0.95} />
 
       {/* Top Widgets Bar */}
       {topWidgetsNode && <div className="shrink-0 z-30">{topWidgetsNode}</div>}
@@ -193,8 +188,8 @@ export const MessagePlusHubView: React.FC<MessagePlusHubViewProps> = ({
       {/* Expandable Translucent Crystal Search Bar */}
       {searchOpen && (
         <div className="shrink-0 z-20 px-4 sm:px-6 pb-2 flex justify-center">
-          <div className="w-full max-w-md rounded-full px-4 py-2 border border-white/45 bg-white/15 backdrop-blur-2xl flex items-center gap-2.5 shadow-[0_12px_30px_rgba(15,23,42,0.3)]">
-            <Search className="w-4 h-4 text-white/85 shrink-0" />
+          <div className="crystal-3d-input w-full max-w-md rounded-full px-4 py-2 flex items-center gap-2.5">
+            <Search className="w-4 h-4 text-white/90 shrink-0 relative z-10" />
             <input
               type="text"
               value={searchQuery}
@@ -204,7 +199,7 @@ export const MessagePlusHubView: React.FC<MessagePlusHubViewProps> = ({
               }}
               placeholder={`Search ${group} (WhatsApp, Telegram, X, Gmail…)`}
               aria-label="Search messaging apps"
-              className="flex-1 bg-transparent text-xs sm:text-sm font-bold text-white placeholder:text-white/65 focus:outline-none"
+              className="relative z-10 flex-1 bg-transparent text-xs sm:text-sm font-bold text-white placeholder:text-white/75 focus:outline-none"
             />
             {searchQuery && (
               <CrystalOrbButton
@@ -268,22 +263,17 @@ export const MessagePlusHubView: React.FC<MessagePlusHubViewProps> = ({
                     style={{
                       width: 132,
                       height: 132,
-                      boxShadow: `0 22px 44px -14px rgba(0,0,0,0.52), 0 0 22px -2px ${app.color}cc, inset 0 3px 5px rgba(255,255,255,0.96), inset 0 -4px 10px rgba(255,255,255,0.32)`,
+                      boxShadow: '0 22px 44px -14px rgba(0,0,0,0.46), inset 0 3px 5px rgba(255,255,255,0.92), inset 0 -4px 10px rgba(255,255,255,0.24)',
                     }}
                     className="relative rounded-full crystal-sphere-orb-active flex items-center justify-center transition-transform duration-200 group-hover:scale-108 group-active:scale-95"
                   >
-                    {/* Prismatic Conic Rim */}
+                    {/* Subtle Rainbow Prism Refraction Rim */}
                     <span
                       aria-hidden="true"
                       className="neon-crystal-ring"
                       style={{
-                        background: `conic-gradient(from 200deg, rgba(255,255,255,0.98) 0deg, ${app.color} 78deg, rgba(255,255,255,0.88) 160deg, ${app.accent2} 252deg, rgba(255,255,255,0.98) 360deg)`,
+                        background: 'conic-gradient(from 200deg, rgba(255,255,255,0.94) 0deg, rgba(244,114,182,0.55) 75deg, rgba(250,204,21,0.5) 150deg, rgba(56,189,248,0.55) 235deg, rgba(167,139,250,0.55) 300deg, rgba(255,255,255,0.94) 360deg)',
                       }}
-                    />
-                    <CrystalStarGlints
-                      variant="mini"
-                      accent={app.color}
-                      accent2={app.accent2}
                     />
                     {/* Top Optical Glass Glare Dome */}
                     <span
@@ -291,7 +281,7 @@ export const MessagePlusHubView: React.FC<MessagePlusHubViewProps> = ({
                       className="pointer-events-none absolute top-[3%] left-[18%] right-[18%] h-[24%] rounded-full"
                       style={{
                         background:
-                          'radial-gradient(ellipse 56% 70% at 50% 10%, rgba(255,255,255,0.88) 0%, rgba(255,255,255,0) 100%)',
+                          'radial-gradient(ellipse 56% 70% at 50% 10%, rgba(255,255,255,0.84) 0%, rgba(255,255,255,0) 100%)',
                       }}
                     />
                     <PlatformBrandMedallion
@@ -318,22 +308,16 @@ export const MessagePlusHubView: React.FC<MessagePlusHubViewProps> = ({
         )}
       </div>
 
-      {/* Bottom-Right Single Enlarged Pure Clear Optical Glass Menu Orb */}
+      {/* Bottom-Right Crystal Menu Orb */}
       <div className="pointer-events-none absolute inset-x-0 bottom-0 z-30 flex items-end justify-end p-3.5">
         <button
           type="button"
           data-testid="message-menu-orb"
           onClick={onOpenSettings}
           aria-label="Open Menu & Settings"
-          style={{
-            background: `radial-gradient(circle at 30% 24%, rgba(255,255,255,0.20) 0%, rgba(255,255,255,0.05) 52%, rgba(6,10,28,0.28) 100%)`,
-            borderColor: 'rgba(255, 255, 255, 0.88)',
-            boxShadow: `0 16px 32px -8px rgba(0,0,0,0.58), 0 0 22px -4px ${centeredApp.color}88, inset 0 1.5px 2.5px rgba(255,255,255,0.92)`,
-          }}
-          className="pointer-events-auto crystal-orb relative w-14 h-14 sm:w-[60px] sm:h-[60px] rounded-full flex items-center justify-center text-white hover:scale-108 active:scale-95 cursor-pointer transition-all !overflow-visible"
+          className="pointer-events-auto crystal-orb relative w-11 h-11 sm:w-12 sm:h-12 rounded-full flex items-center justify-center text-white hover:scale-108 active:scale-95 cursor-pointer transition-all"
         >
-          <CrystalStarGlints variant="mini" accent={centeredApp.color} accent2="#fde047" />
-          <Menu className="w-6 h-6 drop-shadow-[0_2px_6px_rgba(0,0,0,0.75)]" />
+          <Menu className="w-5 h-5 relative z-10 text-white drop-shadow" />
         </button>
       </div>
     </div>

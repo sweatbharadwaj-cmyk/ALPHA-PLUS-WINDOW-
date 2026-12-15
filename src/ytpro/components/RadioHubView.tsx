@@ -435,31 +435,31 @@ export function RadioHubView({
           <div className="relative z-10 space-y-3 sm:space-y-4 text-white">
             {/* CLEAN FLAGSHIP TOP STATUS BAR (NO Theme, NO Favorite, NO Up-Arrow buttons!) */}
             <div className="flex items-center justify-between gap-2">
-              <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/12 backdrop-blur-md border border-white/25">
+              <div className="crystal-3d-pill inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full">
                 <span
-                  className={`w-2 h-2 rounded-full shrink-0 ${
+                  className={`relative z-10 w-2 h-2 rounded-full shrink-0 ${
                     isPlaying ? 'bg-emerald-400 animate-pulse shadow-[0_0_8px_#34d399]' : 'bg-amber-300'
                   }`}
                 />
-                <span className="text-[11px] font-mono font-extrabold text-cyan-100 tracking-wider whitespace-nowrap">
+                <span className="relative z-10 text-[11px] font-mono font-extrabold text-cyan-100 tracking-wider whitespace-nowrap">
                   {displayStation?.frequency || '98.3 FM'}
                 </span>
-                <span className="text-white/40">·</span>
-                <span className="text-[10.5px] font-black uppercase tracking-widest text-white">
+                <span className="relative z-10 text-white/50">·</span>
+                <span className="relative z-10 text-[10.5px] font-black uppercase tracking-widest text-white">
                   {isPlaying ? 'ON AIR' : 'LIVE RADIO'}
                 </span>
               </div>
 
-              <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-white/10 backdrop-blur-md border border-white/20 text-[10.5px] font-mono font-extrabold text-white/90">
+              <div className="crystal-3d-pill inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-[10.5px] font-mono font-extrabold text-white/95">
                 {displaySourceBadge && (
-                  <span className="uppercase tracking-wider text-amber-200">
+                  <span className="relative z-10 uppercase tracking-wider text-amber-200">
                     {displaySourceBadge.label}
                   </span>
                 )}
                 {currentStationIdx >= 0 && stations.length > 0 && (
                   <>
-                    <span className="text-white/40">·</span>
-                    <span className="tabular-nums">
+                    <span className="relative z-10 text-white/50">·</span>
+                    <span className="relative z-10 tabular-nums">
                       {currentStationIdx + 1}/{stations.length}
                     </span>
                   </>

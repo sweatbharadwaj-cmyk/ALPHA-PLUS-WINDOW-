@@ -241,7 +241,7 @@ const FAMILY_SPECS: readonly FamilySpec[] = [
     lTop: 44,
     lMid: 30,
     lDeep: 19,
-    count: 61, // #501..#561 completing the 561 Alpha + Named Glass Theme catalog
+    count: 61, // 61 Crystal Pearl & Obsidian themes (561 total)
     adjectives: [
       'Frosted',
       'Obsidian',
@@ -281,30 +281,30 @@ function hsla(h: number, s: number, l: number, a: number): string {
 function buildAll561CrystalThemes(): CrystalTheme500[] {
   const list: CrystalTheme500[] = [];
 
-  // #001 Signature Flagship Default: Cosmic Crystal Sapphire-Violet Aurora
+  // #001 Signature Flagship Default: Luminous Royal Plum Rose Crystal (Matches JIO TV 3D Glass Palette — ZERO black!)
   list.push({
     id: 'theme-001',
     index: 1,
     code: '#001',
-    name: 'Crystal Cosmic Aurora',
+    name: 'Crystal Royal Plum Rose',
     family: 'Violet & Rose',
-    swatch: 'linear-gradient(135deg, #2563eb 0%, #7c3aed 50%, #ec4899 100%)',
-    accent: '#38bdf8',
-    accentSoft: '#e0f2fe',
-    accentSecondary: '#e879f9',
-    accentGlow: 'rgba(56,189,248,0.68)',
+    swatch: 'linear-gradient(135deg, #8b2660 0%, #5c1841 52%, #3a0d29 100%)',
+    accent: '#fde68a',
+    accentSoft: '#ffffff',
+    accentSecondary: '#f9a8d4',
+    accentGlow: 'rgba(255,220,242,0.52)',
     background:
-      'radial-gradient(ellipse 78% 58% at 16% 14%, rgba(56,189,248,0.34) 0%, transparent 56%), radial-gradient(ellipse 72% 58% at 84% 18%, rgba(192,132,252,0.38) 0%, transparent 58%), radial-gradient(ellipse 68% 54% at 50% 88%, rgba(236,72,153,0.28) 0%, transparent 62%), linear-gradient(155deg, #0c163a 0%, #1c1248 48%, #2e1042 100%)',
+      'radial-gradient(ellipse 78% 58% at 50% 0%, rgba(255,255,255,0.14) 0%, transparent 62%), linear-gradient(155deg, #5e1a42 0%, #481232 52%, #2f0921 100%)',
     orbIdle:
-      'radial-gradient(circle at 30% 22%, rgba(255,255,255,0.22) 0%, rgba(255,255,255,0.04) 48%, rgba(10,16,38,0.22) 100%)',
+      'radial-gradient(circle at 30% 22%, rgba(255,255,255,0.24) 0%, rgba(186,88,146,0.14) 50%, rgba(72,16,48,0.24) 100%)',
     orbActive:
-      'radial-gradient(circle at 30% 22%, rgba(255,255,255,0.38) 0%, rgba(56,189,248,0.36) 46%, rgba(192,132,252,0.32) 100%)',
+      'radial-gradient(circle at 30% 22%, rgba(255,255,255,0.38) 0%, rgba(216,112,172,0.24) 48%, rgba(92,22,62,0.34) 100%)',
     panelBg:
-      'linear-gradient(148deg, rgba(255,255,255,0.12) 0%, rgba(255,255,255,0.03) 44%, rgba(8,14,34,0.34) 100%)',
-    panelBorder: 'rgba(255,255,255,0.52)',
-    dockBg: 'rgba(12, 22, 58, 0.42)',
+      'linear-gradient(148deg, rgba(255,255,255,0.16) 0%, rgba(176,82,138,0.14) 48%, rgba(68,14,46,0.28) 100%)',
+    panelBorder: 'rgba(255,255,255,0.74)',
+    dockBg: 'rgba(92, 22, 62, 0.34)',
     isLight: false,
-    homeWash: ['#0e1a44', '#1d134a', '#2c1140'],
+    homeWash: ['#5e1a42', '#481232', '#2f0921'],
   });
 
   // Generate #002 .. #561 across all 11 curated crystal families
@@ -323,11 +323,11 @@ function buildAll561CrystalThemes(): CrystalTheme500[] {
       const h3 = wrapHue(h1 - 20 + wave * 34);
       const hAccent = wrapHue(h1 + spec.accentOffset);
 
-      const s1 = Math.min(84, Math.max(46, spec.satBase + (wave - 0.4) * 12));
-      const s2 = Math.min(86, Math.max(48, spec.satBase + 4));
-      const lTop = Math.min(40, Math.max(22, spec.lTop - 14 + (wave - 0.5) * 7));
-      const lMid = Math.min(30, Math.max(16, spec.lMid - 10 + (wave - 0.5) * 6));
-      const lDeep = Math.min(22, Math.max(11, spec.lDeep - 7 + (wave - 0.5) * 4));
+      const s1 = Math.min(78, Math.max(46, spec.satBase + (wave - 0.4) * 12));
+      const s2 = Math.min(82, Math.max(50, spec.satBase + 4));
+      const lTop = Math.min(54, Math.max(36, spec.lTop + (wave - 0.5) * 8));
+      const lMid = Math.min(42, Math.max(26, spec.lMid + (wave - 0.5) * 6));
+      const lDeep = Math.min(30, Math.max(19, spec.lDeep + (wave - 0.5) * 4));
 
       const adj = spec.adjectives[i % spec.adjectives.length];
       const noun = spec.nouns[Math.floor(i / spec.adjectives.length) % spec.nouns.length];
@@ -337,9 +337,9 @@ function buildAll561CrystalThemes(): CrystalTheme500[] {
 
       const cTop = hsl(h1, s1, lTop);
       const cMid = hsl(h2, s2, lMid);
-      const cDeep = hsl(h3, Math.max(42, s1 - 6), lDeep);
-      const accent = hsl(hAccent, 88, 72);
-      const accentSoft = hsl(hAccent, 92, 88);
+      const cDeep = hsl(h3, Math.max(36, s1 - 6), lDeep);
+      const accent = hsl(hAccent, 82, 80);
+      const accentSoft = hsl(hAccent, 86, 92);
 
       const code = `#${String(idx).padStart(3, '0')}`;
       list.push({
@@ -348,17 +348,20 @@ function buildAll561CrystalThemes(): CrystalTheme500[] {
         code,
         name,
         family: spec.family,
-        swatch: `linear-gradient(135deg, ${hsl(h1, s2, lTop + 18)} 0%, ${hsl(h2, s2, lTop + 12)} 52%, ${hsl(h3, s1, lMid + 6)} 100%)`,
+        swatch: `linear-gradient(135deg, ${hsl(h1, s2, Math.min(72, lTop + 14))} 0%, ${hsl(h2, s2, Math.min(64, lTop + 6))} 52%, ${hsl(h3, s1, lMid + 4)} 100%)`,
         accent,
         accentSoft,
-        accentSecondary: hsl(h2, 85, 76),
-        accentGlow: hsla(hAccent, 90, 68, 0.70),
-        background: `radial-gradient(ellipse 80% 62% at 18% 14%, ${hsla(h2, s2, lTop + 18, 0.44)} 0%, transparent 56%), radial-gradient(ellipse 74% 60% at 84% 18%, ${hsla(hAccent, s2, lTop + 16, 0.40)} 0%, transparent 58%), linear-gradient(155deg, ${cTop} 0%, ${cMid} 50%, ${cDeep} 100%)`,
-        orbIdle: `radial-gradient(circle at 30% 22%, rgba(255,255,255,0.22) 0%, ${hsla(h2, s2, lTop + 20, 0.12)} 52%, rgba(10,16,36,0.22) 100%)`,
-        orbActive: `radial-gradient(circle at 30% 22%, rgba(255,255,255,0.38) 0%, ${hsla(hAccent, 90, 64, 0.36)} 46%, ${hsla(h1, s2, lTop + 16, 0.32)} 100%)`,
-        panelBg: `linear-gradient(148deg, rgba(255,255,255,0.12) 0%, ${hsla(h2, s2, lMid + 14, 0.12)} 48%, rgba(8,14,34,0.34) 100%)`,
-        panelBorder: 'rgba(255,255,255,0.52)',
-        dockBg: hsla(h3, s1, lDeep, 0.46),
+        accentSecondary: hsl(h2, 76, 84),
+        accentGlow: hsla(hAccent, 85, 76, 0.52),
+        background: `radial-gradient(ellipse 76% 56% at 50% 0%, rgba(255,255,255,0.14) 0%, transparent 62%), linear-gradient(155deg, ${cTop} 0%, ${cMid} 52%, ${cDeep} 100%)`,
+        orbIdle:
+          'radial-gradient(circle at 30% 22%, rgba(255,255,255,0.24) 0%, rgba(255,255,255,0.06) 50%, rgba(255,255,255,0.02) 100%)',
+        orbActive:
+          'radial-gradient(circle at 30% 22%, rgba(255,255,255,0.38) 0%, rgba(255,255,255,0.14) 48%, rgba(255,255,255,0.05) 100%)',
+        panelBg:
+          'linear-gradient(148deg, rgba(255,255,255,0.16) 0%, rgba(255,255,255,0.06) 48%, rgba(255,255,255,0.03) 100%)',
+        panelBorder: 'rgba(255,255,255,0.68)',
+        dockBg: 'rgba(255, 255, 255, 0.10)',
         isLight: false,
         homeWash: [cTop, cMid, cDeep],
       });

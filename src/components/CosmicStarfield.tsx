@@ -1,24 +1,30 @@
 import React, { useEffect, useRef } from 'react';
 
-interface CosmicStarfieldProps {
-  accent?: string;
-  accent2?: string;
-  density?: 'home' | 'subtle';
+interface WarpStar {
+  /** Normalized 3D position relative to screen center */
+  x: number;
+  y: number;
+  z: number;
+  pz: number;
+  size: number;
+  tint: string;
+  alpha: number;
 }
 
-interface StarParticle {
+interface AmbientStar {
   x: number;
   y: number;
   r: number;
+  baseAlpha: number;
+  twinkleSpeed: number;
+  twinklePhase: number;
+  tint: string;
+  isDiamond: boolean;
   vx: number;
   vy: number;
-  phase: number;
-  twinkleSpeed: number;
-  kind: 'micro' | 'medium' | 'diamond';
-  tint: string;
 }
 
-interface RainbowMeteor {
+interface ShootingStar {
   x: number;
   y: number;
   vx: number;
@@ -26,35 +32,32 @@ interface RainbowMeteor {
   length: number;
   life: number;
   maxLife: number;
-  size: number;
+  tint: string;
+  width: number;
 }
 
-const STAR_TINTS = [
-  '#ffffff',
-  '#fef9c3',
-  '#e0f2fe',
-  '#f5d0fe',
-  '#cffafe',
-  '#fde68a',
-];
+interface CosmicStarfieldProps {
+  /** Subtle crystal opacity multiplier (default 0.95) */
+  intensity?: number;
+  className?: string;
+  /** Optional accent tint for subtle cosmic nebula & comet sparkle */
+  accent?: string;
+  accent2?: string;
+  density?: string;
+}
 
 /**
- * Living Cosmic Starfield & Rainbow Asteroid Trails:
- * - Renders tiny drifting cosmic dust stars, medium stars, and glowing 4-point diamond stars
- * - Spawns occasional streaking asteroids / shooting stars with delicate iridescent rainbow tails
- * - Lightweight 2D Canvas with DPR cap & prefers-reduced-motion support
+ * Living Cosmic Universe Backdrop:
+ * - 3D depth-warp starfield streaming continuously forward out of deep space behind all pills & wheels
+ * - Twinkling 4-point crystal diamond stars drifting across the sky
+ * - Luminous shooting stars / asteroid streaks gliding smoothly across the universe
+ * - 60fps canvas animation; pauses when tab is hidden; respects prefers-reduced-motion
  */
 export const CosmicStarfield: React.FC<CosmicStarfieldProps> = ({
-  accent = '#38bdf8',
-  accent2 = '#f472b6',
-  density = 'home',
+  intensity = 0.95,
+  className = '',
 }) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const accentRef = useRef({ accent, accent2 });
-
-  useEffect(() => {
-    accentRef.current = { accent, accent2 };
-  }, [accent, accent2]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -64,279 +67,276 @@ export const CosmicStarfield: React.FC<CosmicStarfieldProps> = ({
 
     const prefersReduced =
       typeof window !== 'undefined' &&
-      window.matchMedia &&
-      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
     let width = 0;
     let height = 0;
     let dpr = 1;
-    let rafId: number | null = null;
+    let rafId = 0;
+    let warpStars: WarpStar[] = [];
+    let ambientStars: AmbientStar[] = [];
+    let shootingStars: ShootingStar[] = [];
+    let nextCometIn = 0.9;
 
-    const starCount = density === 'home' ? 165 : 96;
-    const stars: StarParticle[] = [];
-    const meteors: RainbowMeteor[] = [];
+    const STAR_TINTS = ['#FFFFFF', '#FFFDF5', '#FEF3C7', '#E0F2FE', '#FCE7F3'];
+    const COMET_TINTS = ['#FFFFFF', '#FEF08A', '#BAE6FD', '#FBCFE8'];
 
-    const seedStars = () => {
-      stars.length = 0;
-      for (let i = 0; i < starCount; i++) {
-        const roll = Math.random();
-        const kind: StarParticle['kind'] =
-          roll < 0.64 ? 'micro' : roll < 0.86 ? 'medium' : 'diamond';
-        const r =
-          kind === 'micro'
-            ? 0.75 + Math.random() * 1.15
-            : kind === 'medium'
-            ? 1.7 + Math.random() * 1.35
-            : 2.6 + Math.random() * 2.0;
-        const speedBase = kind === 'micro' ? 5 : kind === 'medium' ? 8 : 11;
-        stars.push({
-          x: Math.random() * Math.max(width, 1),
-          y: Math.random() * Math.max(height, 1),
-          r,
-          vx: (Math.random() - 0.32) * speedBase * 0.45,
-          vy: -(0.35 + Math.random() * 0.85) * speedBase * 0.4,
-          phase: Math.random() * Math.PI * 2,
-          twinkleSpeed: 1.2 + Math.random() * 2.4,
-          kind,
-          tint: STAR_TINTS[i % STAR_TINTS.length],
-        });
+    const spawnWarpStar = (initial = false): WarpStar => {
+      const z = initial ? 0.14 + Math.random() * 0.86 : 0.88 + Math.random() * 0.12;
+      // Spread in normalized coordinates around center, keeping center clear enough for depth pop
+      let x = (Math.random() - 0.5) * 1.9;
+      let y = (Math.random() - 0.5) * 1.9;
+      if (Math.hypot(x, y) < 0.06) {
+        const ang = Math.random() * Math.PI * 2;
+        x = Math.cos(ang) * 0.12;
+        y = Math.sin(ang) * 0.12;
       }
+      return {
+        x,
+        y,
+        z,
+        pz: z,
+        size: 0.9 + Math.random() * 1.4,
+        tint: STAR_TINTS[Math.floor(Math.random() * STAR_TINTS.length)],
+        alpha: 0.45 + Math.random() * 0.5,
+      };
     };
 
-    const spawnMeteor = (inFlight = false) => {
-      if (width < 200 || height < 200) return;
-      const fromTop = Math.random() > 0.35;
-      const startX = inFlight
-        ? width * (0.16 + Math.random() * 0.68)
-        : fromTop
-        ? Math.random() * width * 0.82
-        : -30;
-      const startY = inFlight
-        ? height * (0.14 + Math.random() * 0.56)
-        : fromTop
-        ? -20
-        : Math.random() * height * 0.55;
-      const angle = (22 + Math.random() * 24) * (Math.PI / 180);
-      const speed = 260 + Math.random() * 210;
-      const maxLife = 1.65 + Math.random() * 1.15;
-      meteors.push({
+    const spawnShootingStar = (): ShootingStar => {
+      const fromRight = Math.random() > 0.35;
+      const startX = fromRight ? width * (0.45 + Math.random() * 0.55) : width * (0.05 + Math.random() * 0.45);
+      const startY = height * (0.04 + Math.random() * 0.38);
+      const speed = 340 + Math.random() * 280;
+      const angle = fromRight
+        ? Math.PI * (0.72 + Math.random() * 0.14)
+        : Math.PI * (0.14 + Math.random() * 0.14);
+      return {
         x: startX,
         y: startY,
         vx: Math.cos(angle) * speed,
         vy: Math.sin(angle) * speed,
-        length: 130 + Math.random() * 135,
-        life: inFlight ? maxLife * 0.42 : 0,
-        maxLife,
-        size: 2.4 + Math.random() * 1.8,
-      });
+        length: 75 + Math.random() * 95,
+        life: 0,
+        maxLife: 0.75 + Math.random() * 0.55,
+        tint: COMET_TINTS[Math.floor(Math.random() * COMET_TINTS.length)],
+        width: 1.4 + Math.random() * 1.1,
+      };
     };
 
-    const resize = () => {
-      const parent = canvas.parentElement;
-      const rect = parent
-        ? parent.getBoundingClientRect()
-        : { width: window.innerWidth, height: window.innerHeight };
-      width = Math.max(1, Math.round(rect.width));
-      height = Math.max(1, Math.round(rect.height));
+    const initField = () => {
+      const rect = canvas.getBoundingClientRect();
+      width = Math.max(1, Math.round(rect.width || window.innerWidth));
+      height = Math.max(1, Math.round(rect.height || window.innerHeight));
       dpr = Math.min(window.devicePixelRatio || 1, 2);
+
       canvas.width = Math.round(width * dpr);
       canvas.height = Math.round(height * dpr);
-      canvas.style.width = `${width}px`;
-      canvas.style.height = `${height}px`;
-      if (stars.length === 0) {
-        seedStars();
-        // Seed crisp in-flight rainbow-trail asteroids so the living universe is immediately visible
-        spawnMeteor(true);
-        spawnMeteor(true);
-        if (density === 'home') spawnMeteor(true);
-      }
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+      const area = width * height;
+      const warpCount = Math.max(64, Math.min(135, Math.round(area / 11000)));
+      warpStars = Array.from({ length: warpCount }, () => spawnWarpStar(true));
+
+      const ambCount = Math.max(36, Math.min(82, Math.round(area / 18000)));
+      ambientStars = Array.from({ length: ambCount }, (_, i) => {
+        const isDiamond = i % 4 === 0;
+        return {
+          x: Math.random() * width,
+          y: Math.random() * height,
+          r: isDiamond ? 1.5 + Math.random() * 1.5 : 0.65 + Math.random() * 1.25,
+          baseAlpha: isDiamond ? 0.52 + Math.random() * 0.42 : 0.28 + Math.random() * 0.48,
+          twinkleSpeed: 0.9 + Math.random() * 2.1,
+          twinklePhase: Math.random() * Math.PI * 2,
+          tint: STAR_TINTS[i % STAR_TINTS.length],
+          isDiamond,
+          vx: (Math.random() - 0.5) * 6,
+          vy: -2.5 - Math.random() * 5,
+        };
+      });
+
+      shootingStars = [];
+      nextCometIn = 0.7;
     };
 
-    resize();
-    const ro = new ResizeObserver(resize);
-    if (canvas.parentElement) ro.observe(canvas.parentElement);
-
-    const drawFourPointStar = (
-      x: number,
-      y: number,
-      outerR: number,
-      alpha: number,
-      tint: string
-    ) => {
-      const innerR = outerR * 0.22;
+    const drawDiamondStar = (x: number, y: number, r: number, color: string, alpha: number) => {
       ctx.save();
-      ctx.translate(x, y);
       ctx.globalAlpha = alpha;
-
-      // Soft outer halo
-      const halo = ctx.createRadialGradient(0, 0, 0, 0, 0, outerR * 2.5);
-      halo.addColorStop(0, 'rgba(255,255,255,0.85)');
-      halo.addColorStop(0.35, `${accentRef.current.accent}66`);
-      halo.addColorStop(1, 'rgba(255,255,255,0)');
-      ctx.fillStyle = halo;
+      ctx.fillStyle = color;
+      const arm = r * 3.4;
+      const mid = r * 0.42;
       ctx.beginPath();
-      ctx.arc(0, 0, outerR * 2.5, 0, Math.PI * 2);
-      ctx.fill();
-
-      // Razor 4-point diamond star
-      ctx.fillStyle = tint;
-      ctx.beginPath();
-      for (let i = 0; i < 8; i++) {
-        const rad = i % 2 === 0 ? outerR : innerR;
-        const a = (i * Math.PI) / 4;
-        const px = Math.cos(a) * rad;
-        const py = Math.sin(a) * rad;
-        if (i === 0) ctx.moveTo(px, py);
-        else ctx.lineTo(px, py);
-      }
+      ctx.moveTo(x, y - arm);
+      ctx.quadraticCurveTo(x + mid, y - mid, x + arm, y);
+      ctx.quadraticCurveTo(x + mid, y + mid, x, y + arm);
+      ctx.quadraticCurveTo(x - mid, y + mid, x - arm, y);
+      ctx.quadraticCurveTo(x - mid, y - mid, x, y - arm);
       ctx.closePath();
       ctx.fill();
       ctx.restore();
     };
 
-    const drawRainbowMeteor = (m: RainbowMeteor) => {
-      const progress = m.life / m.maxLife;
-      const fade =
-        progress < 0.18
-          ? progress / 0.18
-          : progress > 0.7
-          ? Math.max(0, (1 - progress) / 0.3)
-          : 1;
-      if (fade <= 0.01) return;
+    let lastTime = performance.now();
 
-      const mag = Math.hypot(m.vx, m.vy) || 1;
-      const nx = m.vx / mag;
-      const ny = m.vy / mag;
-      const tailX = m.x - nx * m.length;
-      const tailY = m.y - ny * m.length;
+    const frame = (now: number) => {
+      const dt = Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000));
+      lastTime = now;
 
-      ctx.save();
-      ctx.globalAlpha = fade * 0.92;
-
-      // Iridescent rainbow asteroid tail
-      const grad = ctx.createLinearGradient(m.x, m.y, tailX, tailY);
-      grad.addColorStop(0, 'rgba(255, 255, 255, 0.98)');
-      grad.addColorStop(0.16, 'rgba(254, 240, 138, 0.92)');
-      grad.addColorStop(0.36, 'rgba(56, 189, 248, 0.80)');
-      grad.addColorStop(0.58, 'rgba(192, 132, 252, 0.62)');
-      grad.addColorStop(0.78, 'rgba(244, 114, 182, 0.40)');
-      grad.addColorStop(1, 'rgba(52, 211, 153, 0)');
-
-      ctx.strokeStyle = grad;
-      ctx.lineWidth = m.size * 1.45;
-      ctx.lineCap = 'round';
-      ctx.beginPath();
-      ctx.moveTo(m.x, m.y);
-      ctx.lineTo(tailX, tailY);
-      ctx.stroke();
-
-      // Secondary soft prismatic aura ribbon behind the meteor
-      ctx.lineWidth = m.size * 3.8;
-      ctx.globalAlpha = fade * 0.28;
-      ctx.beginPath();
-      ctx.moveTo(m.x, m.y);
-      ctx.lineTo(tailX, tailY);
-      ctx.stroke();
-
-      // Glowing crystal asteroid head
-      drawFourPointStar(m.x, m.y, m.size * 2.5, fade, '#ffffff');
-      ctx.restore();
-    };
-
-    let lastTs = performance.now();
-    let lastDrawTs = 0;
-    let meteorCooldown = density === 'home' ? 1.1 : 2.6;
-
-    const renderFrame = (now: number) => {
-      if (!prefersReduced && lastDrawTs !== 0 && now - lastDrawTs < 32) {
-        rafId = requestAnimationFrame(renderFrame);
+      if (document.hidden) {
+        rafId = requestAnimationFrame(frame);
         return;
       }
-      lastDrawTs = now;
-      const dt = Math.min(0.06, Math.max(0.008, (now - lastTs) / 1000));
-      lastTs = now;
 
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.clearRect(0, 0, width, height);
+      const tSec = now * 0.001;
+      const cx = width * 0.5;
+      const cy = height * 0.5;
+      const fov = Math.max(width, height) * 0.56;
 
-      // Update & draw twinkling universe stars
-      for (let i = 0; i < stars.length; i++) {
-        const s = stars[i];
+      // 1. 3D Universe Warp Stars emerging forward from deep space behind pills & wheels
+      const warpSpeed = prefersReduced ? 0 : 0.22;
+      for (let i = 0; i < warpStars.length; i++) {
+        const s = warpStars[i];
+        s.pz = s.z;
+        s.z -= warpSpeed * dt;
+
+        if (s.z <= 0.05) {
+          warpStars[i] = spawnWarpStar(false);
+          continue;
+        }
+
+        const sx = cx + (s.x / s.z) * fov;
+        const sy = cy + (s.y / s.z) * fov;
+        const psx = cx + (s.x / s.pz) * fov;
+        const psy = cy + (s.y / s.pz) * fov;
+
+        if (sx < -40 || sx > width + 40 || sy < -40 || sy > height + 40) {
+          warpStars[i] = spawnWarpStar(false);
+          continue;
+        }
+
+        const proximity = 1 - s.z;
+        const radius = Math.max(0.55, s.size * (0.45 + proximity * 1.45));
+        const alpha = Math.min(0.95, s.alpha * (0.18 + proximity * 0.92) * intensity);
+
+        // Motion streak tail for stars flying forward
+        if (!prefersReduced && proximity > 0.32) {
+          const dx = sx - psx;
+          const dy = sy - psy;
+          const tailScale = 4.2;
+          ctx.save();
+          ctx.globalAlpha = alpha * 0.58;
+          ctx.strokeStyle = s.tint;
+          ctx.lineWidth = Math.max(0.7, radius * 0.72);
+          ctx.lineCap = 'round';
+          ctx.beginPath();
+          ctx.moveTo(sx - dx * tailScale, sy - dy * tailScale);
+          ctx.lineTo(sx, sy);
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        ctx.globalAlpha = alpha;
+        ctx.fillStyle = s.tint;
+        ctx.beginPath();
+        ctx.arc(sx, sy, radius, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // 3. Drifting Twinkling Diamond Crystal Stars
+      for (let i = 0; i < ambientStars.length; i++) {
+        const s = ambientStars[i];
         if (!prefersReduced) {
           s.x += s.vx * dt;
           s.y += s.vy * dt;
-          if (s.x < -8) s.x = width + 8;
-          if (s.x > width + 8) s.x = -8;
-          if (s.y < -8) s.y = height + 8;
-          if (s.y > height + 8) s.y = -8;
+          if (s.y < -12) {
+            s.y = height + 12;
+            s.x = Math.random() * width;
+          }
+          if (s.x < -12) s.x = width + 12;
+          if (s.x > width + 12) s.x = -12;
         }
+        const wave = prefersReduced ? 0.85 : 0.5 + 0.5 * Math.sin(tSec * s.twinkleSpeed + s.twinklePhase);
+        const alpha = Math.min(0.96, s.baseAlpha * (0.4 + 0.6 * wave) * intensity);
 
-        const twinkle =
-          0.42 + 0.58 * (0.5 + 0.5 * Math.sin(now * 0.001 * s.twinkleSpeed + s.phase));
-
-        if (s.kind === 'diamond') {
-          drawFourPointStar(s.x, s.y, s.r * 2.35, twinkle * 0.94, s.tint);
-        } else if (s.kind === 'medium') {
-          ctx.globalAlpha = twinkle * 0.38;
-          ctx.fillStyle = s.tint;
-          ctx.beginPath();
-          ctx.arc(s.x, s.y, s.r * 2.3, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.globalAlpha = twinkle * 0.9;
-          ctx.beginPath();
-          ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
-          ctx.fill();
+        if (s.isDiamond) {
+          drawDiamondStar(s.x, s.y, s.r, s.tint, alpha);
         } else {
-          ctx.globalAlpha = twinkle * 0.72;
+          ctx.globalAlpha = alpha;
           ctx.fillStyle = s.tint;
           ctx.beginPath();
           ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
           ctx.fill();
         }
       }
+
+      // 4. Luminous Shooting Stars / Asteroid Streaks
+      if (!prefersReduced) {
+        nextCometIn -= dt;
+        if (nextCometIn <= 0 && shootingStars.length < 2) {
+          shootingStars.push(spawnShootingStar());
+          nextCometIn = 1.6 + Math.random() * 2.2;
+        }
+
+        for (let i = shootingStars.length - 1; i >= 0; i--) {
+          const c = shootingStars[i];
+          c.life += dt;
+          c.x += c.vx * dt;
+          c.y += c.vy * dt;
+
+          if (c.life >= c.maxLife) {
+            shootingStars.splice(i, 1);
+            continue;
+          }
+
+          const progress = c.life / c.maxLife;
+          const fade = Math.sin(progress * Math.PI);
+          const speed = Math.hypot(c.vx, c.vy) || 1;
+          const tailX = c.x - (c.vx / speed) * c.length;
+          const tailY = c.y - (c.vy / speed) * c.length;
+
+          ctx.save();
+          const grad = ctx.createLinearGradient(c.x, c.y, tailX, tailY);
+          grad.addColorStop(0, `rgba(255, 255, 255, ${0.95 * fade * intensity})`);
+          grad.addColorStop(0.35, `rgba(254, 243, 199, ${0.52 * fade * intensity})`);
+          grad.addColorStop(1, 'rgba(255, 255, 255, 0)');
+          ctx.strokeStyle = grad;
+          ctx.lineWidth = c.width;
+          ctx.lineCap = 'round';
+          ctx.beginPath();
+          ctx.moveTo(c.x, c.y);
+          ctx.lineTo(tailX, tailY);
+          ctx.stroke();
+
+          // Glowing diamond comet head
+          drawDiamondStar(c.x, c.y, c.width * 1.15, c.tint, 0.95 * fade * intensity);
+          ctx.restore();
+        }
+      }
+
       ctx.globalAlpha = 1;
 
-      // Spawn & animate rainbow-trail asteroids
       if (!prefersReduced) {
-        meteorCooldown -= dt;
-        if (meteorCooldown <= 0 && meteors.length < (density === 'home' ? 4 : 2)) {
-          spawnMeteor();
-          meteorCooldown = density === 'home' ? 1.4 + Math.random() * 2.1 : 3.2 + Math.random() * 3;
-        }
-
-        for (let i = meteors.length - 1; i >= 0; i--) {
-          const m = meteors[i];
-          m.x += m.vx * dt;
-          m.y += m.vy * dt;
-          m.life += dt;
-          drawRainbowMeteor(m);
-          if (m.life >= m.maxLife || m.x > width + 220 || m.y > height + 220) {
-            meteors.splice(i, 1);
-          }
-        }
-      } else {
-        for (const m of meteors) drawRainbowMeteor(m);
-      }
-
-      if (!prefersReduced) {
-        rafId = requestAnimationFrame(renderFrame);
+        rafId = requestAnimationFrame(frame);
       }
     };
 
-    rafId = requestAnimationFrame(renderFrame);
+    initField();
+    const ro = new ResizeObserver(() => initField());
+    ro.observe(canvas);
+    rafId = requestAnimationFrame(frame);
 
     return () => {
-      if (rafId !== null) cancelAnimationFrame(rafId);
+      cancelAnimationFrame(rafId);
       ro.disconnect();
     };
-  }, [density]);
+  }, [intensity]);
 
   return (
     <canvas
       ref={canvasRef}
       aria-hidden="true"
-      data-testid="cosmic-starfield-canvas"
-      className="pointer-events-none absolute inset-0 z-[1] w-full h-full"
+      className={`pointer-events-none absolute inset-0 w-full h-full ${className}`}
+      style={{ zIndex: 0 }}
     />
   );
 };

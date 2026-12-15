@@ -812,11 +812,11 @@ export const HubModesView: React.FC<HubModesViewProps> = ({
             type="button"
             onClick={() => toggleLike(v.id)}
             aria-label="Like video"
-            className="w-7 h-7 rounded-full bg-white/10 hover:bg-white/25 flex items-center justify-center shrink-0 cursor-pointer"
+            className="w-7 h-7 rounded-full crystal-orb flex items-center justify-center shrink-0 cursor-pointer"
           >
             <Heart
-              className={`w-3.5 h-3.5 ${
-                isLiked ? 'fill-rose-400 text-rose-400' : 'text-white/80'
+              className={`w-3.5 h-3.5 relative z-10 ${
+                isLiked ? 'fill-rose-400 text-rose-400' : 'text-white/90'
               }`}
             />
           </button>
@@ -845,7 +845,7 @@ export const HubModesView: React.FC<HubModesViewProps> = ({
       <div
         className="w-full h-full flex flex-col overflow-hidden text-white"
         style={{
-          background: 'radial-gradient(ellipse 80% 70% at 50% 40%, #bc3530 0%, #9b2220 56%, #781617 100%)',
+          background: activeTheme?.background || 'linear-gradient(155deg, #5e1a42 0%, #481232 52%, #2f0921 100%)',
         }}
       >
         {renderHeader(
@@ -898,8 +898,8 @@ export const HubModesView: React.FC<HubModesViewProps> = ({
         {!playerOpenFull && (
           <div className="px-3 pb-2 flex flex-wrap items-center gap-2 shrink-0">
             <div className="flex items-center gap-1.5 flex-1 min-w-[210px] max-w-md">
-              <div className="relative flex-1">
-                <Search className="w-3.5 h-3.5 text-white/80 absolute left-3 top-1/2 -translate-y-1/2" />
+              <div className="crystal-3d-input rounded-full flex items-center gap-2 h-9 px-3 flex-1">
+                <Search className="w-3.5 h-3.5 text-white/90 relative z-10 shrink-0" />
                 <input
                   type="text"
                   value={ytUrlInput}
@@ -914,14 +914,13 @@ export const HubModesView: React.FC<HubModesViewProps> = ({
                       ? 'Search live YouTube videos or paste URL…'
                       : 'Search YouTube or paste any YouTube URL / ID…'
                   }
-                  className="w-full h-9 pl-9 pr-3 rounded-full bg-white/15 border border-white/55 text-xs font-bold text-white placeholder:text-white/75 focus:outline-none focus:border-amber-200"
+                  className="relative z-10 flex-1 min-w-0 bg-transparent text-xs font-bold text-white placeholder:text-white/75 focus:outline-none"
                 />
               </div>
               <button
                 type="button"
                 onClick={handlePlayYtInput}
                 className="crystal-poly-btn h-9 px-3.5 rounded-full text-[11px] font-black cursor-pointer shrink-0"
-                style={{ background: 'linear-gradient(90deg, #f59e0b, #e11d48)' }}
               >
                 {extractYouTubeId(ytUrlInput) ? 'Play' : 'Search'}
               </button>
@@ -954,14 +953,9 @@ export const HubModesView: React.FC<HubModesViewProps> = ({
                   }}
                   className={`h-8 px-3 rounded-full text-[11px] font-black whitespace-nowrap cursor-pointer shrink-0 transition-all ${
                     ytCategory === c && ytBottomTab === 'home' && !activeLiveQuery
-                      ? 'crystal-poly-btn text-white'
+                      ? 'menu-coral-pill menu-coral-pill-active text-white'
                       : 'crystal-orb text-white/90'
                   }`}
-                  style={
-                    ytCategory === c && ytBottomTab === 'home' && !activeLiveQuery
-                      ? { background: 'linear-gradient(90deg, #f59e0b, #ef4444)' }
-                      : undefined
-                  }
                 >
                   {c}
                 </button>
@@ -1199,11 +1193,11 @@ export const HubModesView: React.FC<HubModesViewProps> = ({
                     }
                   }}
                   className={`h-9 px-3.5 rounded-full flex items-center gap-1.5 text-xs font-black transition-all cursor-pointer ${
-                    active ? 'bg-white/25 text-white border border-white/60' : 'text-white/80 hover:text-white'
+                    active ? 'crystal-3d-pill crystal-3d-pill-active text-white' : 'crystal-3d-pill text-white/90'
                   }`}
                 >
-                  <Icon className="w-4 h-4" />
-                  <span>{label}</span>
+                  <Icon className="w-4 h-4 relative z-10" />
+                  <span className="relative z-10">{label}</span>
                 </button>
               );
             })}
@@ -1255,16 +1249,11 @@ export const HubModesView: React.FC<HubModesViewProps> = ({
               key={g}
               type="button"
               onClick={() => setCinemaGenre(g)}
-              className={`h-8 px-3 rounded-full text-[11px] font-black whitespace-nowrap cursor-pointer shrink-0 ${
-                cinemaGenre === g ? 'crystal-poly-btn text-white' : 'crystal-orb text-white/90'
+              className={`h-8 px-3.5 rounded-full text-[11px] font-black whitespace-nowrap cursor-pointer shrink-0 ${
+                cinemaGenre === g ? 'crystal-3d-pill crystal-3d-pill-active text-white' : 'crystal-3d-pill text-white/92'
               }`}
-              style={
-                cinemaGenre === g
-                  ? { background: 'linear-gradient(90deg, #f59e0b, #db2777)' }
-                  : undefined
-              }
             >
-              {g}
+              <span className="relative z-10">{g}</span>
             </button>
           ))}
         </div>
@@ -1450,7 +1439,7 @@ export const HubModesView: React.FC<HubModesViewProps> = ({
     return (
       <div
         data-testid="stv-radio-hub"
-        className="w-full h-full flex flex-col overflow-hidden relative"
+        className="w-full h-full flex flex-col overflow-hidden relative transition-[background] duration-500"
         style={
           radioViewMode === 'studio'
             ? {
@@ -1458,10 +1447,13 @@ export const HubModesView: React.FC<HubModesViewProps> = ({
                   'radial-gradient(ellipse 90% 80% at 18% 8%, #dbeafe 0%, #cffafe 40%, #fce7f3 78%, #fef3c7 100%)',
               }
             : {
-                background: `radial-gradient(ellipse 88% 72% at 50% 42%, ${centeredStation.accent}dd 0%, #3b1357 58%, #160c32 100%)`,
+                background: `radial-gradient(ellipse 92% 76% at 50% 42%, ${centeredStation.accent}f0 0%, ${centeredStation.accent}85 48%, #0b071e 100%)`,
               }
         }
       >
+        {radioViewMode !== 'studio' && (
+          <CosmicStarfield accent={centeredStation.accent} intensity={0.95} />
+        )}
         {radioViewMode === 'studio' ? (
           <div className="flex-1 min-h-0 overflow-y-auto crystal-scroll px-3 sm:px-6 pt-3 pb-8">
             <div className="max-w-7xl mx-auto">
@@ -1752,10 +1744,8 @@ export const HubModesView: React.FC<HubModesViewProps> = ({
                                 setRadioWheelIdx(0);
                                 setRadioWheelCatOpen(false);
                               }}
-                              className={`h-8 px-3 rounded-full text-xs font-black border cursor-pointer ${
-                                active
-                                  ? 'bg-cyan-400 text-slate-950 border-white'
-                                  : 'bg-white/12 hover:bg-white/22 text-white border-white/25'
+                              className={`menu-coral-pill h-8 px-3 rounded-full text-xs font-black cursor-pointer ${
+                                active ? 'menu-coral-pill-active text-white' : 'text-white/90'
                               }`}
                             >
                               {sub}
@@ -1854,14 +1844,11 @@ export const HubModesView: React.FC<HubModesViewProps> = ({
           >
             <div
               onClick={(e) => e.stopPropagation()}
-              className="crystal-glass crystal-scroll h-full w-full max-w-[340px] p-4 flex flex-col gap-3.5 overflow-y-auto overscroll-contain text-white"
-              style={{
-                background: 'linear-gradient(155deg, rgba(15,23,42,0.94), rgba(59,19,87,0.94))',
-              }}
+              className="menu-glass-shell crystal-scroll h-full w-full max-w-[340px] p-4 flex flex-col gap-3.5 overflow-y-auto overscroll-contain text-white"
             >
               <div className="flex items-center justify-between shrink-0">
                 <div className="flex items-center gap-2">
-                  <Radio className="w-4 h-4 text-emerald-300" />
+                  <Radio className="w-4 h-4 text-white" />
                   <span className="text-sm font-black">Radio, Sports &amp; News</span>
                 </div>
                 <button
@@ -1895,10 +1882,8 @@ export const HubModesView: React.FC<HubModesViewProps> = ({
                         setRadioMenuOpen(false);
                         onToast(`Radio · ${cat.label}`);
                       }}
-                      className={`w-full rounded-2xl px-3.5 py-2.5 flex items-center justify-between text-xs font-black cursor-pointer border transition ${
-                        active
-                          ? 'bg-gradient-to-r from-pink-500 to-purple-600 border-white text-white shadow'
-                          : 'bg-white/10 hover:bg-white/20 border-white/20 text-white/90'
+                      className={`menu-coral-pill w-full rounded-full px-3.5 py-2.5 flex items-center justify-between text-xs font-black cursor-pointer ${
+                        active ? 'menu-coral-pill-active text-white' : 'text-white/90'
                       }`}
                     >
                       <span className="truncate pr-2">{cat.label}</span>
@@ -1909,29 +1894,31 @@ export const HubModesView: React.FC<HubModesViewProps> = ({
               </div>
 
               {/* Live GitHub iptv-org Sync + Custom M3U URL */}
-              <div className="space-y-2 rounded-2xl bg-white/8 border border-white/20 p-3">
+              <div className="space-y-2 rounded-2xl bg-white/8 border border-white/25 p-3">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-[11px] font-black text-amber-200 uppercase">
+                  <span className="text-[11px] font-black text-white/90 uppercase">
                     GitHub IPTV Audio Sync
                   </span>
                   <button
                     type="button"
                     onClick={onSyncGithubM3u}
                     disabled={isSyncingGithub}
-                    className="px-2.5 py-1 rounded-full bg-emerald-500/35 hover:bg-emerald-500/55 border border-emerald-200/70 text-[10px] font-black flex items-center gap-1 cursor-pointer disabled:opacity-60"
+                    className="menu-coral-pill px-2.5 py-1 rounded-full text-[10px] font-black flex items-center gap-1 cursor-pointer disabled:opacity-60"
                   >
                     <RefreshCw className={`w-3 h-3 ${isSyncingGithub ? 'animate-spin' : ''}`} />
                     <span>{isSyncingGithub ? 'Syncing…' : 'Sync Live'}</span>
                   </button>
                 </div>
                 <div className="flex items-center gap-1.5">
-                  <input
-                    type="text"
-                    value={customM3uInput}
-                    onChange={(e) => setCustomM3uInput(e.target.value)}
-                    placeholder="Paste GitHub / Sports .m3u / .m3u8 URL…"
-                    className="flex-1 min-w-0 h-8 px-2.5 rounded-xl bg-white/12 border border-white/30 text-[11px] font-bold text-white placeholder:text-white/60 focus:outline-none focus:border-pink-300"
-                  />
+                  <div className="crystal-3d-input rounded-full flex items-center flex-1 min-w-0 h-8 px-3">
+                    <input
+                      type="text"
+                      value={customM3uInput}
+                      onChange={(e) => setCustomM3uInput(e.target.value)}
+                      placeholder="Paste GitHub / Sports .m3u / .m3u8 URL…"
+                      className="relative z-10 flex-1 min-w-0 bg-transparent text-[11px] font-bold text-white placeholder:text-white/70 focus:outline-none"
+                    />
+                  </div>
                   <button
                     type="button"
                     onClick={async () => {
@@ -1939,7 +1926,7 @@ export const HubModesView: React.FC<HubModesViewProps> = ({
                       const added = await onImportCustomM3u(customM3uInput);
                       if (added > 0) setCustomM3uInput('');
                     }}
-                    className="h-8 px-3 rounded-xl bg-pink-500/80 hover:bg-pink-500 text-[11px] font-black cursor-pointer shrink-0"
+                    className="menu-coral-pill menu-coral-pill-active h-8 px-3 rounded-full text-[11px] font-black cursor-pointer shrink-0"
                   >
                     Add
                   </button>
@@ -1949,10 +1936,10 @@ export const HubModesView: React.FC<HubModesViewProps> = ({
               <button
                 type="button"
                 onClick={() => setRadioViewMode((v) => (v === 'studio' ? 'wheel' : 'studio'))}
-                className="w-full rounded-2xl px-3.5 py-2.5 flex items-center justify-between text-xs font-black bg-white/10 hover:bg-white/20 border border-white/25 cursor-pointer"
+                className="crystal-3d-pill w-full rounded-full px-4 py-2.5 flex items-center justify-between text-xs font-black cursor-pointer"
               >
-                <span>View Mode</span>
-                <span className="text-emerald-300">
+                <span className="relative z-10">View Mode</span>
+                <span className="relative z-10 text-amber-200">
                   {radioViewMode === 'studio' ? 'YouTube Radio Studio' : '360° Crystal Wheel'}
                 </span>
               </button>
@@ -1964,10 +1951,10 @@ export const HubModesView: React.FC<HubModesViewProps> = ({
                     setRadioMenuOpen(false);
                     onBackHome();
                   }}
-                  className="rounded-2xl px-3 py-2.5 flex items-center justify-center gap-1.5 text-xs font-black bg-white/14 hover:bg-white/24 border border-white/30 cursor-pointer"
+                  className="crystal-3d-pill rounded-full px-3 py-2.5 flex items-center justify-center gap-1.5 text-xs font-black text-white cursor-pointer"
                 >
-                  <Home className="w-3.5 h-3.5" />
-                  <span>{backLabel || 'Home'}</span>
+                  <Home className="w-3.5 h-3.5 relative z-10" />
+                  <span className="relative z-10">{backLabel || 'Home'}</span>
                 </button>
                 <button
                   type="button"
@@ -1975,10 +1962,10 @@ export const HubModesView: React.FC<HubModesViewProps> = ({
                     setRadioMenuOpen(false);
                     onOpenSettings();
                   }}
-                  className="rounded-2xl px-3 py-2.5 flex items-center justify-center gap-1.5 text-xs font-black bg-white/14 hover:bg-white/24 border border-white/30 cursor-pointer"
+                  className="crystal-3d-pill rounded-full px-3 py-2.5 flex items-center justify-center gap-1.5 text-xs font-black text-white cursor-pointer"
                 >
-                  <Settings className="w-3.5 h-3.5" />
-                  <span>Settings</span>
+                  <Settings className="w-3.5 h-3.5 relative z-10" />
+                  <span className="relative z-10">Settings</span>
                 </button>
               </div>
             </div>
@@ -2046,14 +2033,19 @@ export const HubModesView: React.FC<HubModesViewProps> = ({
 
     return (
       <div
-        className="w-full h-full flex flex-col overflow-hidden text-white relative transition-all duration-500"
+        className="w-full h-full flex flex-col overflow-hidden text-white relative transition-[background] duration-500"
         style={{
           background:
             musicTab === 'wheel'
-              ? `radial-gradient(ellipse 88% 72% at 50% 42%, ${centeredMusic.color}dd 0%, #0e4f47 56%, #092c34 100%)`
+              ? `radial-gradient(ellipse 92% 76% at 50% 42%, ${centeredMusic.color}f2 0%, ${centeredMusic.accent2 || centeredMusic.color}8c 48%, #07131e 100%)`
               : 'radial-gradient(ellipse 80% 70% at 50% 40%, #1b8a52 0%, #13683d 56%, #0c4a2b 100%)',
         }}
       >
+        <CosmicStarfield
+          accent={centeredMusic.color}
+          accent2={centeredMusic.accent2}
+          intensity={0.95}
+        />
         {musicTab === 'wheel' ? (
           <>
             {/* Same Home Top Widgets (Festivals, Cricket/Sports, Enlarged Crystal Clock, Weather, Stats) */}
@@ -2064,7 +2056,7 @@ export const HubModesView: React.FC<HubModesViewProps> = ({
             )}
 
             {/* Dedicated Wheel Stage with Top-Left 360° Crystal Back Orb (ZERO Capsules!) */}
-            <div className="relative flex-1 min-h-0 flex flex-col">
+            <div className="relative z-10 flex-1 min-h-0 flex flex-col">
               <div className="pointer-events-none flex absolute top-2.5 left-[max(12px,env(safe-area-inset-left,0px))] z-30">
                 <div className="pointer-events-auto">
                   <CrystalOrbButton
@@ -2332,8 +2324,8 @@ export const HubModesView: React.FC<HubModesViewProps> = ({
                 <div className="text-[11px] font-extrabold text-white/75 uppercase tracking-wider">
                   Search Music &amp; TV
                 </div>
-                <div className="relative">
-                  <Search className="w-3.5 h-3.5 text-white/70 absolute left-3 top-1/2 -translate-y-1/2" />
+                <div className="crystal-3d-input rounded-full flex items-center gap-2 h-9 px-3">
+                  <Search className="w-3.5 h-3.5 text-white/85 relative z-10 shrink-0" />
                   <input
                     type="text"
                     value={search}
@@ -2342,7 +2334,7 @@ export const HubModesView: React.FC<HubModesViewProps> = ({
                       setMusicWheelIdx(0);
                     }}
                     placeholder="Spotify, 9XM, JioSaavn, Tashan…"
-                    className="w-full h-9 pl-9 pr-3 rounded-xl bg-white/14 border border-white/35 text-xs font-bold text-white placeholder:text-white/65 focus:outline-none focus:border-emerald-300"
+                    className="relative z-10 flex-1 min-w-0 bg-transparent text-xs font-bold text-white placeholder:text-white/75 focus:outline-none"
                   />
                 </div>
               </div>
@@ -2351,7 +2343,7 @@ export const HubModesView: React.FC<HubModesViewProps> = ({
                 type="button"
                 onClick={onSyncGithubM3u}
                 disabled={isSyncingGithub}
-                className="w-full rounded-2xl px-3.5 py-2 flex items-center justify-center gap-2 text-xs font-black bg-emerald-500/25 hover:bg-emerald-500/40 border border-emerald-200/50 cursor-pointer disabled:opacity-60"
+                className="menu-coral-pill w-full rounded-full px-3.5 py-2 flex items-center justify-center gap-2 text-xs font-black cursor-pointer disabled:opacity-60"
               >
                 <RefreshCw className={`w-3.5 h-3.5 ${isSyncingGithub ? 'animate-spin' : ''}`} />
                 <span>{isSyncingGithub ? 'Syncing GitHub Music TV…' : 'Sync Live GitHub Music TV'}</span>
@@ -2364,7 +2356,7 @@ export const HubModesView: React.FC<HubModesViewProps> = ({
                     setMusicMenuOpen(false);
                     onBackHome();
                   }}
-                  className="rounded-2xl px-3 py-2.5 flex items-center justify-center gap-1.5 text-xs font-black bg-white/15 hover:bg-white/25 border border-white/30 cursor-pointer"
+                  className="crystal-3d-pill rounded-full px-3 py-2.5 flex items-center justify-center gap-1.5 text-xs font-black cursor-pointer"
                 >
                   <Home className="w-3.5 h-3.5" />
                   <span>Home</span>
@@ -2421,12 +2413,12 @@ export const HubModesView: React.FC<HubModesViewProps> = ({
   return (
     <div
       data-testid="sott-hub-root"
-      className="w-full h-full flex flex-col overflow-hidden text-white relative transition-all duration-500"
+      className="w-full h-full flex flex-col overflow-hidden text-white relative transition-[background] duration-500"
       style={{
-        background: `radial-gradient(ellipse 88% 72% at 50% 42%, ${centeredOtt.color}dd 0%, #311d5e 58%, #17123b 100%)`,
+        background: `radial-gradient(ellipse 92% 76% at 50% 42%, ${centeredOtt.color}f2 0%, ${centeredOtt.accent2 || centeredOtt.color}8c 48%, #0a071c 100%)`,
       }}
     >
-      <CosmicStarfield accent={centeredOtt.color} accent2={centeredOtt.accent2} density="subtle" />
+      <CosmicStarfield accent={centeredOtt.color} accent2={centeredOtt.accent2} intensity={0.95} />
 
       {ottViewMode === 'wheel' ? (
         <>
@@ -2691,8 +2683,8 @@ export const HubModesView: React.FC<HubModesViewProps> = ({
               <div className="text-[11px] font-extrabold text-white/75 uppercase tracking-wider">
                 Search OTT
               </div>
-              <div className="relative">
-                <Search className="w-3.5 h-3.5 text-white/70 absolute left-3 top-1/2 -translate-y-1/2" />
+              <div className="crystal-3d-input rounded-full flex items-center gap-2 h-9 px-3">
+                <Search className="w-3.5 h-3.5 text-white/85 relative z-10 shrink-0" />
                 <input
                   type="text"
                   value={search}
@@ -2701,7 +2693,7 @@ export const HubModesView: React.FC<HubModesViewProps> = ({
                     setOttWheelIdx(0);
                   }}
                   placeholder="Netflix, JioHotstar, Prime, ZEE5…"
-                  className="w-full h-9 pl-9 pr-3 rounded-xl bg-white/14 border border-white/35 text-xs font-bold text-white placeholder:text-white/65 focus:outline-none focus:border-amber-300"
+                  className="relative z-10 flex-1 min-w-0 bg-transparent text-xs font-bold text-white placeholder:text-white/75 focus:outline-none"
                 />
               </div>
             </div>
@@ -2713,10 +2705,10 @@ export const HubModesView: React.FC<HubModesViewProps> = ({
                   setOttMenuOpen(false);
                   onBackHome();
                 }}
-                className="rounded-2xl px-3 py-2.5 flex items-center justify-center gap-1.5 text-xs font-black bg-white/15 hover:bg-white/25 border border-white/30 cursor-pointer"
+                className="crystal-3d-pill rounded-full px-3 py-2.5 flex items-center justify-center gap-1.5 text-xs font-black cursor-pointer"
               >
-                <Home className="w-3.5 h-3.5" />
-                <span>Home</span>
+                <Home className="w-3.5 h-3.5 relative z-10" />
+                <span className="relative z-10">Home</span>
               </button>
               <button
                 type="button"
@@ -2724,7 +2716,7 @@ export const HubModesView: React.FC<HubModesViewProps> = ({
                   setOttMenuOpen(false);
                   onOpenSettings();
                 }}
-                className="rounded-2xl px-3 py-2.5 flex items-center justify-center gap-1.5 text-xs font-black bg-white/15 hover:bg-white/25 border border-white/30 cursor-pointer"
+                className="crystal-3d-pill rounded-full px-3 py-2.5 flex items-center justify-center gap-1.5 text-xs font-black cursor-pointer"
               >
                 <Settings className="w-3.5 h-3.5" />
                 <span>Settings</span>

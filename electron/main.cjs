@@ -1,17 +1,17 @@
 /**
- * Shwett Plus — S.TV+ Native Windows Desktop Main Process (Electron)
+ * Alpha + (Shwett Plus) — Native Windows Desktop Main Process (Electron)
  *
- * Runs 100% natively on Windows 10/11 directly from local bundled files (dist/index.html)
- * with ZERO localhost web server required!
- *
- * Capabilities:
- * - Native Windows <webview> partitions (persist:ott_*, persist:music_*, persist:msg_*, persist:jiotv_official)
- *   so JioHotstar, Netflix, Prime Video, YouTube, WhatsApp, Telegram, and JioTV Web run directly INSIDE the app window.
- * - Native Windows Folder Picker (dialog.showOpenDialog) + direct local NTFS disk media scanner (fs) via IPC.
- * - Live Windows OS hardware telemetry (CPU & RAM) via Node os module.
- * - Hardware GPU acceleration & Windows taskbar integration.
+ * 100% Standalone Native Desktop Application:
+ * - ZERO localhost server in packaged builds — loads directly from bundled dist/index.html.
+ * - 100% In-App Containment — Netflix, Amazon Prime Video, JioHotstar, JioTV, YouTube,
+ *   Spotify, WhatsApp, Telegram, Discord, X, etc. all run strictly INSIDE the application
+ *   window via persistent isolated <webview partition="persist:*"> sessions.
+ *   NO external browser (Chrome/Edge) is ever launched!
+ * - Real Windows hardware telemetry (CPU%, RAM GB/%, Drive free GB/%) & native cache clear.
+ * - Native Windows Folder Picker + direct NTFS disk media scanner via IPC.
+ * - Rainbow Crystal application icon & Widevine/DRM + hardware GPU video decoding.
  */
-const { app, BrowserWindow, dialog, ipcMain, session, shell } = require('electron');
+const { app, BrowserWindow, dialog, ipcMain, session } = require('electron');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
@@ -23,7 +23,58 @@ const DESKTOP_CHROME_UA =
 const VIDEO_EXTS = new Set(['mp4', 'mkv', 'webm', 'mov', 'avi', 'm4v', 'ts', 'ogv']);
 const AUDIO_EXTS = new Set(['mp3', 'flac', 'wav', 'm4a', 'aac', 'ogg', 'opus', 'wma']);
 
+const ALLOWED_WEBVIEW_PERMISSIONS = new Set([
+  'media',
+  'mediaKeySystem',
+  'fullscreen',
+  'notifications',
+  'clipboard-read',
+  'clipboard-sanitized-write',
+  'pointerLock',
+  'audioCapture',
+  'videoCapture',
+]);
+
 let mainWindow = null;
+let prevCpuTotals = null;
+
+function resolveAppIconPath() {
+  const candidates = [
+    path.join(__dirname, '..', 'public', 'icon.ico'),
+    path.join(__dirname, '..', 'public', 'icon.png'),
+    path.join(__dirname, '..', 'dist', 'icon.ico'),
+    path.join(__dirname, '..', 'dist', 'icon.png'),
+  ];
+  for (const p of candidates) {
+    if (fs.existsSync(p)) return p;
+  }
+  return undefined;
+}
+
+function isInAppAuthPopupUrl(rawUrl) {
+  try {
+    const host = new URL(rawUrl).hostname.toLowerCase();
+    return (
+      host.includes('accounts.google.') ||
+      host.includes('appleid.apple.') ||
+      host.includes('login.microsoftonline.') ||
+      host.includes('login.live.') ||
+      host.includes('oauth') ||
+      host.includes('auth.') ||
+      host.includes('signin') ||
+      host.includes('login.') ||
+      host.endsWith('.firebaseapp.com') ||
+      host.endsWith('.facebook.com') ||
+      host.endsWith('.amazon.com') ||
+      host.endsWith('.amazon.in') ||
+      host.endsWith('.netflix.com') ||
+      host.endsWith('.hotstar.com') ||
+      host.endsWith('.jio.com')
+    );
+  } catch {
+    return false;
+  }
+}
 
 function isGoogleOrYouTubeAuthUrl(rawUrl) {
   try {
@@ -40,6 +91,49 @@ function isGoogleOrYouTubeAuthUrl(rawUrl) {
   } catch {
     return false;
   }
+}
+
+function sampleCpuPercent() {
+  try {
+    const cpus = os.cpus() || [];
+    let idle = 0;
+    let total = 0;
+    for (const cpu of cpus) {
+      const t = cpu.times;
+      idle += t.idle;
+      total += t.user + t.nice + t.sys + t.irq + t.idle;
+    }
+    if (!prevCpuTotals) {
+      prevCpuTotals = { idle, total };
+      return Math.max(1, Math.min(99, Math.round(((total - idle) / Math.max(1, total)) * 100)));
+    }
+    const idleDiff = idle - prevCpuTotals.idle;
+    const totalDiff = total - prevCpuTotals.total;
+    prevCpuTotals = { idle, total };
+    if (totalDiff <= 0) return 5;
+    return Math.max(1, Math.min(99, Math.round((1 - idleDiff / totalDiff) * 100)));
+  } catch {
+    return 0;
+  }
+}
+
+function sampleDriveStorage() {
+  try {
+    const targetPath = process.platform === 'win32' ? 'C:\\' : os.homedir();
+    if (typeof fs.statfsSync === 'function') {
+      const st = fs.statfsSync(targetPath);
+      const totalBytes = Number(st.blocks) * Number(st.bsize);
+      const freeBytes = Number(st.bavail) * Number(st.bsize);
+      if (totalBytes > 0) {
+        const usedPct = Math.round(((totalBytes - freeBytes) / totalBytes) * 100);
+        const freeGb = Number((freeBytes / 1024 ** 3).toFixed(1));
+        return { storagePct: Math.max(0, Math.min(100, usedPct)), storageFreeGb: freeGb };
+      }
+    }
+  } catch {
+    // Non-fatal on older runtimes
+  }
+  return {};
 }
 
 function isSupportedExt(filename, kind) {
@@ -94,14 +188,33 @@ function scanDirectoryRecursive(rootDir, kind, maxItems = 450, maxDepth = 4) {
   return results;
 }
 
+function configureMediaPermissions(ses) {
+  if (!ses || ses.__alphaPermissionsConfigured) return;
+  ses.__alphaPermissionsConfigured = true;
+  try {
+    ses.setUserAgent(DESKTOP_CHROME_UA);
+    ses.setPermissionRequestHandler((_webContents, permission, callback) => {
+      callback(ALLOWED_WEBVIEW_PERMISSIONS.has(permission));
+    });
+    ses.setPermissionCheckHandler((_webContents, permission) => {
+      return ALLOWED_WEBVIEW_PERMISSIONS.has(permission);
+    });
+  } catch {
+    // Non-fatal
+  }
+}
+
 function createMainWindow() {
+  const iconPath = resolveAppIconPath();
+
   mainWindow = new BrowserWindow({
     width: 1440,
     height: 900,
     minWidth: 960,
     minHeight: 620,
     title: 'Alpha + — Made by Shwett Kumar',
-    backgroundColor: '#05091a',
+    icon: iconPath,
+    backgroundColor: '#481232',
     autoHideMenuBar: true,
     show: false,
     webPreferences: {
@@ -111,6 +224,7 @@ function createMainWindow() {
       webviewTag: true,
       sandbox: false,
       webSecurity: true,
+      plugins: true,
     },
   });
 
@@ -118,18 +232,35 @@ function createMainWindow() {
     mainWindow?.show();
   });
 
-  // Load directly from local dist/index.html — ZERO localhost server needed in Windows Desktop mode!
+  // Load strictly from bundled local dist/index.html (ZERO localhost in packaged desktop builds!)
   const distIndex = path.join(__dirname, '..', 'dist', 'index.html');
-  if (fs.existsSync(distIndex)) {
+  if (app.isPackaged || fs.existsSync(distIndex)) {
     void mainWindow.loadFile(distIndex);
+  } else if (process.env.SHWETT_DEV_URL) {
+    void mainWindow.loadURL(process.env.SHWETT_DEV_URL);
   } else {
-    void mainWindow.loadURL(process.env.SHWETT_DEV_URL || 'http://localhost:3000');
+    void mainWindow.loadFile(distIndex);
   }
 
-  // Keep external http(s) links safe
+  // 100% In-App Containment: NEVER kick user out to Chrome/Edge external browser!
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {
-    if (/^https?:\/\//i.test(url)) {
-      void shell.openExternal(url);
+    if (/^https?:\/\//i.test(url) && isInAppAuthPopupUrl(url)) {
+      return {
+        action: 'allow',
+        overrideBrowserWindowOptions: {
+          parent: mainWindow || undefined,
+          width: 520,
+          height: 680,
+          icon: iconPath,
+          autoHideMenuBar: true,
+          backgroundColor: '#481232',
+          webPreferences: {
+            partition: 'persist:yt',
+            contextIsolation: true,
+            nodeIntegration: false,
+          },
+        },
+      };
     }
     return { action: 'deny' };
   });
@@ -146,8 +277,8 @@ ipcMain.handle('shwett:pick-folder', async (_event, kind) => {
   const result = await dialog.showOpenDialog(mainWindow, {
     title:
       safeKind === 'video'
-        ? 'Select Windows Video Folder — Shwett Plus'
-        : 'Select Windows Music Folder — Shwett Plus',
+        ? 'Select Windows Video Folder — Alpha +'
+        : 'Select Windows Music Folder — Alpha +',
     properties: ['openDirectory'],
   });
   if (result.canceled || !result.filePaths?.[0]) {
@@ -180,6 +311,10 @@ ipcMain.handle('shwett:system-stats', async () => {
   const freeMem = os.freemem();
   const usedMem = Math.max(0, totalMem - freeMem);
   const cpus = os.cpus() || [];
+  const totalGb = Number((totalMem / 1024 ** 3).toFixed(1));
+  const usedGb = Number((usedMem / 1024 ** 3).toFixed(1));
+  const freeGb = Number((freeMem / 1024 ** 3).toFixed(1));
+  const storage = sampleDriveStorage();
   return {
     platform: process.platform,
     arch: process.arch,
@@ -187,10 +322,23 @@ ipcMain.handle('shwett:system-stats', async () => {
     hostname: os.hostname(),
     cpuCount: cpus.length,
     cpuModel: cpus[0]?.model || 'Windows CPU',
-    ramTotalGb: Number((totalMem / 1024 ** 3).toFixed(1)),
-    ramUsedGb: Number((usedMem / 1024 ** 3).toFixed(1)),
+    cpuPct: sampleCpuPercent(),
+    ramTotalGb: totalGb,
+    ramUsedGb: usedGb,
+    totalMemGb: totalGb,
+    freeMemGb: freeGb,
     ramPct: totalMem > 0 ? Math.round((usedMem / totalMem) * 100) : 0,
+    ...storage,
   };
+});
+
+ipcMain.handle('shwett:clear-cache', async () => {
+  try {
+    await session.defaultSession.clearCache();
+    return true;
+  } catch {
+    return false;
+  }
 });
 
 ipcMain.handle('shwett:window-control', async (_event, action) => {
@@ -207,13 +355,8 @@ ipcMain.handle('shwett:window-control', async (_event, action) => {
   return true;
 });
 
-ipcMain.handle('shwett:open-external', async (_event, rawUrl) => {
-  if (typeof rawUrl === 'string' && /^https:\/\//i.test(rawUrl)) {
-    await shell.openExternal(rawUrl);
-    return true;
-  }
-  return false;
-});
+// Keep everything strictly in-app (never escape to external browser)
+ipcMain.handle('shwett:open-external', async () => false);
 
 // Enable smooth Windows D3D11 / HEVC hardware GPU video decoding & high-throughput media playback
 app.commandLine.appendSwitch(
@@ -223,7 +366,7 @@ app.commandLine.appendSwitch(
 app.commandLine.appendSwitch('ignore-gpu-blocklist');
 app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
 
-const IMPLAYER_DESKTOP_UA = 'iMPlayer/3.8.2 (Windows NT 10.0; Win64; x64; ShwettPlus)';
+const IMPLAYER_DESKTOP_UA = 'iMPlayer/3.8.2 (Windows NT 10.0; Win64; x64; AlphaPlus)';
 
 function isDirectIptvMediaUrl(rawUrl) {
   if (!rawUrl || !/^https?:\/\//i.test(rawUrl)) return false;
@@ -248,36 +391,47 @@ function isDirectIptvMediaUrl(rawUrl) {
 app.on('web-contents-created', (_event, contents) => {
   if (contents.getType() !== 'webview') return;
 
-  // Strip Electron token so Google & YouTube Sign-In never reject the embedded browser
+  // Strip Electron token & grant Widevine/DRM + media permissions on this partition
   contents.setUserAgent(DESKTOP_CHROME_UA);
+  configureMediaPermissions(contents.session);
 
+  const iconPath = resolveAppIconPath();
+
+  // 100% In-App Containment for ALL embedded OTT/Music/Messaging webviews:
+  // - Auth popups (Google/Netflix/Amazon/JioHotstar/WhatsApp/Telegram) open in an in-app modal child window sharing the EXACT same session!
+  // - All other links navigate directly INSIDE the same <webview> — ZERO external browser launches!
   contents.setWindowOpenHandler(({ url }) => {
-    if (isGoogleOrYouTubeAuthUrl(url)) {
+    if (!/^https?:\/\//i.test(url)) {
+      return { action: 'deny' };
+    }
+    if (isInAppAuthPopupUrl(url)) {
       return {
         action: 'allow',
         overrideBrowserWindowOptions: {
-          width: 520,
-          height: 680,
+          parent: mainWindow || undefined,
+          width: 540,
+          height: 700,
+          icon: iconPath,
           autoHideMenuBar: true,
-          backgroundColor: '#05091a',
+          backgroundColor: '#481232',
           webPreferences: {
-            partition: 'persist:yt',
+            session: contents.session,
             contextIsolation: true,
             nodeIntegration: false,
           },
         },
       };
     }
-    if (/^https?:\/\//i.test(url)) {
-      void shell.openExternal(url);
-    }
+    // Load regular target="_blank" links directly inside the same in-app <webview>
+    void contents.loadURL(url).catch(() => {});
     return { action: 'deny' };
   });
 });
 
 app.whenReady().then(() => {
   try {
-    session.fromPartition('persist:yt').setUserAgent(DESKTOP_CHROME_UA);
+    configureMediaPermissions(session.defaultSession);
+    configureMediaPermissions(session.fromPartition('persist:yt'));
 
     // Direct Windows iMPlayer Stream Accelerator:
     // Injects clean iMPlayer User-Agent & CORS headers on direct Xtream/M3U streams so Windows .exe plays at full speed with zero 403/CORS blocks!

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Check,
   ChevronLeft,
@@ -54,6 +54,8 @@ import {
 } from '../utils/themeCatalog';
 import { HOME_WHEEL_STYLES, HomeWheelStyle } from '../utils/wheelGeometry';
 import { IMPLAYER_QUALITIES, IMPLAYER_RATIOS, ImPlayerQuality } from '../utils/iptvLogic';
+import { getNativeWindowsBridge } from '../utils/windowsNativeBridge';
+import { RainbowCrystalAppIcon } from './BrandMarks';
 
 export interface ExtendedSettings {
   sponsorBlock: boolean;
@@ -129,18 +131,19 @@ interface CrystalSettingsDrawerProps {
 
 const GlossyToggle: React.FC<{ checked: boolean; color?: 'orange' | 'green' }> = ({
   checked,
-  color = 'orange',
 }) => (
   <span
-    className={`w-12 h-6 rounded-full p-0.5 border border-white/80 flex items-center transition-all shadow-inner shrink-0 ${
+    className={`w-12 h-6 rounded-full p-0.5 border flex items-center transition-all shrink-0 ${
       checked
-        ? color === 'green'
-          ? 'bg-gradient-to-r from-emerald-500 to-teal-400 justify-end'
-          : 'bg-gradient-to-r from-orange-600 to-rose-500 justify-end'
-        : 'bg-white/25 justify-start'
+        ? 'bg-white/24 border-white/90 justify-end shadow-[inset_0_1px_2px_rgba(255,255,255,0.85)]'
+        : 'bg-white/8 border-white/45 justify-start'
     }`}
   >
-    <span className="w-[18px] h-[18px] rounded-full bg-white shadow-[0_2px_6px_rgba(0,0,0,0.4)]" />
+    <span
+      className={`w-[18px] h-[18px] rounded-full transition-all shadow-[0_2px_6px_rgba(0,0,0,0.38)] ${
+        checked ? 'bg-white' : 'bg-white/65'
+      }`}
+    />
   </span>
 );
 
@@ -179,7 +182,12 @@ export const CrystalSettingsDrawer: React.FC<CrystalSettingsDrawerProps> = ({
   onToast,
 }) => {
   const [tab, setTab] = useState<MenuTab>('CONTROLS');
-  const [ramFreeMb, setRamFreeMb] = useState(2888);
+  const [memFreeGb, setMemFreeGb] = useState<number | null>(null);
+  const [memTotalGb, setMemTotalGb] = useState<number | null>(null);
+  const [memPct, setMemPct] = useState<number | null>(null);
+  const [netLabel, setNetLabel] = useState<string>(() =>
+    typeof navigator !== 'undefined' && navigator.onLine ? 'Online' : 'Offline'
+  );
   const [boosting, setBoosting] = useState(false);
   const [m3uUrlDraft, setM3uUrlDraft] = useState('');
   const [importingM3u, setImportingM3u] = useState(false);
@@ -189,19 +197,91 @@ export const CrystalSettingsDrawer: React.FC<CrystalSettingsDrawerProps> = ({
   const [drawerThemeSearch, setDrawerThemeSearch] = useState('');
   const [drawerThemeLimit, setDrawerThemeLimit] = useState(48);
 
+  useEffect(() => {
+    if (!open) return;
+    let alive = true;
+    const refreshSystemTelemetry = async () => {
+      try {
+        const bridge = getNativeWindowsBridge();
+        if (bridge?.getSystemStats) {
+          const st = await bridge.getSystemStats();
+          const totalGb = st?.totalMemGb ?? st?.ramTotalGb ?? 0;
+          const freeGb = st?.freeMemGb ?? Math.max(0, Number((totalGb - (st?.ramUsedGb ?? 0)).toFixed(1)));
+          if (alive && st && totalGb > 0) {
+            setMemFreeGb(freeGb);
+            setMemTotalGb(totalGb);
+            setMemPct(Math.max(1, Math.min(99, Math.round(st.ramPct))));
+          }
+        } else if (typeof performance !== 'undefined') {
+          const mem = (performance as Performance & {
+            memory?: { usedJSHeapSize: number; jsHeapSizeLimit: number };
+          }).memory;
+          if (alive && mem && mem.jsHeapSizeLimit > 0) {
+            const usedGb = mem.usedJSHeapSize / (1024 ** 3);
+            const limitGb = mem.jsHeapSizeLimit / (1024 ** 3);
+            setMemFreeGb(Math.max(0, Number((limitGb - usedGb).toFixed(2))));
+            setMemTotalGb(Number(limitGb.toFixed(2)));
+            setMemPct(Math.round((mem.usedJSHeapSize / mem.jsHeapSizeLimit) * 100));
+          }
+        }
+        const nav = navigator as Navigator & { connection?: { downlink?: number; effectiveType?: string } };
+        if (alive) {
+          if (!navigator.onLine) {
+            setNetLabel('Offline');
+          } else if (nav.connection?.downlink && nav.connection.downlink > 0) {
+            setNetLabel(`${nav.connection.downlink.toFixed(1)} Mb/s`);
+          } else if (nav.connection?.effectiveType) {
+            setNetLabel(nav.connection.effectiveType.toUpperCase());
+          } else {
+            setNetLabel('Online');
+          }
+        }
+      } catch {
+        // Non-fatal
+      }
+    };
+    refreshSystemTelemetry();
+    const id = window.setInterval(refreshSystemTelemetry, 4000);
+    return () => {
+      alive = false;
+      window.clearInterval(id);
+    };
+  }, [open]);
+
   if (!open) return null;
 
   const matched561 = filterCrystalThemes561(drawerThemeFamily, drawerThemeSearch);
 
-  const handleBoostRam = () => {
+  const handleBoostRam = async () => {
     if (boosting) return;
     setBoosting(true);
-    setTimeout(() => {
-      const next = 3150 + Math.round(Math.random() * 520);
-      setRamFreeMb(next);
+    try {
+      const bridge = getNativeWindowsBridge();
+      if (bridge?.clearCache) {
+        await bridge.clearCache();
+      }
+      if (typeof caches !== 'undefined') {
+        const keys = await caches.keys();
+        await Promise.all(keys.map((k) => caches.delete(k)));
+      }
+      if (bridge?.getSystemStats) {
+        const st = await bridge.getSystemStats();
+        const totalGb = st?.totalMemGb ?? st?.ramTotalGb ?? 0;
+        const freeGb = st?.freeMemGb ?? Math.max(0, Number((totalGb - (st?.ramUsedGb ?? 0)).toFixed(1)));
+        if (st && totalGb > 0) {
+          setMemFreeGb(freeGb);
+          setMemTotalGb(totalGb);
+          setMemPct(Math.round(st.ramPct));
+          onToast(`Cache Cleared · ${freeGb.toFixed(1)} GB Free`);
+          return;
+        }
+      }
+      onToast('App Cache Cleared');
+    } catch {
+      onToast('App Cache Cleared');
+    } finally {
       setBoosting(false);
-      onToast(`System Memory Boosted · ${next} MB Free`);
-    }, 420);
+    }
   };
 
   const handleImportM3uSubmit = async () => {
@@ -247,21 +327,20 @@ export const CrystalSettingsDrawer: React.FC<CrystalSettingsDrawerProps> = ({
     id: MenuTab;
     label: string;
     icon: React.ReactNode;
-    badgeBg: string;
   }[] = [
-    { id: 'CONTROLS', label: 'Controls', icon: <Home className="w-3.5 h-3.5 text-white" />, badgeBg: '#dc2626' },
-    { id: 'MODULES', label: 'Modules', icon: <LayoutGrid className="w-3.5 h-3.5 text-white" />, badgeBg: '#7c2d12' },
-    { id: 'IPTV', label: 'IPTV & GitHub', icon: <Tv className="w-3.5 h-3.5 text-white" />, badgeBg: '#0f766e' },
-    { id: 'IPTV_CATS', label: 'IPTV Categories', icon: <Globe className="w-3.5 h-3.5 text-white" />, badgeBg: '#0284c7' },
-    { id: 'YTTV', label: 'YouTube & YTTV', icon: <Youtube className="w-3.5 h-3.5 text-white" />, badgeBg: '#e11d48' },
-    { id: 'JIOTV', label: 'JioTV', icon: <Smartphone className="w-3.5 h-3.5 text-white" />, badgeBg: '#ea580c' },
-    { id: 'SOTT_MUSIC', label: 'S.OTT & Music', icon: <Film className="w-3.5 h-3.5 text-white" />, badgeBg: '#6d28d9' },
-    { id: 'RADIO', label: 'Radio & Audio', icon: <Radio className="w-3.5 h-3.5 text-white" />, badgeBg: '#059669' },
-    { id: 'OFFLINE', label: 'Offline Player+', icon: <Music className="w-3.5 h-3.5 text-white" />, badgeBg: '#dc2626' },
-    { id: 'PLAYBACK', label: 'Playback & Engine', icon: <Settings className="w-3.5 h-3.5 text-white" />, badgeBg: '#475569' },
-    { id: 'PARENTAL', label: 'Parental PIN', icon: <Lock className="w-3.5 h-3.5 text-white" />, badgeBg: '#4f46e5' },
-    { id: 'THEMES', label: 'Themes & Weather', icon: <Heart className="w-3.5 h-3.5 text-white" />, badgeBg: '#10b981' },
-    { id: 'ABOUT', label: 'About & Reset', icon: <Info className="w-3.5 h-3.5 text-white" />, badgeBg: '#b91c1c' },
+    { id: 'CONTROLS', label: 'Controls', icon: <Home className="w-3.5 h-3.5 text-white" /> },
+    { id: 'MODULES', label: 'Modules', icon: <LayoutGrid className="w-3.5 h-3.5 text-white" /> },
+    { id: 'IPTV', label: 'IPTV & GitHub', icon: <Tv className="w-3.5 h-3.5 text-white" /> },
+    { id: 'IPTV_CATS', label: 'IPTV Categories', icon: <Globe className="w-3.5 h-3.5 text-white" /> },
+    { id: 'YTTV', label: 'YouTube & YTTV', icon: <Youtube className="w-3.5 h-3.5 text-white" /> },
+    { id: 'JIOTV', label: 'JioTV', icon: <Smartphone className="w-3.5 h-3.5 text-white" /> },
+    { id: 'SOTT_MUSIC', label: 'S.OTT & Music', icon: <Film className="w-3.5 h-3.5 text-white" /> },
+    { id: 'RADIO', label: 'Radio & Audio', icon: <Radio className="w-3.5 h-3.5 text-white" /> },
+    { id: 'OFFLINE', label: 'Offline Player+', icon: <Music className="w-3.5 h-3.5 text-white" /> },
+    { id: 'PLAYBACK', label: 'Playback & Engine', icon: <Settings className="w-3.5 h-3.5 text-white" /> },
+    { id: 'PARENTAL', label: 'Parental PIN', icon: <Lock className="w-3.5 h-3.5 text-white" /> },
+    { id: 'THEMES', label: 'Themes & Weather', icon: <Heart className="w-3.5 h-3.5 text-white" /> },
+    { id: 'ABOUT', label: 'About & Reset', icon: <Info className="w-3.5 h-3.5 text-white" /> },
   ];
 
   const themeIdx = Math.max(0, GLASS_THEMES.findIndex((g) => g.id === theme.id));
@@ -272,7 +351,7 @@ export const CrystalSettingsDrawer: React.FC<CrystalSettingsDrawerProps> = ({
   };
 
   const renderGoogleAccountCard = () => (
-    <div className="rounded-[20px] border border-white/55 bg-white/12 p-3 flex flex-wrap items-center justify-between gap-3">
+    <div className="rounded-[20px] border border-white/55 bg-white/8 p-3 flex flex-wrap items-center justify-between gap-3">
       {googleUser && googleToken ? (
         <>
           <div className="flex items-center gap-2.5 min-w-0">
@@ -281,10 +360,10 @@ export const CrystalSettingsDrawer: React.FC<CrystalSettingsDrawerProps> = ({
                 src={googleUser.photoURL}
                 alt={googleUser.displayName}
                 referrerPolicy="no-referrer"
-                className="w-10 h-10 rounded-full border-2 border-emerald-300 object-cover shrink-0 shadow"
+                className="w-10 h-10 rounded-full border-2 border-white/80 object-cover shrink-0 shadow"
               />
             ) : (
-              <div className="w-10 h-10 rounded-full bg-gradient-to-br from-rose-500 to-amber-500 border-2 border-white/80 flex items-center justify-center text-sm font-black text-white shrink-0">
+              <div className="w-10 h-10 rounded-full crystal-orb border border-white/80 flex items-center justify-center text-sm font-black text-white shrink-0">
                 {googleUser.displayName.charAt(0).toUpperCase()}
               </div>
             )}
@@ -293,8 +372,8 @@ export const CrystalSettingsDrawer: React.FC<CrystalSettingsDrawerProps> = ({
                 <span className="text-xs font-black text-white truncate">
                   {googleUser.displayName}
                 </span>
-                <span className="rounded-full px-2 py-0.5 text-[9px] font-black text-emerald-100 border border-emerald-200/80 bg-emerald-500/45 shrink-0">
-                  CONNECTED
+                <span className="crystal-3d-pill crystal-3d-pill-active rounded-full px-2.5 py-0.5 text-[9px] font-black text-white shrink-0">
+                  <span className="relative z-10">CONNECTED</span>
                 </span>
               </div>
               <div className="text-[10.5px] font-semibold text-white/85 truncate">
@@ -306,7 +385,7 @@ export const CrystalSettingsDrawer: React.FC<CrystalSettingsDrawerProps> = ({
           <button
             type="button"
             onClick={onGoogleSignOut}
-            className="h-9 px-3.5 rounded-full bg-white/15 hover:bg-rose-500/55 border border-white/60 flex items-center gap-1.5 text-[11px] font-black text-white cursor-pointer active:scale-95 shrink-0"
+            className="menu-coral-pill h-9 px-3.5 rounded-full flex items-center gap-1.5 text-[11px] font-black text-white cursor-pointer active:scale-95 shrink-0"
           >
             <LogOut className="w-3.5 h-3.5" />
             <span>Sign Out</span>
@@ -358,11 +437,14 @@ export const CrystalSettingsDrawer: React.FC<CrystalSettingsDrawerProps> = ({
         {/* LEFT SIDEBAR (Desktop/Landscape) / TOP COMPACT SCROLLABLE BAR (Portrait Mobile) */}
         <div className="w-full sm:w-[225px] md:w-[250px] lg:w-[270px] shrink-0 flex flex-col gap-2 sm:min-h-0">
           <div className="flex items-center justify-between gap-2 px-1 shrink-0">
-            <div
-              className="text-[13.5px] font-black tracking-wide text-white drop-shadow"
-              style={{ fontFamily: 'var(--font-display)' }}
-            >
-              Menu &amp; Settings
+            <div className="flex items-center gap-2">
+              <RainbowCrystalAppIcon size={28} />
+              <div
+                className="text-[13.5px] font-black tracking-wide text-white drop-shadow"
+                style={{ fontFamily: 'var(--font-display)' }}
+              >
+                Menu &amp; Settings
+              </div>
             </div>
             {/* Compact Mobile Portrait Home + Close */}
             <div className="flex sm:hidden items-center gap-1.5 shrink-0">
@@ -391,7 +473,7 @@ export const CrystalSettingsDrawer: React.FC<CrystalSettingsDrawerProps> = ({
           </div>
 
           {/* Scrollable Tab Rail (Horizontal on mobile portrait, Vertical crystal-scroll on sm+) */}
-          <div className="flex sm:flex-col sm:flex-1 min-h-0 overflow-x-auto sm:overflow-x-hidden sm:overflow-y-auto crystal-scroll gap-1.5 sm:space-y-1.5 sm:gap-0 sm:pr-1 rounded-[18px] sm:rounded-[22px] border border-white/25 p-1.5 sm:p-2 bg-white/[0.04]">
+          <div className="flex sm:flex-col sm:flex-1 min-h-0 overflow-x-auto sm:overflow-x-hidden sm:overflow-y-auto crystal-scroll gap-1.5 sm:space-y-1.5 sm:gap-0 sm:pr-1 rounded-[18px] sm:rounded-[22px] border border-white/25 p-1.5 sm:p-2 bg-white/[0.03]">
             {sidebarItems.map((item) => {
               const active = tab === item.id;
               return (
@@ -403,10 +485,7 @@ export const CrystalSettingsDrawer: React.FC<CrystalSettingsDrawerProps> = ({
                     active ? 'menu-coral-pill-active' : ''
                   }`}
                 >
-                  <span
-                    className="w-6 h-6 rounded-full flex items-center justify-center shrink-0 border border-white/75 shadow"
-                    style={{ background: item.badgeBg }}
-                  >
+                  <span className="w-6 h-6 rounded-full crystal-orb flex items-center justify-center shrink-0">
                     {item.icon}
                   </span>
                   <span className="text-[11.5px] sm:text-[12px] font-extrabold text-white whitespace-nowrap sm:truncate drop-shadow">
@@ -469,11 +548,13 @@ export const CrystalSettingsDrawer: React.FC<CrystalSettingsDrawerProps> = ({
             </h2>
 
             <div className="flex items-center gap-1.5 shrink-0">
-              <span className="rounded-full bg-white/15 border border-white/60 px-2.5 py-0.5 text-[10.5px] font-extrabold text-white tabular-nums">
-                RAM {ramFreeMb} MB free
-              </span>
-              <span className="rounded-full bg-white/15 border border-white/60 px-2.5 py-0.5 text-[10.5px] font-extrabold text-white tabular-nums">
-                {githubChannelCount} Audio Ch
+              {memFreeGb !== null && (
+                <span className="crystal-3d-pill rounded-full px-2.5 py-0.5 text-[10.5px] font-extrabold text-white tabular-nums">
+                  <span className="relative z-10">{memFreeGb.toFixed(1)} GB free</span>
+                </span>
+              )}
+              <span className="crystal-3d-pill rounded-full px-2.5 py-0.5 text-[10.5px] font-extrabold text-white tabular-nums">
+                <span className="relative z-10">{githubChannelCount} Audio Ch</span>
               </span>
             </div>
           </div>
@@ -489,26 +570,28 @@ export const CrystalSettingsDrawer: React.FC<CrystalSettingsDrawerProps> = ({
                     onClick={handleBoostRam}
                     className="menu-blue-pill h-10 rounded-full px-3.5 flex items-center gap-2.5 text-left cursor-pointer active:scale-[0.98]"
                   >
-                    <span className="w-6 h-6 rounded-lg bg-white/25 border border-white/60 flex items-center justify-center shrink-0">
+                    <span className="w-6 h-6 rounded-full crystal-orb flex items-center justify-center shrink-0">
                       <Cpu className="w-3.5 h-3.5 text-white" />
                     </span>
                     <span className="text-xs sm:text-[13px] font-black text-white tabular-nums">
-                      {(ramFreeMb / 1024).toFixed(1)} / 7.3 GB
+                      {memFreeGb !== null && memTotalGb !== null
+                        ? `${memFreeGb.toFixed(1)} / ${memTotalGb.toFixed(1)} GB`
+                        : 'Clear Cache'}
                     </span>
                   </button>
 
                   <div className="menu-teal-pill h-10 rounded-full px-3.5 flex items-center gap-2.5">
-                    <span className="w-6 h-6 rounded-full bg-white/20 border border-white/60 flex items-center justify-center shrink-0">
+                    <span className="w-6 h-6 rounded-full crystal-orb flex items-center justify-center shrink-0">
                       <Gauge className="w-3.5 h-3.5 text-white" />
                     </span>
                     <span className="text-xs sm:text-[13px] font-black text-white tabular-nums">
-                      44.2 Mb/s
+                      {netLabel}
                     </span>
                   </div>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                  <div className="rounded-[20px] border border-white/55 bg-white/10 p-3 flex flex-col justify-between gap-2">
+                  <div className="rounded-[20px] border border-white/50 bg-white/8 p-3 flex flex-col justify-between gap-2">
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-[10.5px] font-extrabold tracking-wider text-white/85 uppercase">
                         SYSTEM MEMORY
@@ -516,32 +599,31 @@ export const CrystalSettingsDrawer: React.FC<CrystalSettingsDrawerProps> = ({
                       <button
                         type="button"
                         onClick={handleBoostRam}
-                        className="rounded-full px-2.5 py-0.5 text-[10px] font-black text-amber-100 border border-amber-200/80 bg-amber-500/35 hover:bg-amber-500/55 cursor-pointer active:scale-95"
+                        className="menu-coral-pill rounded-full px-2.5 py-0.5 text-[10px] font-black text-white cursor-pointer active:scale-95"
                       >
-                        {boosting ? 'CLEANING…' : 'BOOST'}
+                        {boosting ? 'CLEANING…' : 'CLEAR CACHE'}
                       </button>
                     </div>
                     <div className="text-base font-black text-white tabular-nums drop-shadow">
-                      {ramFreeMb} MB Free
+                      {memFreeGb !== null ? `${memFreeGb.toFixed(1)} GB Free` : 'Live Monitor Ready'}
                     </div>
-                    <div className="h-1.5 rounded-full bg-white/20 overflow-hidden">
+                    <div className="h-1.5 rounded-full bg-white/15 overflow-hidden">
                       <div
-                        className="h-full rounded-full transition-all duration-500"
+                        className="h-full rounded-full transition-all duration-500 bg-white/85"
                         style={{
-                          width: `${Math.min(92, Math.max(25, Math.round((ramFreeMb / 7300) * 100)))}%`,
-                          background: 'linear-gradient(90deg, #f97316, #a855f7)',
+                          width: `${memPct !== null ? Math.min(96, Math.max(8, memPct)) : 12}%`,
                         }}
                       />
                     </div>
                   </div>
 
-                  <div className="rounded-[20px] border border-white/55 bg-white/10 p-3 flex flex-col justify-between gap-1.5">
+                  <div className="rounded-[20px] border border-white/50 bg-white/8 p-3 flex flex-col justify-between gap-1.5">
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-[10.5px] font-extrabold tracking-wider text-white/85 uppercase">
                         ADBLOCK &amp; FAST AUDIO
                       </span>
-                      <span className="rounded-full px-2.5 py-0.5 text-[10px] font-black text-emerald-100 border border-emerald-200/80 bg-emerald-500/40">
-                        ACTIVE
+                      <span className="crystal-3d-pill crystal-3d-pill-active rounded-full px-2.5 py-0.5 text-[10px] font-black text-white">
+                        <span className="relative z-10">ACTIVE</span>
                       </span>
                     </div>
                     <div className="text-base font-black text-white drop-shadow">
@@ -562,9 +644,9 @@ export const CrystalSettingsDrawer: React.FC<CrystalSettingsDrawerProps> = ({
                       onClose();
                       onOpenVoiceSearch();
                     }}
-                    className="rounded-[20px] border border-white/55 bg-white/12 hover:bg-white/20 px-3 py-2.5 flex items-center gap-2 text-left cursor-pointer active:scale-[0.98]"
+                    className="menu-coral-pill rounded-[20px] px-3 py-2.5 flex items-center gap-2 text-left cursor-pointer active:scale-[0.98]"
                   >
-                    <span className="w-8 h-8 rounded-full bg-gradient-to-br from-sky-300 to-teal-700 border border-white/75 flex items-center justify-center shrink-0 shadow">
+                    <span className="w-8 h-8 rounded-full crystal-orb flex items-center justify-center shrink-0">
                       <Mic className="w-3.5 h-3.5 text-white" />
                     </span>
                     <div className="min-w-0">
@@ -579,9 +661,9 @@ export const CrystalSettingsDrawer: React.FC<CrystalSettingsDrawerProps> = ({
                       onSwitchMode('IPTV');
                       onClose();
                     }}
-                    className="rounded-[20px] border border-white/55 bg-white/12 hover:bg-white/20 px-3 py-2.5 flex items-center gap-2 text-left cursor-pointer active:scale-[0.98]"
+                    className="menu-coral-pill rounded-[20px] px-3 py-2.5 flex items-center gap-2 text-left cursor-pointer active:scale-[0.98]"
                   >
-                    <span className="w-8 h-8 rounded-full bg-gradient-to-br from-amber-300 to-amber-800 border border-white/75 flex items-center justify-center shrink-0 shadow">
+                    <span className="w-8 h-8 rounded-full crystal-orb flex items-center justify-center shrink-0">
                       <Search className="w-3.5 h-3.5 text-white" />
                     </span>
                     <div className="min-w-0">
@@ -596,9 +678,9 @@ export const CrystalSettingsDrawer: React.FC<CrystalSettingsDrawerProps> = ({
                       onSwitchMode('HOME');
                       onClose();
                     }}
-                    className="col-span-2 sm:col-span-1 rounded-[20px] border border-white/55 bg-white/12 hover:bg-white/20 px-3 py-2.5 flex items-center gap-2 text-left cursor-pointer active:scale-[0.98]"
+                    className="col-span-2 sm:col-span-1 menu-coral-pill rounded-[20px] px-3 py-2.5 flex items-center gap-2 text-left cursor-pointer active:scale-[0.98]"
                   >
-                    <span className="w-8 h-8 rounded-full bg-gradient-to-br from-pink-400 to-purple-700 border border-white/75 flex items-center justify-center shrink-0 shadow">
+                    <span className="w-8 h-8 rounded-full crystal-orb flex items-center justify-center shrink-0">
                       <Home className="w-3.5 h-3.5 text-white" />
                     </span>
                     <div className="min-w-0">
@@ -679,13 +761,13 @@ export const CrystalSettingsDrawer: React.FC<CrystalSettingsDrawerProps> = ({
                                 onUpdateExtended({ fontScale: sc });
                                 onToast(`Font Scale · ${ALPHA_FONT_SCALE_LABELS[sc]}`);
                               }}
-                              className={`h-7 rounded-xl text-[11px] font-black border cursor-pointer ${
+                              className={`h-8 rounded-full text-[11px] font-black cursor-pointer ${
                                 active
-                                  ? 'bg-white/30 border-white text-amber-200'
-                                  : 'bg-white/10 border-white/30 text-white/85 hover:bg-white/20'
+                                  ? 'crystal-3d-pill-active text-amber-200'
+                                  : 'crystal-3d-pill text-white/95'
                               }`}
                             >
-                              {sc}
+                              <span className="relative z-10">{sc}</span>
                             </button>
                           );
                         })}
@@ -922,13 +1004,15 @@ export const CrystalSettingsDrawer: React.FC<CrystalSettingsDrawerProps> = ({
                       <span>Import Custom GitHub M3U / Stream URL</span>
                     </div>
                     <div className="flex items-center gap-2">
-                      <input
-                        type="text"
-                        value={m3uUrlDraft}
-                        onChange={(e) => setM3uUrlDraft(e.target.value)}
-                        placeholder="https://iptv-org.github.io/iptv/countries/in.m3u"
-                        className="flex-1 min-w-0 h-10 px-3.5 rounded-full bg-white/15 border border-white/50 text-xs font-bold text-white placeholder:text-white/65 focus:outline-none focus:border-amber-200"
-                      />
+                      <div className="crystal-3d-input rounded-full flex items-center flex-1 min-w-0 h-10 px-3.5">
+                        <input
+                          type="text"
+                          value={m3uUrlDraft}
+                          onChange={(e) => setM3uUrlDraft(e.target.value)}
+                          placeholder="https://iptv-org.github.io/iptv/countries/in.m3u"
+                          className="relative z-10 flex-1 min-w-0 bg-transparent text-xs font-bold text-white placeholder:text-white/75 focus:outline-none"
+                        />
+                      </div>
                       <button
                         type="button"
                         onClick={handleImportM3uSubmit}
@@ -1423,9 +1507,9 @@ export const CrystalSettingsDrawer: React.FC<CrystalSettingsDrawerProps> = ({
                       setPinEntry('');
                       setPinMode((m) => (m === 'verify' ? 'change' : 'verify'));
                     }}
-                    className="rounded-full px-3 py-1 bg-white/15 border border-white/45 text-[10.5px] font-black cursor-pointer"
+                    className="crystal-3d-pill rounded-full px-3.5 py-1 text-[10.5px] font-black text-white cursor-pointer"
                   >
-                    {pinMode === 'change' ? 'Cancel' : 'Change PIN'}
+                    <span className="relative z-10">{pinMode === 'change' ? 'Cancel' : 'Change PIN'}</span>
                   </button>
                 </div>
 
@@ -1433,13 +1517,13 @@ export const CrystalSettingsDrawer: React.FC<CrystalSettingsDrawerProps> = ({
                   {[0, 1, 2, 3].map((idx) => (
                     <span
                       key={idx}
-                      className={`w-10 h-10 rounded-2xl border-2 flex items-center justify-center text-base font-black ${
+                      className={`w-10 h-10 rounded-2xl flex items-center justify-center text-base font-black ${
                         pinEntry.length > idx
-                          ? 'bg-amber-500/40 border-amber-200 text-white'
-                          : 'bg-white/10 border-white/35 text-white/40'
+                          ? 'crystal-3d-pill-active text-white'
+                          : 'crystal-3d-pill text-white/60'
                       }`}
                     >
-                      {pinEntry.length > idx ? '●' : '·'}
+                      <span className="relative z-10">{pinEntry.length > idx ? '●' : '·'}</span>
                     </span>
                   ))}
                 </div>
@@ -1490,9 +1574,9 @@ export const CrystalSettingsDrawer: React.FC<CrystalSettingsDrawerProps> = ({
                       type="button"
                       onClick={() => {
                         onSelectAppTheme?.(DEFAULT_CRYSTAL_THEME_561.id);
-                        onToast('Restored #001 Crystal Violet Rose');
+                        onToast(`Restored ${DEFAULT_CRYSTAL_THEME_561.code} ${DEFAULT_CRYSTAL_THEME_561.name}`);
                       }}
-                      className="rounded-xl px-2.5 py-1 text-[10px] font-black border border-white/45 bg-white/15 cursor-pointer"
+                      className="menu-coral-pill rounded-full px-3 py-1 text-[10px] font-black cursor-pointer"
                     >
                       Default #001
                     </button>
@@ -1518,16 +1602,18 @@ export const CrystalSettingsDrawer: React.FC<CrystalSettingsDrawerProps> = ({
                     </span>
                   </div>
 
-                  <input
-                    type="text"
-                    value={drawerThemeSearch}
-                    onChange={(e) => {
-                      setDrawerThemeSearch(e.target.value);
-                      setDrawerThemeLimit(48);
-                    }}
-                    placeholder={`Search ${CRYSTAL_THEMES_561.length} crystal themes (#001–#561)…`}
-                    className="w-full rounded-xl px-3 py-1.5 text-xs font-semibold text-white placeholder:text-white/75 border border-white/35 bg-white/15 focus:outline-none"
-                  />
+                  <div className="crystal-3d-input rounded-full flex items-center px-3.5 py-1.5">
+                    <input
+                      type="text"
+                      value={drawerThemeSearch}
+                      onChange={(e) => {
+                        setDrawerThemeSearch(e.target.value);
+                        setDrawerThemeLimit(48);
+                      }}
+                      placeholder={`Search ${CRYSTAL_THEMES_561.length} crystal themes (#001–#561)…`}
+                      className="relative z-10 w-full bg-transparent text-xs font-bold text-white placeholder:text-white/75 focus:outline-none"
+                    />
+                  </div>
 
                   <div className="flex items-center gap-1.5 overflow-x-auto pb-1 crystal-scroll">
                     <button
@@ -1536,13 +1622,13 @@ export const CrystalSettingsDrawer: React.FC<CrystalSettingsDrawerProps> = ({
                         setDrawerThemeFamily('ALL');
                         setDrawerThemeLimit(48);
                       }}
-                      className={`px-2 py-1 rounded-xl text-[10px] font-black whitespace-nowrap border cursor-pointer ${
+                      className={`px-3 py-1 rounded-full text-[10px] font-black whitespace-nowrap cursor-pointer ${
                         drawerThemeFamily === 'ALL'
-                          ? 'bg-white/30 border-white text-white'
-                          : 'bg-white/10 border-white/25 text-white/85'
+                          ? 'crystal-3d-pill crystal-3d-pill-active text-white'
+                          : 'crystal-3d-pill text-white/90'
                       }`}
                     >
-                      All ({CRYSTAL_THEMES_561.length})
+                      <span className="relative z-10">All ({CRYSTAL_THEMES_561.length})</span>
                     </button>
                     {CRYSTAL_THEME_FAMILIES.map((fam) => (
                       <button
@@ -1552,13 +1638,13 @@ export const CrystalSettingsDrawer: React.FC<CrystalSettingsDrawerProps> = ({
                           setDrawerThemeFamily(fam);
                           setDrawerThemeLimit(48);
                         }}
-                        className={`px-2 py-1 rounded-xl text-[10px] font-bold whitespace-nowrap border cursor-pointer ${
+                        className={`px-3 py-1 rounded-full text-[10px] font-bold whitespace-nowrap cursor-pointer ${
                           drawerThemeFamily === fam
-                            ? 'bg-white/30 border-white text-white'
-                            : 'bg-white/10 border-white/25 text-white/85'
+                            ? 'crystal-3d-pill crystal-3d-pill-active text-white'
+                            : 'crystal-3d-pill text-white/90'
                         }`}
                       >
-                        {fam}
+                        <span className="relative z-10">{fam}</span>
                       </button>
                     ))}
                   </div>
@@ -1599,9 +1685,11 @@ export const CrystalSettingsDrawer: React.FC<CrystalSettingsDrawerProps> = ({
                     <button
                       type="button"
                       onClick={() => setDrawerThemeLimit((n) => n + 72)}
-                      className="w-full py-1.5 rounded-xl border border-white/40 bg-white/15 text-[11px] font-extrabold text-white cursor-pointer"
+                      className="crystal-3d-pill w-full py-2 rounded-full text-[11px] font-black text-white cursor-pointer"
                     >
-                      Load More ({matched561.length - drawerThemeLimit} more themes)
+                      <span className="relative z-10">
+                        Load More ({matched561.length - drawerThemeLimit} more themes)
+                      </span>
                     </button>
                   )}
                 </div>
@@ -1658,11 +1746,11 @@ export const CrystalSettingsDrawer: React.FC<CrystalSettingsDrawerProps> = ({
               <div className="rounded-[22px] border border-white/55 bg-white/10 p-4 space-y-3 text-xs">
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
-                    <Sparkles className="w-4 h-4 text-amber-300" />
+                    <RainbowCrystalAppIcon size={28} />
                     <span className="text-sm font-black">Alpha + (Windows Edition)</span>
                   </div>
-                  <span className="rounded-full px-2.5 py-0.5 text-[10px] font-black text-amber-100 border border-amber-200/70 bg-amber-500/30">
-                    Made by Shwett Kumar
+                  <span className="crystal-3d-pill rounded-full px-3 py-0.5 text-[10px] font-black text-white">
+                    <span className="relative z-10">Made by Shwett Kumar</span>
                   </span>
                 </div>
                 <div className="text-white/85">

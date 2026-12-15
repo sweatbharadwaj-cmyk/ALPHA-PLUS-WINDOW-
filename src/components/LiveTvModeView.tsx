@@ -46,7 +46,7 @@ import {
 import { LiveStreamPlayer } from './LiveStreamPlayer';
 import { IptvChannelWheel3D } from './IptvChannelWheel3D';
 import { WindowsMouseScrollRow } from './WindowsMouseScrollRow';
-import { CrystalHexGem, CrystalOrbButton } from './CrystalOrbButton';
+import { CrystalOrbButton, CrystalRoundPill } from './CrystalOrbButton';
 import { CosmicStarfield } from './CosmicStarfield';
 import {
   IMPLAYER_BUFFERS,
@@ -78,6 +78,15 @@ import {
   DEFAULT_CRYSTAL_THEME_500,
   filterCrystalThemes500,
 } from '../utils/themeCatalog';
+import {
+  XtreamPortalMeta,
+  loadIptvChannelsFromIdb,
+  loadXtreamMetaFromIdb,
+  loadXtreamSnapshotFromIdb,
+  saveIptvChannelsToIdb,
+  saveXtreamMetaToIdb,
+  saveXtreamSnapshotToIdb,
+} from '../utils/iptvIndexedDb';
 
 interface LiveTvModeViewProps {
   mode: AppMode;
@@ -113,7 +122,6 @@ const XTREAM_STORAGE_KEY = 'stv_iptv_xtream_accounts_v1';
 const CUSTOM_CH_STORAGE_KEY = 'stv_iptv_custom_channels_v1';
 const FAV_STORAGE_KEY = 'stv_iptv_favorites_v1';
 const RECENT_STORAGE_KEY = 'stv_iptv_recents_v1';
-const DEAD_CH_STORAGE_KEY = 'stv_iptv_dead_channels_v2';
 
 const ACCENT_PALETTE = ['#f472b6', '#c084fc', '#fb7185', '#38bdf8', '#fde047', '#34d399'];
 
@@ -158,7 +166,7 @@ const GROUP_ORDER: IptvCategoryGroup[] = [
   'adult',
 ];
 
-/** Radiant Translucent Crystal Round Orb Button — ZERO black/dark fill! */
+/** Attachment 1 Reference Glossy 3D Liquid-Crystal Top Orb (with integrated label + sparkling 4-point glints) */
 const CrystalHeaderOrb: React.FC<{
   label: string;
   icon: React.ReactNode;
@@ -168,70 +176,89 @@ const CrystalHeaderOrb: React.FC<{
   ariaLabel: string;
   testId?: string;
   badgeDot?: boolean;
-}> = ({ label, icon, active = false, theme, onClick, ariaLabel, testId, badgeDot = false }) => (
+}> = ({ label, icon, active = false, onClick, ariaLabel, testId, badgeDot = false }) => (
   <button
     type="button"
     data-testid={testId}
     onClick={onClick}
     aria-label={ariaLabel}
     aria-pressed={active}
-    className="group flex flex-col items-center gap-1 shrink-0 cursor-pointer focus-visible:outline-none"
+    className="group relative shrink-0 cursor-pointer focus-visible:outline-none select-none"
   >
     <span
       style={{
         background: active
-          ? `conic-gradient(from 215deg, #FFFFFF 0deg, ${theme.accent} 70deg, #FDE68A 150deg, ${theme.accentSecondary} 245deg, #FFFFFF 360deg)`
-          : `conic-gradient(from 210deg, rgba(255,255,255,0.88) 0deg, ${theme.accent}99 95deg, rgba(255,255,255,0.48) 190deg, ${theme.accentSecondary}aa 285deg, rgba(255,255,255,0.88) 360deg)`,
-        padding: active ? '2px' : '1.5px',
+          ? 'radial-gradient(circle at 50% 34%, rgba(255,255,255,0.34) 0%, rgba(255,255,255,0.12) 55%, rgba(0,0,0,0.22) 100%)'
+          : 'radial-gradient(circle at 50% 34%, rgba(255,255,255,0.24) 0%, rgba(255,255,255,0.08) 56%, rgba(0,0,0,0.22) 100%)',
+        backdropFilter: 'blur(8px) saturate(165%)',
+        WebkitBackdropFilter: 'blur(8px) saturate(165%)',
+        border: active
+          ? '2px solid rgba(255,255,255,0.98)'
+          : '1.5px solid rgba(255,255,255,0.88)',
         boxShadow: active
-          ? `0 10px 24px -5px rgba(58,12,86,0.45), 0 0 20px -2px ${theme.accentGlow}`
-          : `0 8px 18px -6px rgba(58,12,86,0.36), 0 0 12px -4px ${theme.accentGlow}`,
+          ? '0 10px 26px -6px rgba(0,0,0,0.46), 0 0 20px rgba(255,255,255,0.58), inset 0 2px 4px rgba(255,255,255,0.95), inset 0 -3px 6px rgba(255,255,255,0.24)'
+          : '0 8px 20px -6px rgba(0,0,0,0.40), 0 0 10px rgba(255,255,255,0.18), inset 0 1.8px 3px rgba(255,255,255,0.86), inset 0 -2px 5px rgba(255,255,255,0.16)',
       }}
-      className={`relative w-10 h-10 sm:w-11 sm:h-11 rounded-full flex items-center justify-center transition-all duration-200 group-hover:scale-105 group-active:scale-95 ${
+      className={`relative w-[54px] h-[54px] sm:w-[66px] sm:h-[66px] rounded-full flex flex-col items-center justify-center pt-0.5 pb-1 overflow-hidden transition-all duration-150 group-hover:scale-[1.08] group-active:scale-[0.94] ${
         active ? 'scale-[1.06]' : ''
       }`}
     >
+      {/* Bold curved white upper dome gloss */}
       <span
+        aria-hidden="true"
+        className="pointer-events-none absolute top-[2px] inset-x-[10%] h-[42%] rounded-full"
         style={{
-          background: active ? theme.orbActive : theme.orbIdle,
-          backdropFilter: 'blur(18px) saturate(185%)',
-          WebkitBackdropFilter: 'blur(18px) saturate(185%)',
-          boxShadow: active
-            ? 'inset 0 2px 5px rgba(255,255,255,0.72), inset 0 -2px 5px rgba(88,18,128,0.35)'
-            : 'inset 0 1.5px 4px rgba(255,255,255,0.58), inset 0 -2px 4px rgba(88,18,128,0.28)',
+          background:
+            'linear-gradient(180deg, rgba(255,255,255,0.74) 0%, rgba(255,255,255,0.22) 55%, rgba(255,255,255,0) 100%)',
         }}
-        className="relative w-full h-full rounded-full flex items-center justify-center overflow-hidden text-white"
-      >
-        {/* Specular crystal dome reflection */}
-        <span
-          aria-hidden="true"
-          className="pointer-events-none absolute top-[1.5px] inset-x-[16%] h-[38%] rounded-full"
-          style={{
-            background:
-              'linear-gradient(180deg, rgba(255,255,255,0.52) 0%, rgba(255,255,255,0.04) 100%)',
-          }}
-        />
-        <span className="relative z-10 flex items-center justify-center drop-shadow-[0_1px_4px_rgba(68,14,96,0.55)]">
-          {icon}
-        </span>
+      />
+
+      {/* Bottom white caustic crescent */}
+      <span
+        aria-hidden="true"
+        className="pointer-events-none absolute bottom-[2px] inset-x-[22%] h-[16%] rounded-full"
+        style={{
+          background:
+            'radial-gradient(ellipse 74% 92% at 50% 95%, rgba(255,255,255,0.72) 0%, rgba(255,255,255,0) 100%)',
+        }}
+      />
+
+      {/* Vibrant centered icon */}
+      <span className="relative z-10 flex items-center justify-center drop-shadow-[0_2px_6px_rgba(0,0,0,0.65)]">
+        {icon}
       </span>
 
-      {badgeDot && (
-        <span
-          aria-hidden="true"
-          className="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-amber-300 border border-white shadow-[0_0_8px_rgba(253,224,71,0.95)]"
-        />
-      )}
+      {/* Crisp bold white label tucked at the lower arc of the crystal sphere */}
+      <span
+        className="relative z-10 mt-0.5 text-[8.5px] sm:text-[9.5px] font-extrabold tracking-wide leading-none text-white whitespace-nowrap"
+        style={{ textShadow: '0 1.5px 6px rgba(0,0,0,0.92)' }}
+      >
+        {label}
+      </span>
     </span>
 
-    <span
-      className={`text-[9.5px] sm:text-[10px] font-bold tracking-wide leading-none whitespace-nowrap transition-colors ${
-        active ? 'text-white' : 'text-white/90 group-hover:text-white'
-      }`}
-      style={{ textShadow: '0 1px 6px rgba(56,12,86,0.68)' }}
+    {/* Signature 4-point corner sparkle glints (exact Attachment 1 crystal shimmer) */}
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 24 24"
+      className="pointer-events-none absolute -top-1 -left-0.5 w-3.5 h-3.5 drop-shadow-[0_0_5px_#ffffff]"
     >
-      {label}
-    </span>
+      <path d="M12 1 L13.8 10.2 L23 12 L13.8 13.8 L12 23 L10.2 13.8 L1 12 L10.2 10.2 Z" fill="#ffffff" />
+    </svg>
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 24 24"
+      className="pointer-events-none absolute bottom-0 -right-0.5 w-3 h-3 opacity-90 drop-shadow-[0_0_5px_#ffffff]"
+    >
+      <path d="M12 2 L13.8 10.2 L22 12 L13.8 13.8 L12 22 L10.2 13.8 L2 12 L10.2 10.2 Z" fill="#ffffff" />
+    </svg>
+
+    {badgeDot && (
+      <span
+        aria-hidden="true"
+        className="absolute top-0 right-0 w-2.5 h-2.5 rounded-full bg-amber-300 border border-white shadow-[0_0_8px_rgba(255,255,255,0.95)]"
+      />
+    )}
   </button>
 );
 
@@ -250,11 +277,14 @@ export const LiveTvModeView: React.FC<LiveTvModeViewProps> = ({
   onToast,
 }) => {
   const [browseOrientation, setBrowseOrientation] = useState<IptvBrowseOrientation>('vertical');
-  const [showWheelOverlay, setShowWheelOverlay] = useState(true);
+  // Restore exact 2-Row Constant Vertical 3D Crystal Drum as primary browse view (with optional Pro Guide poster/sidebar)
+  const [browseViewMode, setBrowseViewMode] = useState<'vertical3d' | 'proguide'>('vertical3d');
+  const [showWheelOverlay, setShowWheelOverlay] = useState(false);
   const [section, setSection] = useState<IptvBrowseSection>('LIVE');
   const [categoryFilter, setCategoryFilter] = useState<string>('ALL');
   const [searchOpen, setSearchOpen] = useState(false);
   const [query, setQuery] = useState('');
+  const [sidebarCatQuery, setSidebarCatQuery] = useState('');
 
   // Unified Pro Settings Hub (Categories · Library · IPTV ID · Parental · 500 Themes)
   const [settingsHubOpen, setSettingsHubOpen] = useState(false);
@@ -290,9 +320,13 @@ export const LiveTvModeView: React.FC<LiveTvModeViewProps> = ({
   const [customChannels, setCustomChannels] = useState<TvChannel[]>(() =>
     safeLoadJson<TvChannel[]>(CUSTOM_CH_STORAGE_KEY, [])
   );
-  const [deadChannelIds, setDeadChannelIds] = useState<string[]>(() =>
-    safeLoadJson<string[]>(DEAD_CH_STORAGE_KEY, [])
-  );
+  const [xtreamMeta, setXtreamMeta] = useState<XtreamPortalMeta | null>(null);
+  const [xtreamQueryItems, setXtreamQueryItems] = useState<TvChannel[]>([]);
+  const [xtreamQueryTotal, setXtreamQueryTotal] = useState<number>(0);
+  const [xtreamQueryHasMore, setXtreamQueryHasMore] = useState<boolean>(false);
+  const [xtreamQueryLoading, setXtreamQueryLoading] = useState<boolean>(false);
+  const [idbHydrated, setIdbHydrated] = useState<boolean>(false);
+  const autoReconnectDoneRef = React.useRef<boolean>(false);
 
   // Xtream Codes + M3U Login state (inside Settings Hub -> IPTV ID tab)
   const [loginTab, setLoginTab] = useState<'xtream' | 'm3u'>('xtream');
@@ -314,6 +348,43 @@ export const LiveTvModeView: React.FC<LiveTvModeViewProps> = ({
     activeSeason: number;
   } | null>(null);
 
+  // Hydrate full unchopped 14K+ custom channels + Xtream 100K+ portal metadata & hot snapshot from IndexedDB on mount
+  useEffect(() => {
+    let active = true;
+    Promise.all([
+      loadIptvChannelsFromIdb(),
+      loadXtreamMetaFromIdb(),
+      loadXtreamSnapshotFromIdb(),
+    ])
+      .then(([storedChs, storedMeta, storedSnap]) => {
+        if (!active) return;
+        if (storedChs.length > 0) {
+          setCustomChannels((prev) => (storedChs.length >= prev.length ? storedChs : prev));
+        }
+        if (storedMeta) {
+          setXtreamMeta(storedMeta);
+          if (
+            storedSnap &&
+            storedSnap.catalogKey === storedMeta.catalogKey &&
+            storedSnap.items.length > 0
+          ) {
+            setXtreamQueryItems(storedSnap.items);
+            setXtreamQueryTotal(storedSnap.total || storedMeta.totals.live);
+            setXtreamQueryHasMore(
+              (storedSnap.total || storedMeta.totals.live) > storedSnap.items.length
+            );
+          }
+        }
+        setIdbHydrated(true);
+      })
+      .catch(() => {
+        if (active) setIdbHydrated(true);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
   useEffect(() => {
     try {
       localStorage.setItem(FAV_STORAGE_KEY, JSON.stringify(favorites));
@@ -332,36 +403,30 @@ export const LiveTvModeView: React.FC<LiveTvModeViewProps> = ({
 
   useEffect(() => {
     try {
-      localStorage.setItem(DEAD_CH_STORAGE_KEY, JSON.stringify(deadChannelIds.slice(0, 400)));
-    } catch {
-      // ignore quota
-    }
-  }, [deadChannelIds]);
-
-  useEffect(() => {
-    try {
       localStorage.setItem(XTREAM_STORAGE_KEY, JSON.stringify(xtreamAccounts));
     } catch {
       // ignore quota
     }
   }, [xtreamAccounts]);
 
-  // Quota-safe persistence for large real Xtream catalogs (up to 1,400 channels with graceful fallback)
+  // Fast chunked non-blocking IndexedDB persistence (stores all 14K+ channels with zero UI stutter!)
   useEffect(() => {
-    try {
-      localStorage.setItem(CUSTOM_CH_STORAGE_KEY, JSON.stringify(customChannels.slice(0, 1400)));
-    } catch {
+    if (!idbHydrated) return;
+    void saveIptvChannelsToIdb(customChannels);
+    // Only mirror small fallback lists to localStorage so 14,000-channel JSON.stringify NEVER blocks main thread
+    if (customChannels.length <= 200) {
       try {
-        localStorage.setItem(CUSTOM_CH_STORAGE_KEY, JSON.stringify(customChannels.slice(0, 650)));
+        localStorage.setItem(CUSTOM_CH_STORAGE_KEY, JSON.stringify(customChannels));
       } catch {
-        try {
-          localStorage.setItem(CUSTOM_CH_STORAGE_KEY, JSON.stringify(customChannels.slice(0, 220)));
-        } catch {
-          // ignore if storage is completely full
-        }
+        // IndexedDB holds the complete catalog
       }
     }
-  }, [customChannels]);
+  }, [customChannels, idbHydrated]);
+
+  useEffect(() => {
+    if (!idbHydrated) return;
+    void saveXtreamMetaToIdb(xtreamMeta);
+  }, [xtreamMeta, idbHydrated]);
 
   useEffect(() => {
     setCategoryFilter('ALL');
@@ -571,28 +636,213 @@ export const LiveTvModeView: React.FC<LiveTvModeViewProps> = ({
     return map;
   }, [orderedCategories]);
 
-  const deadChannelSet = useMemo(() => new Set(deadChannelIds), [deadChannelIds]);
+  // Server-backed 100K+ Xtream Mode active whenever IPTV mode has a connected Xtream portal on LIVE / MOVIES / SERIES
+  const isXtreamServerBrowse =
+    mode === 'IPTV' &&
+    Boolean(xtreamMeta) &&
+    (section === 'LIVE' || section === 'MOVIES' || section === 'SERIES');
 
+  const activeXtreamAccount = useMemo(
+    () =>
+      (xtreamMeta && xtreamAccounts.find((a) => a.id === xtreamMeta.accountId)) ||
+      xtreamAccounts[0] ||
+      null,
+    [xtreamAccounts, xtreamMeta]
+  );
+
+  // Map server Xtream API items into TvChannel objects (preserving exact rating, container, categoryId)
+  const mapXtreamServerItems = React.useCallback(
+    (
+      items: Array<{
+        id: string;
+        seriesId?: string;
+        number: number;
+        name: string;
+        categoryId?: string;
+        category: string;
+        logoUrl?: string;
+        streamUrl: string;
+        fallbackUrl?: string;
+        rating?: string;
+        container?: string;
+      }>,
+      fallbackCat: string,
+      mediaKind: 'live' | 'movie' | 'series',
+      accountId: string,
+      accountName: string
+    ): TvChannel[] =>
+      items.map((item, idx) => ({
+        id: `${item.id}_${accountId}`,
+        number: item.number || idx + 1,
+        name: item.name,
+        language: 'IPTV',
+        category: item.category || fallbackCat,
+        categoryId: item.categoryId,
+        source: 'IPTV',
+        hd: /4k|uhd|fhd|hd|1080/i.test(item.name),
+        nowPlaying: `${accountName} · ${item.category || fallbackCat}`,
+        nextUp: mediaKind === 'live' ? 'Live IPTV Stream' : 'On Demand',
+        progress: 50,
+        accent: ACCENT_PALETTE[idx % ACCENT_PALETTE.length],
+        streamUrl: item.streamUrl,
+        fallbackUrl: item.fallbackUrl || getXtreamHlsFallbackUrl(item.streamUrl),
+        logoUrl: item.logoUrl,
+        mediaKind,
+        seriesId: item.seriesId,
+        xtreamAccountId: accountId,
+        rating: item.rating,
+        container: item.container,
+      })),
+    []
+  );
+
+  const queryXtreamServerPage = React.useCallback(
+    async (opts: { offset: number; append: boolean }) => {
+      if (!xtreamMeta) return;
+      const apiSection: 'live' | 'movie' | 'series' =
+        section === 'MOVIES' ? 'movie' : section === 'SERIES' ? 'series' : 'live';
+      const fallbackCat =
+        apiSection === 'movie' ? 'Movies' : apiSection === 'series' ? 'Series' : 'Live TV';
+      setXtreamQueryLoading(true);
+      try {
+        const res = await fetch('/api/iptv/xtream/query', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            catalogKey: xtreamMeta.catalogKey,
+            server: activeXtreamAccount?.server,
+            username: activeXtreamAccount?.username,
+            password: activeXtreamAccount?.password,
+            format: activeXtreamAccount?.streamFormat || 'm3u8',
+            section: apiSection,
+            categoryId: categoryFilter,
+            query,
+            offset: opts.offset,
+            limit: 1500,
+          }),
+        });
+        if (!res.ok) return;
+        const data = (await res.json()) as {
+          catalogKey?: string;
+          total?: number;
+          hasMore?: boolean;
+          totals?: { live: number; movies: number; series: number };
+          categories?: XtreamPortalMeta['categories'];
+          items?: Array<{
+            id: string;
+            seriesId?: string;
+            number: number;
+            name: string;
+            categoryId?: string;
+            category: string;
+            logoUrl?: string;
+            streamUrl: string;
+            fallbackUrl?: string;
+            rating?: string;
+            container?: string;
+          }>;
+        };
+        const mapped = mapXtreamServerItems(
+          data.items || [],
+          fallbackCat,
+          apiSection,
+          xtreamMeta.accountId,
+          xtreamMeta.accountName
+        );
+        // Respect parental lock for Adult/XXX streams
+        const safeMapped = parentalLocked
+          ? mapped.filter((c) => !/\b(18\+|xxx|adult|porn|erotic|sexy)\b/i.test(`${c.name} ${c.category}`))
+          : mapped;
+        let nextMerged: TvChannel[] = safeMapped;
+        setXtreamQueryItems((prev) => {
+          if (!opts.append) {
+            nextMerged = safeMapped;
+            return safeMapped;
+          }
+          const seen = new Set(prev.map((x) => x.id));
+          nextMerged = [...prev, ...safeMapped.filter((x) => !seen.has(x.id))];
+          return nextMerged;
+        });
+        const nextTotal = data.total ?? safeMapped.length;
+        setXtreamQueryTotal(nextTotal);
+        setXtreamQueryHasMore(Boolean(data.hasMore));
+        // Cache hot default Live TV snapshot in IndexedDB for 0ms instant open on next visit
+        if (apiSection === 'live' && categoryFilter === 'ALL' && !query && nextMerged.length > 0) {
+          void saveXtreamSnapshotToIdb({
+            catalogKey: data.catalogKey || xtreamMeta.catalogKey,
+            section: 'LIVE',
+            total: nextTotal,
+            items: nextMerged,
+          });
+        }
+        if (data.totals && data.categories) {
+          setXtreamMeta((cur) =>
+            cur
+              ? {
+                  ...cur,
+                  catalogKey: data.catalogKey || cur.catalogKey,
+                  totals: data.totals!,
+                  categories: data.categories!,
+                }
+              : cur
+          );
+        }
+      } catch {
+        // Fallback smoothly to cached items
+      } finally {
+        setXtreamQueryLoading(false);
+      }
+    },
+    [xtreamMeta, activeXtreamAccount, section, categoryFilter, query, parentalLocked, mapXtreamServerItems]
+  );
+
+  // Trigger instant <15ms server query whenever Xtream section, category, or search changes!
+  useEffect(() => {
+    if (!isXtreamServerBrowse) return;
+    const timer = window.setTimeout(() => {
+      void queryXtreamServerPage({ offset: 0, append: false });
+    }, query ? 180 : 0);
+    return () => window.clearTimeout(timer);
+  }, [isXtreamServerBrowse, section, categoryFilter, query, parentalLocked, xtreamMeta?.catalogKey]);
+
+  const activeXtreamCategories = useMemo(() => {
+    if (!xtreamMeta) return [];
+    const list =
+      section === 'MOVIES'
+        ? xtreamMeta.categories.movies
+        : section === 'SERIES'
+        ? xtreamMeta.categories.series
+        : xtreamMeta.categories.live;
+    if (!parentalLocked) return list;
+    return list.filter((c) => !/\b(18\+|xxx|adult|porn|erotic)\b/i.test(c.name));
+  }, [xtreamMeta, section, parentalLocked]);
+
+  const localFilteredChannels = useMemo(
+    () =>
+      filterIptvChannels({
+        allChannels: baseChannels,
+        section,
+        query,
+        favorites,
+        recents,
+        categoryFilter,
+        parentalLocked,
+      }),
+    [baseChannels, section, query, favorites, recents, categoryFilter, parentalLocked]
+  );
+
+  // Unified display list: 100% full Xtream server query results when connected, otherwise local catalog
   const filteredChannels = useMemo(() => {
-    const list = filterIptvChannels({
-      allChannels: baseChannels,
-      section,
-      query,
-      favorites,
-      recents,
-      categoryFilter,
-      parentalLocked,
-    });
-    if (section === 'RECENT' || deadChannelSet.size === 0) return list;
-    // Dead-Last Auto-Sort: working fast streams stay first; broken/offline links demote cleanly to bottom
-    const liveList: TvChannel[] = [];
-    const deadList: TvChannel[] = [];
-    for (const ch of list) {
-      if (deadChannelSet.has(ch.id)) deadList.push(ch);
-      else liveList.push(ch);
+    if (isXtreamServerBrowse && (xtreamQueryItems.length > 0 || !xtreamQueryLoading)) {
+      if (xtreamQueryItems.length > 0) return xtreamQueryItems;
+      if (query || categoryFilter !== 'ALL') return [];
     }
-    return deadList.length > 0 ? [...liveList, ...deadList] : list;
-  }, [baseChannels, section, query, favorites, recents, categoryFilter, parentalLocked, deadChannelSet]);
+    return localFilteredChannels;
+  }, [isXtreamServerBrowse, xtreamQueryItems, xtreamQueryLoading, localFilteredChannels, query, categoryFilter]);
+
+  const totalMatchingCount = isXtreamServerBrowse
+    ? xtreamQueryTotal || filteredChannels.length
+    : filteredChannels.length;
 
   const filtered500Themes = useMemo(
     () => filterCrystalThemes500(themeFamily, themeSearch),
@@ -604,6 +854,7 @@ export const LiveTvModeView: React.FC<LiveTvModeViewProps> = ({
   const [multiViewOpen, setMultiViewOpen] = useState(false);
   const [secondaryChannelId, setSecondaryChannelId] = useState<string | null>(null);
   const [playingEpisodeOverride, setPlayingEpisodeOverride] = useState<TvChannel | null>(null);
+  const [selectedChannelObj, setSelectedChannelObj] = useState<TvChannel | null>(null);
   const [liveEpg, setLiveEpg] = useState<{
     channelId: string;
     nowPlaying: string;
@@ -615,13 +866,17 @@ export const LiveTvModeView: React.FC<LiveTvModeViewProps> = ({
     if (playingEpisodeOverride && playingEpisodeOverride.id === activeChannelId) {
       return playingEpisodeOverride;
     }
+    if (selectedChannelObj && selectedChannelObj.id === activeChannelId) {
+      return selectedChannelObj;
+    }
     return (
       filteredChannels.find((c) => c.id === activeChannelId) ||
+      baseChannels.find((c) => c.id === activeChannelId) ||
       filteredChannels[0] ||
       sectionChannelsWithoutCat[0] ||
       null
     );
-  }, [playingEpisodeOverride, filteredChannels, sectionChannelsWithoutCat, activeChannelId]);
+  }, [playingEpisodeOverride, selectedChannelObj, filteredChannels, baseChannels, sectionChannelsWithoutCat, activeChannelId]);
 
   // Real Xtream Short-EPG sync (like Android iMPlayer Now/Next guide)
   useEffect(() => {
@@ -710,14 +965,6 @@ export const LiveTvModeView: React.FC<LiveTvModeViewProps> = ({
     });
   };
 
-  const handleMarkChannelDead = (id: string) => {
-    setDeadChannelIds((prev) => (prev.includes(id) ? prev : [...prev, id]));
-  };
-
-  const handleMarkChannelAlive = (id: string) => {
-    setDeadChannelIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : prev));
-  };
-
   const openSeriesEpisodes = async (ch: TvChannel) => {
     const acc =
       xtreamAccounts.find((a) => a.id === ch.xtreamAccountId) || xtreamAccounts[0];
@@ -798,11 +1045,12 @@ export const LiveTvModeView: React.FC<LiveTvModeViewProps> = ({
       setLastChannelId(activeChannel.id);
     }
     setPlayingEpisodeOverride(null);
+    setSelectedChannelObj(ch);
     setActiveChannelId(ch.id);
     setRecents((prev) => pushRecentChannel(prev, ch.id));
     setBrowseOrientation('horizontal');
-    setShowWheelOverlay(keepWheelOpen);
-    onToast(`iMPlayer · ${ch.name}`);
+    setShowWheelOverlay(keepWheelOpen && ch.mediaKind !== 'movie');
+    onToast(`Playing · ${ch.name}`);
   };
 
   const handlePlaySeriesEpisode = (
@@ -843,6 +1091,7 @@ export const LiveTvModeView: React.FC<LiveTvModeViewProps> = ({
         setLastChannelId(activeChannel.id);
       }
       setPlayingEpisodeOverride(null);
+      setSelectedChannelObj(nextCh);
       setActiveChannelId(nextCh.id);
       setRecents((prev) => pushRecentChannel(prev, nextCh.id));
     }
@@ -855,6 +1104,7 @@ export const LiveTvModeView: React.FC<LiveTvModeViewProps> = ({
     if (!target) return;
     const prevActive = activeChannel?.id || null;
     setPlayingEpisodeOverride(null);
+    setSelectedChannelObj(target);
     setActiveChannelId(target.id);
     setLastChannelId(prevActive);
     setRecents((prev) => pushRecentChannel(prev, target.id));
@@ -873,6 +1123,7 @@ export const LiveTvModeView: React.FC<LiveTvModeViewProps> = ({
       setLastChannelId(activeChannel.id);
     }
     setPlayingEpisodeOverride(null);
+    setSelectedChannelObj(exact);
     setActiveChannelId(exact.id);
     setRecents((prev) => pushRecentChannel(prev, exact.id));
     onToast(`CH ${exact.number} · ${exact.name}`);
@@ -954,10 +1205,15 @@ export const LiveTvModeView: React.FC<LiveTvModeViewProps> = ({
       });
       const payload = (await res.json()) as {
         error?: string;
+        catalogKey?: string;
+        accountInfo?: XtreamPortalMeta['accountInfo'];
+        totals?: { live: number; movies: number; series: number };
+        categories?: XtreamPortalMeta['categories'];
         live?: Array<{
           id: string;
           number: number;
           name: string;
+          categoryId?: string;
           category: string;
           logoUrl?: string;
           streamUrl: string;
@@ -967,19 +1223,24 @@ export const LiveTvModeView: React.FC<LiveTvModeViewProps> = ({
           id: string;
           number: number;
           name: string;
+          categoryId?: string;
           category: string;
           logoUrl?: string;
           streamUrl: string;
           fallbackUrl?: string;
+          rating?: string;
+          container?: string;
         }>;
         series?: Array<{
           id: string;
           seriesId?: string;
           number: number;
           name: string;
+          categoryId?: string;
           category: string;
           logoUrl?: string;
           streamUrl: string;
+          rating?: string;
         }>;
       };
 
@@ -989,45 +1250,29 @@ export const LiveTvModeView: React.FC<LiveTvModeViewProps> = ({
         return false;
       }
 
-      const mapItems = (
-        items: Array<{
-          id: string;
-          seriesId?: string;
-          number: number;
-          name: string;
-          category: string;
-          logoUrl?: string;
-          streamUrl: string;
-          fallbackUrl?: string;
-        }>,
-        fallbackCat: string,
-        mediaKind: 'live' | 'movie' | 'series'
-      ): TvChannel[] =>
-        items.map((item, idx) => ({
-          id: `${item.id}_${params.accountId}_${idx}`,
-          number: item.number || idx + 1,
-          name: item.name,
-          language: 'IPTV',
-          category: item.category || fallbackCat,
-          source: 'IPTV',
-          hd: /4k|uhd|fhd|hd|1080/i.test(item.name),
-          nowPlaying: `${params.accountName} · ${item.category || fallbackCat}`,
-          nextUp: mediaKind === 'live' ? 'Live IPTV Stream' : 'On Demand',
-          progress: 50,
-          accent: ACCENT_PALETTE[idx % ACCENT_PALETTE.length],
-          streamUrl: item.streamUrl,
-          fallbackUrl: item.fallbackUrl || getXtreamHlsFallbackUrl(item.streamUrl),
-          logoUrl: item.logoUrl,
-          mediaKind,
-          seriesId: item.seriesId,
-          xtreamAccountId: params.accountId,
-        }));
+      const liveItems = mapXtreamServerItems(
+        payload.live || [],
+        'Live TV',
+        'live',
+        params.accountId,
+        params.accountName
+      );
+      const movieItems = mapXtreamServerItems(
+        payload.movies || [],
+        'Movies',
+        'movie',
+        params.accountId,
+        params.accountName
+      );
+      const seriesItems = mapXtreamServerItems(
+        payload.series || [],
+        'Series',
+        'series',
+        params.accountId,
+        params.accountName
+      );
 
-      const imported: TvChannel[] = [
-        ...mapItems(payload.live || [], 'Live TV', 'live'),
-        ...mapItems(payload.movies || [], 'Movies', 'movie'),
-        ...mapItems(payload.series || [], 'Series', 'series'),
-      ];
+      const imported: TvChannel[] = [...liveItems, ...movieItems, ...seriesItems];
 
       if (imported.length === 0) {
         setLoginError(
@@ -1041,6 +1286,20 @@ export const LiveTvModeView: React.FC<LiveTvModeViewProps> = ({
         ...imported,
         ...prev.filter((c) => c.xtreamAccountId !== params.accountId),
       ]);
+      if (payload.catalogKey && payload.totals && payload.categories) {
+        setXtreamMeta({
+          accountId: params.accountId,
+          accountName: params.accountName,
+          catalogKey: payload.catalogKey,
+          totals: payload.totals,
+          accountInfo: payload.accountInfo,
+          categories: payload.categories,
+        });
+        setXtreamQueryItems(liveItems);
+        setXtreamQueryTotal(payload.totals.live);
+        setXtreamQueryHasMore(payload.totals.live > liveItems.length);
+      }
+      setSelectedChannelObj(imported[0]);
       setActiveChannelId(imported[0].id);
 
       if (params.saveAccount) {
@@ -1067,8 +1326,11 @@ export const LiveTvModeView: React.FC<LiveTvModeViewProps> = ({
       setSection('LIVE');
       setCategoryFilter('ALL');
       setBrowseOrientation('vertical');
+      const liveTot = payload.totals?.live ?? liveItems.length;
+      const movieTot = payload.totals?.movies ?? movieItems.length;
+      const seriesTot = payload.totals?.series ?? seriesItems.length;
       onToast(
-        `Xtream Connected · ${payload.live?.length || 0} Live · ${payload.movies?.length || 0} Movies · ${payload.series?.length || 0} Series`
+        `Xtream Connected · ${liveTot.toLocaleString()} Live · ${movieTot.toLocaleString()} Movies · ${seriesTot.toLocaleString()} Series`
       );
       return true;
     } catch {
@@ -1076,6 +1338,61 @@ export const LiveTvModeView: React.FC<LiveTvModeViewProps> = ({
         'Network error while connecting to Xtream portal. Please check your Server URL.'
       );
       return false;
+    } finally {
+      setIsConnecting(false);
+    }
+  };
+
+  // Auto-reconnect saved Xtream account on IPTV reload so all 15K+ Live / 66K+ Movies / 18K+ Series stay 100% live!
+  useEffect(() => {
+    if (
+      mode !== 'IPTV' ||
+      !idbHydrated ||
+      autoReconnectDoneRef.current ||
+      xtreamAccounts.length === 0 ||
+      isConnecting
+    ) {
+      return;
+    }
+    autoReconnectDoneRef.current = true;
+    if (!xtreamMeta) {
+      const acc = xtreamAccounts[0];
+      void connectXtreamCredentials({
+        accountId: acc.id,
+        accountName: acc.name,
+        server: acc.server,
+        username: acc.username,
+        password: acc.password,
+        format: acc.streamFormat,
+        saveAccount: false,
+      });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mode, idbHydrated, xtreamAccounts.length, xtreamMeta]);
+
+  const handleLoadIptvOrgPublicPack = async (country = 'in', label = 'India') => {
+    setIsConnecting(true);
+    setLoginError(null);
+    try {
+      const res = await fetch(`/api/iptv/iptv-org?country=${encodeURIComponent(country)}`);
+      const data = (await res.json()) as { text?: string; error?: string };
+      if (!res.ok || !data.text) {
+        setLoginError(data.error || 'Could not load IPTV-Org playlist.');
+        return;
+      }
+      const parsed = parseIptvM3uText(data.text, '');
+      if (parsed.length === 0) {
+        setLoginError('IPTV-Org returned no playable streams.');
+        return;
+      }
+      setCustomChannels((prev) => [...parsed, ...prev]);
+      setActiveChannelId(parsed[0].id);
+      setSettingsHubOpen(false);
+      setSection('LIVE');
+      setBrowseOrientation('vertical');
+      onToast(`Imported ${parsed.length.toLocaleString()} IPTV-Org ${label} channels`);
+    } catch {
+      setLoginError('Network error fetching IPTV-Org playlist.');
     } finally {
       setIsConnecting(false);
     }
@@ -1165,10 +1482,42 @@ export const LiveTvModeView: React.FC<LiveTvModeViewProps> = ({
     label: string;
     icon: React.ReactNode;
   }[] = [
-    { id: 'LIVE', label: 'Live TV', icon: <Tv className="w-[17px] h-[17px]" /> },
-    { id: 'MOVIES', label: 'Movies', icon: <Clapperboard className="w-[17px] h-[17px]" /> },
-    { id: 'SERIES', label: 'Series', icon: <Layers className="w-[17px] h-[17px]" /> },
-    { id: 'RADIO', label: 'Radio', icon: <Radio className="w-[17px] h-[17px]" /> },
+    {
+      id: 'LIVE',
+      label: 'Live',
+      icon: (
+        <span className="w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-gradient-to-br from-indigo-500 via-blue-700 to-violet-950 border border-white/80 flex items-center justify-center shadow-inner">
+          <Tv className="w-4 h-4 text-sky-200" />
+        </span>
+      ),
+    },
+    {
+      id: 'MOVIES',
+      label: 'Movies',
+      icon: (
+        <span className="w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-gradient-to-br from-amber-500 via-orange-700 to-slate-950 border border-white/80 flex items-center justify-center shadow-inner">
+          <Clapperboard className="w-4 h-4 text-amber-100" />
+        </span>
+      ),
+    },
+    {
+      id: 'SERIES',
+      label: 'Series',
+      icon: (
+        <span className="w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-gradient-to-br from-fuchsia-600 via-purple-800 to-slate-950 border border-white/80 flex items-center justify-center shadow-inner">
+          <Film className="w-4 h-4 text-fuchsia-100" />
+        </span>
+      ),
+    },
+    {
+      id: 'RADIO',
+      label: 'Radio',
+      icon: (
+        <span className="w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-gradient-to-br from-rose-500 via-orange-600 to-amber-800 border border-white/80 flex items-center justify-center shadow-inner">
+          <Radio className="w-4 h-4 text-amber-100" />
+        </span>
+      ),
+    },
   ];
 
   const isIptvEmpty = mode === 'IPTV' && customChannels.length === 0;
@@ -1195,34 +1544,52 @@ export const LiveTvModeView: React.FC<LiveTvModeViewProps> = ({
         aria-hidden="true"
         className="pointer-events-none absolute inset-0"
         style={{
-          background: `radial-gradient(circle at 22% 8%, rgba(255,255,255,0.08) 0%, transparent 45%), radial-gradient(circle at 82% 88%, ${activeTheme.accentGlow} 0%, transparent 52%)`,
+          background: `radial-gradient(circle at 22% 8%, rgba(255,255,255,0.10) 0%, transparent 45%), radial-gradient(circle at 82% 88%, ${activeTheme.accentGlow} 0%, transparent 52%)`,
         }}
       />
 
-      {/* ==================== MINIMALIST 7-ORB RADIANT CRYSTAL HEADER ==================== */}
-      {/* Left: Home (1) · Center: Live TV, Movies, Series, Radio (4) · Right: Search, Settings (2) */}
+      {/* ==================== ATTACHMENT 1 CENTERED SPARKLING CRYSTAL ORBS HEADER ==================== */}
+      {/* Single centered row: Home · Menu · Live · Movies · Series · Radio · Fav · Search */}
       <header
         data-testid="iptv-luxury-header"
-        className="relative z-30 shrink-0 px-2.5 sm:px-5 pt-2.5 pb-2 grid grid-cols-[auto_1fr_auto] items-start gap-2 sm:gap-4"
+        className="relative z-30 shrink-0 px-3 sm:px-5 pt-2.5 pb-2 flex items-center justify-center"
       >
-        {/* Left Orb: Home */}
-        <div className="flex items-start shrink-0">
+        <nav
+          aria-label="IPTV sections"
+          data-testid="iptv-section-tabs"
+          className="flex items-center justify-start sm:justify-center gap-2 sm:gap-4 max-w-full overflow-x-auto no-scrollbar px-1 py-1"
+        >
           <CrystalHeaderOrb
             label="Home"
-            icon={<Home className="w-[17px] h-[17px]" />}
+            icon={
+              <span className="w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-gradient-to-br from-sky-400 via-blue-600 to-indigo-800 border border-white/80 flex items-center justify-center shadow-inner">
+                <Home className="w-4 h-4 text-white" />
+              </span>
+            }
             theme={activeTheme}
             onClick={onBackHome}
             ariaLabel="Back to Home"
             testId="iptv-home-btn"
           />
-        </div>
 
-        {/* Center 4 Orbs: Live TV · Movies · Series · Radio */}
-        <nav
-          aria-label="IPTV sections"
-          data-testid="iptv-section-tabs"
-          className="flex items-start justify-center gap-2.5 sm:gap-5 min-w-0"
-        >
+          <CrystalHeaderOrb
+            label="Menu"
+            icon={
+              <span className="grid grid-cols-2 gap-[3px] p-1">
+                <span className="w-2.5 h-2.5 rounded-[3px] bg-gradient-to-br from-sky-300 to-cyan-500 shadow" />
+                <span className="w-2.5 h-2.5 rounded-[3px] bg-gradient-to-br from-rose-300 to-pink-500 shadow" />
+                <span className="w-2.5 h-2.5 rounded-[3px] bg-gradient-to-br from-emerald-300 to-teal-500 shadow" />
+                <span className="w-2.5 h-2.5 rounded-[3px] bg-gradient-to-br from-amber-200 to-orange-500 shadow" />
+              </span>
+            }
+            active={settingsHubOpen}
+            badgeDot={hasActiveSubFilter}
+            theme={activeTheme}
+            onClick={() => openHubAt(isIptvEmpty ? 'id' : 'categories')}
+            ariaLabel="Open IPTV Settings Hub"
+            testId="iptv-settings-hub-btn"
+          />
+
           {centerTabs.map((t) => {
             const active = section === t.id;
             return (
@@ -1247,44 +1614,42 @@ export const LiveTvModeView: React.FC<LiveTvModeViewProps> = ({
               />
             );
           })}
-        </nav>
 
-        {/* Right 2 Orbs: Search & Unified Settings Hub */}
-        <div className="flex items-start gap-2 sm:gap-3 shrink-0">
+          <CrystalHeaderOrb
+            label="Fav"
+            icon={
+              <Heart className="w-6 h-6 sm:w-7 sm:h-7 fill-rose-500 text-rose-200 drop-shadow-[0_2px_6px_rgba(225,29,72,0.75)]" />
+            }
+            active={section === 'FAV'}
+            theme={activeTheme}
+            onClick={() => {
+              setSection('FAV');
+              if (browseOrientation === 'horizontal') {
+                setBrowseOrientation('vertical');
+              }
+            }}
+            ariaLabel="Favorite channels"
+            testId="iptv-tab-fav"
+          />
+
           <CrystalHeaderOrb
             label="Search"
-            icon={<Search className="w-[17px] h-[17px]" />}
+            icon={
+              <Search className="w-5 h-5 sm:w-6 sm:h-6 text-white drop-shadow-[0_2px_6px_rgba(0,0,0,0.75)]" />
+            }
             active={searchOpen || Boolean(query)}
             theme={activeTheme}
             onClick={() => setSearchOpen((s) => !s)}
             ariaLabel="Toggle channel search"
             testId="iptv-search-btn"
           />
-          <CrystalHeaderOrb
-            label="Settings"
-            icon={<Settings className="w-[17px] h-[17px]" />}
-            active={settingsHubOpen}
-            badgeDot={hasActiveSubFilter}
-            theme={activeTheme}
-            onClick={() => openHubAt(isIptvEmpty ? 'id' : 'categories')}
-            ariaLabel="Open IPTV Settings Hub"
-            testId="iptv-settings-hub-btn"
-          />
-        </div>
+        </nav>
       </header>
 
-      {/* Expandable Crystal Glass Search Bar */}
+      {/* Expandable YT-TV 3D Crystal Glass Search Bar */}
       {searchOpen && (
         <div className="relative z-20 shrink-0 px-3 sm:px-5 pb-2">
-          <div
-            className="rounded-2xl px-3.5 py-2 flex items-center gap-2.5 max-w-md mx-auto border shadow-[0_12px_30px_rgba(68,14,96,0.34)]"
-            style={{
-              background: activeTheme.panelBg,
-              borderColor: activeTheme.panelBorder,
-              backdropFilter: 'blur(18px) saturate(185%)',
-              WebkitBackdropFilter: 'blur(18px) saturate(185%)',
-            }}
-          >
+          <div className="crystal-3d-input rounded-full px-4 py-2 flex items-center gap-2.5 max-w-md mx-auto">
             <Search className="w-4 h-4 text-white shrink-0" />
             <input
               type="text"
@@ -1292,14 +1657,14 @@ export const LiveTvModeView: React.FC<LiveTvModeViewProps> = ({
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Search Indian 4K, Movies, Sports, Regional, Bhakti…"
               aria-label="Search IPTV channels"
-              className="w-full bg-transparent text-xs sm:text-sm font-semibold text-white placeholder:text-white/70 focus:outline-none"
+              className="w-full bg-transparent text-xs sm:text-sm font-semibold text-white placeholder:text-white/75 focus:outline-none"
             />
             {query && (
               <button
                 type="button"
                 onClick={() => setQuery('')}
                 aria-label="Clear search"
-                className="vision-3d-orb w-7 h-7 rounded-full flex items-center justify-center text-white cursor-pointer shrink-0"
+                className="crystal-orb w-7 h-7 rounded-full flex items-center justify-center text-white cursor-pointer shrink-0"
               >
                 <X className="w-3.5 h-3.5" />
               </button>
@@ -1308,80 +1673,38 @@ export const LiveTvModeView: React.FC<LiveTvModeViewProps> = ({
         </div>
       )}
 
-      {/* ==================== MODE ACTION BAR (S.TV GITHUB SYNC — 360° CRYSTAL ORBS ONLY) ==================== */}
-      {mode === 'STV' && browseOrientation === 'vertical' && (
-        <div className="relative z-20 shrink-0 px-3 sm:px-5 pb-2">
-          <div
-            data-testid="stv-github-bar"
-            className="rounded-2xl px-4 py-2 border flex items-center justify-between gap-3"
-            style={{
-              background: activeTheme.panelBg,
-              borderColor: activeTheme.panelBorder,
-              backdropFilter: 'blur(18px) saturate(185%)',
-              WebkitBackdropFilter: 'blur(18px) saturate(185%)',
-            }}
-          >
-            <div className="flex items-center gap-2.5 min-w-0">
-              <span className="w-2.5 h-2.5 rounded-full bg-emerald-300 shadow-[0_0_10px_#6ee7b7] shrink-0" />
-              <div className="min-w-0">
-                <div className="text-xs font-extrabold text-white truncate">
-                  S.SmartTV GitHub Live ·{' '}
-                  {githubTvLoading
-                    ? 'Loading verified channels…'
-                    : `${baseChannels.length.toLocaleString()} Real Channels`}
-                </div>
-                <div className="text-[10.5px] font-medium text-white/80 truncate">
-                  India Hindi · Pakistan Hindi/Urdu · Sports · News · Movies · Devotional
-                  {githubTvMeta.liveSyncedCount > 0
-                    ? ` (+${githubTvMeta.liveSyncedCount} freshly synced)`
-                    : ''}
-                </div>
-              </div>
+      {/* ==================== COMPACT ACTIVE-FILTER / PRO-GUIDE BAR ONLY (ZERO CLUTTER IN DEFAULT VERTICAL 3D VIEW!) ==================== */}
+      {!isIptvEmpty &&
+        browseOrientation === 'vertical' &&
+        (browseViewMode === 'proguide' || categoryFilter !== 'ALL') && (
+          <div className="relative z-20 shrink-0 px-3 sm:px-5 pb-1.5 flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2 min-w-0">
+              {categoryFilter !== 'ALL' && (
+                <CrystalRoundPill
+                  label="Show All Channels"
+                  icon={<X className="w-3.5 h-3.5" />}
+                  active
+                  theme={activeTheme}
+                  onClick={() => setCategoryFilter('ALL')}
+                />
+              )}
+              {xtreamQueryLoading && (
+                <span className="w-8 h-8 rounded-full vision-3d-orb flex items-center justify-center text-amber-200">
+                  <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                </span>
+              )}
             </div>
-            <CrystalOrbButton
-              label={githubTvSyncing ? 'Syncing' : 'Sync'}
-              icon={<RefreshCw className={`w-4 h-4 ${githubTvSyncing ? 'animate-spin' : ''}`} />}
-              size="sm"
-              active
-              disabled={githubTvSyncing}
-              theme={activeTheme}
-              testId="stv-sync-github-btn"
-              ariaLabel="Sync Live GitHub Channels"
-              onClick={() => void loadGithubTvCatalog(true)}
-            />
-          </div>
-        </div>
-      )}
-
-      {/* ==================== WINDOWS MOUSE-SCROLLABLE 3D CRYSTAL HEX-GEM CATEGORY BAR (ZERO CAPSULES!) ==================== */}
-      {!isIptvEmpty && browseOrientation === 'vertical' && orderedCategories.length > 1 && (
-        <div className="relative z-20 shrink-0 px-3 sm:px-5 pb-2">
-          <WindowsMouseScrollRow
-            dataTestId="livetv-category-strip"
-            ariaLabel="Channel categories"
-            scrollStep={280}
-            innerClassName="gap-2 py-1"
-          >
-            <CrystalHexGem
-              label="All"
-              count={sectionChannelsWithoutCat.length.toLocaleString()}
-              active={categoryFilter === 'ALL'}
-              theme={activeTheme}
-              onClick={() => setCategoryFilter('ALL')}
-            />
-            {orderedCategories.slice(0, 32).map((cat) => (
-              <CrystalHexGem
-                key={cat.id}
-                label={cat.label}
-                count={cat.count}
-                active={categoryFilter === cat.id}
+            {browseViewMode === 'proguide' && (
+              <CrystalRoundPill
+                label="3D Grid View"
+                icon={<Grid2x2 className="w-3.5 h-3.5" />}
+                active
                 theme={activeTheme}
-                onClick={() => setCategoryFilter(cat.id)}
+                onClick={() => setBrowseViewMode('vertical3d')}
               />
-            ))}
-          </WindowsMouseScrollRow>
-        </div>
-      )}
+            )}
+          </div>
+        )}
 
       {/* ==================== MAIN DUAL-MODE 3D STAGE ==================== */}
       <main className="relative z-10 flex-1 min-h-0 px-2.5 sm:px-4 pb-2.5 flex flex-col">
@@ -1477,14 +1800,7 @@ export const LiveTvModeView: React.FC<LiveTvModeViewProps> = ({
                   onClick={() => void handleLoadGithubPackIntoIptv()}
                   className="group flex flex-col items-center gap-1.5 cursor-pointer disabled:opacity-50"
                 >
-                  <span
-                    className="w-14 h-14 rounded-full flex items-center justify-center text-white transition-transform group-hover:scale-108 group-active:scale-95"
-                    style={{
-                      background: 'linear-gradient(135deg, #10b981, #0ea5e9)',
-                      border: `1.5px solid ${activeTheme.panelBorder}`,
-                      boxShadow: `0 10px 24px -6px rgba(16,185,129,0.55), inset 0 2px 3px rgba(255,255,255,0.75)`,
-                    }}
-                  >
+                  <span className="w-14 h-14 rounded-full crystal-orb flex items-center justify-center text-white transition-transform group-hover:scale-108 group-active:scale-95">
                     {isConnecting ? (
                       <RefreshCw className="w-6 h-6 animate-spin" />
                     ) : (
@@ -1536,8 +1852,266 @@ export const LiveTvModeView: React.FC<LiveTvModeViewProps> = ({
                 </div>
               </div>
             </div>
+          ) : browseViewMode === 'proguide' ? (
+            /* CRYSTAL PRO GUIDE: Split-Pane Category Sidebar + Movie Poster / Channel Grid (ALL 100K+ Streams) */
+            <div
+              data-testid="iptv-pro-guide"
+              className="flex-1 min-h-0 grid grid-cols-1 md:grid-cols-[260px_1fr] gap-3 overflow-hidden"
+            >
+              {/* Left Crystal Category Sidebar */}
+              <aside
+                className="hidden md:flex flex-col min-h-0 rounded-[26px] border backdrop-blur-2xl overflow-hidden shadow-[0_20px_48px_rgba(32,8,56,0.42)]"
+                style={{
+                  background: activeTheme.panelBg,
+                  borderColor: activeTheme.panelBorder,
+                }}
+              >
+                <div className="p-2.5 border-b border-white/15 shrink-0">
+                  <div className="crystal-3d-input flex items-center gap-2 px-3 py-1.5 rounded-full">
+                    <Search className="w-3.5 h-3.5 text-white/85 shrink-0 relative z-10" />
+                    <input
+                      type="text"
+                      value={sidebarCatQuery}
+                      onChange={(e) => setSidebarCatQuery(e.target.value)}
+                      placeholder="Filter categories…"
+                      className="relative z-10 w-full bg-transparent text-xs font-bold text-white placeholder:text-white/75 focus:outline-none"
+                    />
+                  </div>
+                </div>
+                <div className="flex-1 min-h-0 overflow-y-auto crystal-scroll p-2 space-y-1.5">
+                  <button
+                    type="button"
+                    onClick={() => setCategoryFilter('ALL')}
+                    className={`w-full px-3.5 py-2 rounded-full flex items-center justify-between gap-2 text-left text-xs font-bold cursor-pointer transition-all ${
+                      categoryFilter === 'ALL'
+                        ? 'crystal-3d-pill crystal-3d-pill-active text-white'
+                        : 'crystal-3d-pill text-white/90'
+                    }`}
+                  >
+                    <span className="truncate relative z-10">
+                      All {section === 'MOVIES' ? 'Movies' : section === 'SERIES' ? 'Series' : 'Channels'}
+                    </span>
+                    <span className="font-mono text-[10.5px] text-amber-200 tabular-nums shrink-0 relative z-10">
+                      {(isXtreamServerBrowse
+                        ? section === 'MOVIES'
+                          ? xtreamMeta?.totals.movies ?? 0
+                          : section === 'SERIES'
+                          ? xtreamMeta?.totals.series ?? 0
+                          : xtreamMeta?.totals.live ?? 0
+                        : sectionChannelsWithoutCat.length
+                      ).toLocaleString()}
+                    </span>
+                  </button>
+                  {(isXtreamServerBrowse
+                    ? activeXtreamCategories.map((c) => ({ id: c.id, label: c.name, count: c.count }))
+                    : orderedCategories.map((c) => ({ id: c.id, label: c.label, count: c.count }))
+                  )
+                    .filter((c) =>
+                      !sidebarCatQuery.trim()
+                        ? true
+                        : c.label.toLowerCase().includes(sidebarCatQuery.trim().toLowerCase())
+                    )
+                    .map((cat) => (
+                      <button
+                        key={cat.id}
+                        type="button"
+                        onClick={() => setCategoryFilter(cat.id)}
+                        className={`w-full px-3.5 py-2 rounded-full flex items-center justify-between gap-2 text-left text-xs cursor-pointer transition-all ${
+                          categoryFilter === cat.id
+                            ? 'crystal-3d-pill crystal-3d-pill-active text-white font-bold'
+                            : 'crystal-3d-pill text-white/90 font-semibold'
+                        }`}
+                      >
+                        <span className="truncate relative z-10">{cat.label}</span>
+                        <span className="font-mono text-[10.5px] text-amber-200/95 tabular-nums shrink-0 relative z-10">
+                          {cat.count.toLocaleString()}
+                        </span>
+                      </button>
+                    ))}
+                </div>
+              </aside>
+
+              {/* Right High-Density Crystal Channel / Movie Poster / Web Series Grid */}
+              <section
+                className="flex-1 min-h-0 flex flex-col rounded-[26px] border backdrop-blur-2xl overflow-hidden shadow-[0_20px_48px_rgba(32,8,56,0.42)]"
+                style={{
+                  background: activeTheme.panelBg,
+                  borderColor: activeTheme.panelBorder,
+                }}
+              >
+                <div className="px-4 py-2.5 border-b border-white/15 flex items-center justify-between gap-2 shrink-0">
+                  <div className="text-xs font-bold text-white/90">
+                    Showing <span className="font-mono text-white tabular-nums">{filteredChannels.length.toLocaleString()}</span> of{' '}
+                    <span className="font-mono text-amber-200 tabular-nums">{totalMatchingCount.toLocaleString()}</span>{' '}
+                    {section === 'MOVIES' ? 'Movies' : section === 'SERIES' ? 'Web Series' : 'Live Channels'}
+                  </div>
+                  <div className="crystal-3d-input flex items-center gap-1.5 px-3 py-1.5 rounded-full">
+                    <Search className="w-3.5 h-3.5 text-white/85 shrink-0 relative z-10" />
+                    <input
+                      type="text"
+                      value={query}
+                      onChange={(e) => setQuery(e.target.value)}
+                      placeholder={`Search ${totalMatchingCount.toLocaleString()} items…`}
+                      className="relative z-10 w-36 sm:w-52 bg-transparent text-xs font-bold text-white placeholder:text-white/75 focus:outline-none"
+                    />
+                    {query && (
+                      <button
+                        type="button"
+                        onClick={() => setQuery('')}
+                        aria-label="Clear search"
+                        className="relative z-10 text-white/80 hover:text-white cursor-pointer"
+                      >
+                        <X className="w-3 h-3" />
+                      </button>
+                    )}
+                  </div>
+                </div>
+
+                <div className="flex-1 min-h-0 overflow-y-auto crystal-scroll p-3">
+                  <div
+                    className={
+                      section === 'MOVIES' || section === 'SERIES'
+                        ? 'grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-3'
+                        : 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-2.5'
+                    }
+                  >
+                    {filteredChannels.map((ch) => {
+                      const isFav = favorites.includes(ch.id);
+                      const isPoster = section === 'MOVIES' || section === 'SERIES';
+                      if (isPoster) {
+                        return (
+                          <div
+                            key={ch.id}
+                            className="group relative rounded-3xl bg-white/8 border border-white/20 hover:border-white/55 overflow-hidden transition-all flex flex-col shadow-[0_12px_28px_rgba(0,0,0,0.35)]"
+                          >
+                            <button
+                              type="button"
+                              onClick={() => handleSelectAndPlay(ch, false)}
+                              className="w-full aspect-[2/3] bg-slate-950/75 relative overflow-hidden cursor-pointer text-left"
+                            >
+                              {ch.logoUrl ? (
+                                <img
+                                  src={ch.logoUrl}
+                                  alt={ch.name}
+                                  loading="lazy"
+                                  referrerPolicy="no-referrer"
+                                  className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                                  onError={(e) => {
+                                    e.currentTarget.style.display = 'none';
+                                  }}
+                                />
+                              ) : (
+                                <div className="w-full h-full flex items-center justify-center bg-gradient-to-br from-slate-800/80 to-slate-950/90 p-3 text-center">
+                                  <Film className="w-8 h-8 text-white/45" />
+                                </div>
+                              )}
+                              <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/15 to-transparent opacity-85 group-hover:opacity-100 transition-opacity" />
+                              <div className="absolute inset-x-0 bottom-0 p-2.5 space-y-0.5">
+                                <div className="text-xs font-bold text-white line-clamp-2 leading-tight">
+                                  {ch.name}
+                                </div>
+                                <div className="text-[10.5px] text-white/80 truncate">
+                                  {ch.category}
+                                  {ch.rating ? ` · ★ ${ch.rating}` : ''}
+                                  {ch.container ? ` · ${ch.container.toUpperCase()}` : ''}
+                                </div>
+                              </div>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                handleToggleFavorite(ch.id);
+                              }}
+                              aria-label="Toggle favorite"
+                              className="absolute top-2 right-2 w-8 h-8 rounded-full vision-3d-orb flex items-center justify-center text-white cursor-pointer"
+                            >
+                              <Heart className={`w-3.5 h-3.5 ${isFav ? 'fill-rose-400 text-rose-400' : ''}`} />
+                            </button>
+                          </div>
+                        );
+                      }
+
+                      return (
+                        <div
+                          key={ch.id}
+                          className="group crystal-3d-pill rounded-full pl-2 pr-2.5 py-2 flex items-center gap-3 transition-all"
+                        >
+                          <button
+                            type="button"
+                            onClick={() => handleSelectAndPlay(ch, false)}
+                            className="flex-1 min-w-0 flex items-center gap-3 text-left cursor-pointer"
+                          >
+                            <div className="w-10 h-10 rounded-full bg-slate-950/75 border border-white/25 flex items-center justify-center overflow-hidden shrink-0">
+                              {ch.logoUrl ? (
+                                <img
+                                  src={ch.logoUrl}
+                                  alt={ch.name}
+                                  loading="lazy"
+                                  referrerPolicy="no-referrer"
+                                  className="w-full h-full object-contain p-1.5"
+                                  onError={(e) => {
+                                    e.currentTarget.style.display = 'none';
+                                  }}
+                                />
+                              ) : (
+                                <Tv className="w-4 h-4 text-white/65" />
+                              )}
+                            </div>
+                            <div className="min-w-0 flex-1">
+                              <div className="flex items-center gap-1.5 min-w-0">
+                                <span className="font-mono text-[10.5px] text-amber-200 tabular-nums shrink-0">
+                                  #{ch.number}
+                                </span>
+                                <span className="text-xs font-bold text-white truncate">
+                                  {ch.name}
+                                </span>
+                              </div>
+                              <div className="text-[10.5px] text-white/70 truncate mt-0.5">
+                                {ch.category}
+                              </div>
+                            </div>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleToggleFavorite(ch.id)}
+                            aria-label="Toggle favorite"
+                            className="w-8 h-8 rounded-full vision-3d-orb flex items-center justify-center text-white/85 hover:text-rose-300 cursor-pointer shrink-0"
+                          >
+                            <Heart className={`w-3.5 h-3.5 ${isFav ? 'fill-rose-400 text-rose-400' : ''}`} />
+                          </button>
+                        </div>
+                      );
+                    })}
+                  </div>
+
+                  {isXtreamServerBrowse && xtreamQueryHasMore && (
+                    <div className="pt-4 pb-2 flex justify-center">
+                      <CrystalRoundPill
+                        label={
+                          xtreamQueryLoading
+                            ? 'Loading next batch…'
+                            : `Load More (${xtreamQueryItems.length.toLocaleString()} / ${totalMatchingCount.toLocaleString()})`
+                        }
+                        icon={xtreamQueryLoading ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : undefined}
+                        size="md"
+                        active
+                        disabled={xtreamQueryLoading}
+                        theme={activeTheme}
+                        onClick={() =>
+                          void queryXtreamServerPage({
+                            offset: xtreamQueryItems.length,
+                            append: true,
+                          })
+                        }
+                      />
+                    </div>
+                  )}
+                </div>
+              </section>
+            </div>
           ) : (
-            /* VERTICAL MODE: Original 3D Curved Cylinder Sphere Gallery */
+            /* RESTORED DEFAULT VERTICAL MODE: 2-Row Constant Vertical 3D Crystal Drum */
             <div className="flex-1 min-h-0 flex flex-col">
               <div className="flex-1 min-h-0">
                 <IptvChannelWheel3D
@@ -1546,10 +2120,41 @@ export const LiveTvModeView: React.FC<LiveTvModeViewProps> = ({
                   orientation="vertical"
                   portrait={portrait}
                   favorites={favorites}
+                  totalCount={totalMatchingCount}
                   onToggleFavorite={handleToggleFavorite}
-                  onSelectAndPlay={(ch) => handleSelectAndPlay(ch, true)}
+                  onSelectAndPlay={(ch) => handleSelectAndPlay(ch, false)}
+                  onReachEnd={() => {
+                    if (isXtreamServerBrowse && xtreamQueryHasMore && !xtreamQueryLoading) {
+                      void queryXtreamServerPage({
+                        offset: xtreamQueryItems.length,
+                        append: true,
+                      });
+                    }
+                  }}
                 />
               </div>
+              {isXtreamServerBrowse && xtreamQueryHasMore && (
+                <div className="shrink-0 flex items-center justify-center pb-1 pt-1">
+                  <CrystalRoundPill
+                    label={
+                      xtreamQueryLoading
+                        ? 'Loading more…'
+                        : `Load More (${xtreamQueryItems.length.toLocaleString()} of ${totalMatchingCount.toLocaleString()})`
+                    }
+                    icon={xtreamQueryLoading ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : undefined}
+                    size="sm"
+                    active
+                    disabled={xtreamQueryLoading}
+                    theme={activeTheme}
+                    onClick={() =>
+                      void queryXtreamServerPage({
+                        offset: xtreamQueryItems.length,
+                        append: true,
+                      })
+                    }
+                  />
+                </div>
+              )}
             </div>
           )
         ) : (
@@ -1597,8 +2202,6 @@ export const LiveTvModeView: React.FC<LiveTvModeViewProps> = ({
                     }
                     channelNumber={activeChannel.number}
                     channelIndexLabel={channelIndexLabel}
-                    onStreamDead={() => handleMarkChannelDead(activeChannel.id)}
-                    onStreamAlive={() => handleMarkChannelAlive(activeChannel.id)}
                     nowPlaying={
                       liveEpg && liveEpg.channelId === activeChannel.id
                         ? liveEpg.nowPlaying
@@ -1639,6 +2242,29 @@ export const LiveTvModeView: React.FC<LiveTvModeViewProps> = ({
                     decoderMode={imDecoder}
                     onChangeDecoderMode={setImDecoder}
                     onToast={onToast}
+                    drawerChannels={activePool}
+                    activeChannelId={activeChannel.id}
+                    drawerTotalCount={totalMatchingCount}
+                    drawerQuery={query}
+                    onDrawerQueryChange={setQuery}
+                    drawerCategories={
+                      isXtreamServerBrowse
+                        ? activeXtreamCategories
+                        : orderedCategories.map((c) => ({ id: c.id, name: c.label, count: c.count }))
+                    }
+                    drawerCategoryId={categoryFilter}
+                    onDrawerCategoryChange={setCategoryFilter}
+                    onSelectDrawerChannel={(chId) => {
+                      const found = activePool.find((c) => c.id === chId);
+                      if (found) handleSelectAndPlay(found, showWheelOverlay);
+                    }}
+                    hasMoreDrawerChannels={isXtreamServerBrowse && xtreamQueryHasMore}
+                    onLoadMoreDrawerChannels={() =>
+                      void queryXtreamServerPage({
+                        offset: xtreamQueryItems.length,
+                        append: true,
+                      })
+                    }
                     bottomOverlay={
                       <IptvChannelWheel3D
                         channels={activePool}
@@ -1704,19 +2330,13 @@ export const LiveTvModeView: React.FC<LiveTvModeViewProps> = ({
           data-testid="iptv-settings-hub"
           className="fixed inset-0 z-[95] flex items-center justify-center p-2.5 sm:p-5 backdrop-blur-md"
           style={{
-            background: 'rgba(66, 16, 98, 0.34)',
+            background: 'rgba(14, 17, 24, 0.56)',
           }}
           onClick={() => setSettingsHubOpen(false)}
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-2xl rounded-[28px] p-4 sm:p-5 text-white max-h-[88vh] flex flex-col border shadow-[0_28px_72px_rgba(68,14,96,0.48)]"
-            style={{
-              background: activeTheme.panelBg,
-              borderColor: activeTheme.panelBorder,
-              backdropFilter: 'blur(26px) saturate(190%)',
-              WebkitBackdropFilter: 'blur(26px) saturate(190%)',
-            }}
+            className="menu-glass-shell w-full max-w-2xl rounded-[28px] p-4 sm:p-5 text-white max-h-[88vh] flex flex-col"
           >
             {/* Modal Header */}
             <div className="flex items-center justify-between pb-2.5 border-b border-white/25 shrink-0">
@@ -1731,14 +2351,59 @@ export const LiveTvModeView: React.FC<LiveTvModeViewProps> = ({
                   {activeTheme.code} · {activeTheme.name} · iMPlayer Engine
                 </p>
               </div>
-              <button
-                type="button"
-                onClick={() => setSettingsHubOpen(false)}
-                aria-label="Close IPTV Settings Hub"
-                className="vision-3d-orb w-9 h-9 rounded-full flex items-center justify-center text-white cursor-pointer shrink-0"
-              >
-                <X className="w-4 h-4" />
-              </button>
+              <div className="flex items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  data-testid="iptv-view-vertical3d"
+                  onClick={() => {
+                    setBrowseViewMode('vertical3d');
+                    setSettingsHubOpen(false);
+                  }}
+                  aria-label="Vertical 3D Crystal Grid View"
+                  className={`${
+                    browseViewMode === 'vertical3d' ? 'crystal-3d-pill-active' : 'crystal-3d-pill'
+                  } rounded-full px-3 py-1.5 text-[10.5px] font-black text-white flex items-center gap-1.5 cursor-pointer`}
+                >
+                  <Grid2x2 className="w-3.5 h-3.5 relative z-10" />
+                  <span className="relative z-10 hidden sm:inline">3D Grid</span>
+                </button>
+                <button
+                  type="button"
+                  data-testid="iptv-view-proguide"
+                  onClick={() => {
+                    setBrowseViewMode('proguide');
+                    setSettingsHubOpen(false);
+                  }}
+                  aria-label="Category Sidebar & Poster Guide"
+                  className={`${
+                    browseViewMode === 'proguide' ? 'crystal-3d-pill-active' : 'crystal-3d-pill'
+                  } rounded-full px-3 py-1.5 text-[10.5px] font-black text-white flex items-center gap-1.5 cursor-pointer`}
+                >
+                  <LayoutGrid className="w-3.5 h-3.5 relative z-10" />
+                  <span className="relative z-10 hidden sm:inline">Guide</span>
+                </button>
+                {mode === 'STV' && (
+                  <button
+                    type="button"
+                    data-testid="stv-sync-github-btn"
+                    disabled={githubTvSyncing}
+                    onClick={() => void loadGithubTvCatalog(true)}
+                    aria-label="Sync Live GitHub Channels"
+                    className="crystal-3d-pill rounded-full px-3 py-1.5 text-[10.5px] font-black text-white flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                  >
+                    <RefreshCw className={`w-3.5 h-3.5 relative z-10 ${githubTvSyncing ? 'animate-spin' : ''}`} />
+                    <span className="relative z-10">{githubTvSyncing ? 'Syncing' : 'Sync'}</span>
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setSettingsHubOpen(false)}
+                  aria-label="Close IPTV Settings Hub"
+                  className="vision-3d-orb w-9 h-9 rounded-full flex items-center justify-center text-white cursor-pointer shrink-0"
+                >
+                  <X className="w-4 h-4 relative z-10" />
+                </button>
+              </div>
             </div>
 
             {/* Live Catalog Counts Strip (Total · Live TV · Movies · Series · Favorites · Adult Status) */}
@@ -2028,60 +2693,53 @@ export const LiveTvModeView: React.FC<LiveTvModeViewProps> = ({
                         <div className="text-[10px] font-bold uppercase text-white/80">
                           Zap Buffer Mode
                         </div>
-                        <select
-                          value={imBufferMode}
-                          onChange={(e) => {
-                            setImBufferMode(e.target.value);
-                            onToast(`Buffer · ${e.target.value}`);
-                          }}
-                          className="w-full rounded-xl px-2.5 py-2 text-xs font-semibold text-white border border-white/30 bg-white/15 focus:outline-none"
-                        >
-                          {IMPLAYER_BUFFERS.map((b) => (
-                            <option key={b} value={b} className="text-purple-950">
-                              {b}
-                            </option>
-                          ))}
-                        </select>
+                        <div className="crystal-3d-input rounded-full px-3 py-1.5">
+                          <select
+                            value={imBufferMode}
+                            onChange={(e) => {
+                              setImBufferMode(e.target.value);
+                              onToast(`Buffer · ${e.target.value}`);
+                            }}
+                            className="relative z-10 w-full bg-transparent text-xs font-bold text-white focus:outline-none cursor-pointer"
+                          >
+                            {IMPLAYER_BUFFERS.map((b) => (
+                              <option key={b} value={b} className="text-purple-950">
+                                {b}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
                       </div>
 
                       <div className="space-y-1">
                         <div className="text-[10px] font-bold uppercase text-white/80">
-                          Stream Format
+                          Player Engine
                         </div>
-                        <select
-                          value={imStreamFormat}
-                          onChange={(e) => {
-                            setImStreamFormat(e.target.value);
-                            onToast(`Format · ${e.target.value}`);
-                          }}
-                          className="w-full rounded-xl px-2.5 py-2 text-xs font-semibold text-white border border-white/30 bg-white/15 focus:outline-none"
-                        >
-                          {IMPLAYER_STREAM_FORMATS.map((fmt) => (
-                            <option key={fmt} value={fmt} className="text-purple-950">
-                              {fmt}
-                            </option>
-                          ))}
-                        </select>
+                        <div className="crystal-3d-pill crystal-3d-pill-active w-full rounded-full px-3 py-1.5 text-xs font-black text-amber-100">
+                          <span className="relative z-10">iMPlayer (Direct)</span>
+                        </div>
                       </div>
 
                       <div className="space-y-1">
                         <div className="text-[10px] font-bold uppercase text-white/80">
                           Player User-Agent
                         </div>
-                        <select
-                          value={imUserAgent}
-                          onChange={(e) => {
-                            setImUserAgent(e.target.value);
-                            onToast(`User-Agent · ${e.target.value.split('/')[0]}`);
-                          }}
-                          className="w-full rounded-xl px-2.5 py-2 text-xs font-semibold text-white border border-white/30 bg-white/15 focus:outline-none"
-                        >
-                          {IMPLAYER_USER_AGENTS.map((ua) => (
-                            <option key={ua} value={ua} className="text-purple-950">
-                              {ua.split('/')[0]}
-                            </option>
-                          ))}
-                        </select>
+                        <div className="crystal-3d-input rounded-full px-3 py-1.5">
+                          <select
+                            value={imUserAgent}
+                            onChange={(e) => {
+                              setImUserAgent(e.target.value);
+                              onToast(`User-Agent · ${e.target.value.split('/')[0]}`);
+                            }}
+                            className="relative z-10 w-full bg-transparent text-xs font-bold text-white focus:outline-none cursor-pointer"
+                          >
+                            {IMPLAYER_USER_AGENTS.map((ua) => (
+                              <option key={ua} value={ua} className="text-purple-950">
+                                {ua.split('/')[0]}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
                       </div>
                     </div>
                   </div>
@@ -2125,37 +2783,45 @@ export const LiveTvModeView: React.FC<LiveTvModeViewProps> = ({
                   {loginTab === 'xtream' ? (
                     <form onSubmit={handleSaveXtreamAccount} className="space-y-2.5">
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                        <input
-                          type="text"
-                          value={xtName}
-                          onChange={(e) => setXtName(e.target.value)}
-                          placeholder="Account Name (optional)"
-                          className="rounded-2xl px-3.5 py-2.5 text-xs font-semibold text-white placeholder:text-white/70 border border-white/30 bg-white/14 focus:outline-none focus:border-white"
-                        />
-                        <input
-                          type="text"
-                          value={xtServer}
-                          onChange={(e) => setXtServer(e.target.value)}
-                          placeholder="Server URL (http://host:port)"
-                          required
-                          className="rounded-2xl px-3.5 py-2.5 text-xs font-semibold text-white placeholder:text-white/70 border border-white/30 bg-white/14 focus:outline-none focus:border-white"
-                        />
-                        <input
-                          type="text"
-                          value={xtUser}
-                          onChange={(e) => setXtUser(e.target.value)}
-                          placeholder="Username"
-                          required
-                          className="rounded-2xl px-3.5 py-2.5 text-xs font-semibold text-white placeholder:text-white/70 border border-white/30 bg-white/14 focus:outline-none focus:border-white"
-                        />
-                        <input
-                          type="password"
-                          value={xtPass}
-                          onChange={(e) => setXtPass(e.target.value)}
-                          placeholder="Password"
-                          required
-                          className="rounded-2xl px-3.5 py-2.5 text-xs font-semibold text-white placeholder:text-white/70 border border-white/30 bg-white/14 focus:outline-none focus:border-white"
-                        />
+                        <div className="crystal-3d-input rounded-full px-3.5 py-2">
+                          <input
+                            type="text"
+                            value={xtName}
+                            onChange={(e) => setXtName(e.target.value)}
+                            placeholder="Account Name (optional)"
+                            className="relative z-10 w-full bg-transparent text-xs font-bold text-white placeholder:text-white/75 focus:outline-none"
+                          />
+                        </div>
+                        <div className="crystal-3d-input rounded-full px-3.5 py-2">
+                          <input
+                            type="text"
+                            value={xtServer}
+                            onChange={(e) => setXtServer(e.target.value)}
+                            placeholder="Server URL (http://host:port)"
+                            required
+                            className="relative z-10 w-full bg-transparent text-xs font-bold text-white placeholder:text-white/75 focus:outline-none"
+                          />
+                        </div>
+                        <div className="crystal-3d-input rounded-full px-3.5 py-2">
+                          <input
+                            type="text"
+                            value={xtUser}
+                            onChange={(e) => setXtUser(e.target.value)}
+                            placeholder="Username"
+                            required
+                            className="relative z-10 w-full bg-transparent text-xs font-bold text-white placeholder:text-white/75 focus:outline-none"
+                          />
+                        </div>
+                        <div className="crystal-3d-input rounded-full px-3.5 py-2">
+                          <input
+                            type="password"
+                            value={xtPass}
+                            onChange={(e) => setXtPass(e.target.value)}
+                            placeholder="Password"
+                            required
+                            className="relative z-10 w-full bg-transparent text-xs font-bold text-white placeholder:text-white/75 focus:outline-none"
+                          />
+                        </div>
                       </div>
 
                       <div className="flex items-center justify-between pt-1">
@@ -2218,10 +2884,10 @@ export const LiveTvModeView: React.FC<LiveTvModeViewProps> = ({
                         className="w-full rounded-2xl px-3.5 py-2.5 text-xs font-semibold text-white placeholder:text-white/70 border border-white/30 bg-white/14 focus:outline-none focus:border-white"
                       />
                       <div className="flex flex-wrap items-center justify-between gap-2">
-                        <div className="flex items-center gap-2">
-                          <label className="px-3.5 py-2 rounded-2xl border border-white/35 bg-white/15 hover:bg-white/25 text-xs font-bold text-white flex items-center gap-1.5 cursor-pointer">
-                            <Upload className="w-3.5 h-3.5" />
-                            <span>Open Local .m3u File</span>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <label className="crystal-3d-pill px-4 py-2 rounded-full text-xs font-black text-white flex items-center gap-1.5 cursor-pointer transition-all hover:scale-[1.04] active:scale-95">
+                            <Upload className="w-3.5 h-3.5 relative z-10" />
+                            <span className="relative z-10">Open Local .m3u</span>
                             <input
                               type="file"
                               accept=".m3u,.m3u8,.txt"
@@ -2229,33 +2895,59 @@ export const LiveTvModeView: React.FC<LiveTvModeViewProps> = ({
                               className="hidden"
                             />
                           </label>
-                          <button
-                            type="button"
+                          <CrystalRoundPill
+                            label="GitHub TV (1,300+)"
+                            icon={<DownloadCloud className="w-3.5 h-3.5" />}
+                            size="sm"
+                            accent="#10b981"
                             disabled={isConnecting}
                             onClick={() => void handleLoadGithubPackIntoIptv()}
-                            className="px-3.5 py-2 rounded-2xl border border-emerald-200/45 bg-emerald-500/35 hover:bg-emerald-500/50 text-xs font-bold text-white flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
-                          >
-                            <DownloadCloud className="w-3.5 h-3.5" />
-                            <span>Load GitHub TV (1,300+)</span>
-                          </button>
+                          />
                         </div>
-                        <button
+                        <CrystalOrbButton
                           type="submit"
+                          icon={
+                            isConnecting ? (
+                              <RefreshCw className="w-5 h-5 animate-spin" />
+                            ) : (
+                              <Check className="w-5 h-5" />
+                            )
+                          }
+                          size="md"
+                          active
+                          theme={activeTheme}
                           disabled={isConnecting}
-                          style={{
-                            background: activeTheme.orbActive,
-                            border: `1.5px solid ${activeTheme.panelBorder}`,
-                          }}
-                          className="w-12 h-12 rounded-full flex items-center justify-center text-white cursor-pointer disabled:opacity-50 hover:scale-105 transition-transform"
-                          aria-label="Import M3U Playlist"
+                          ariaLabel="Import M3U Playlist"
                           title="Import M3U Playlist"
-                        >
-                          {isConnecting ? (
-                            <RefreshCw className="w-5 h-5 animate-spin" />
-                          ) : (
-                            <Check className="w-5 h-5" />
-                          )}
-                        </button>
+                        />
+                      </div>
+
+                      {/* Optional Public IPTV-Org Directory (iptv-org/iptv) — adds alongside user's Xtream ID */}
+                      <div className="pt-2 border-t border-white/15 space-y-2">
+                        <div className="text-[10.5px] font-extrabold uppercase tracking-wider text-cyan-200">
+                          IPTV-Org Free Public Playlists (Optional)
+                        </div>
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          {(
+                            [
+                              { code: 'in', label: 'India' },
+                              { code: 'us', label: 'USA' },
+                              { code: 'gb', label: 'UK' },
+                              { code: 'ca', label: 'Canada' },
+                              { code: 'ae', label: 'UAE' },
+                            ] as const
+                          ).map((pack) => (
+                            <CrystalRoundPill
+                              key={pack.code}
+                              label={`IPTV-Org ${pack.label}`}
+                              icon={<Globe2 className="w-3 h-3" />}
+                              size="xs"
+                              accent="#06b6d4"
+                              disabled={isConnecting}
+                              onClick={() => void handleLoadIptvOrgPublicPack(pack.code, pack.label)}
+                            />
+                          ))}
+                        </div>
                       </div>
                     </form>
                   )}
@@ -2308,6 +3000,12 @@ export const LiveTvModeView: React.FC<LiveTvModeViewProps> = ({
                                 setCustomChannels((prev) =>
                                   prev.filter((c) => c.xtreamAccountId !== acc.id)
                                 );
+                                if (xtreamMeta?.accountId === acc.id) {
+                                  setXtreamMeta(null);
+                                  setXtreamQueryItems([]);
+                                  setXtreamQueryTotal(0);
+                                  setXtreamQueryHasMore(false);
+                                }
                                 onToast(`Removed ${acc.name}`);
                               }}
                               aria-label={`Delete ${acc.name}`}
@@ -2324,12 +3022,21 @@ export const LiveTvModeView: React.FC<LiveTvModeViewProps> = ({
                   {customChannels.length > 0 && (
                     <div className="flex items-center justify-between pt-2 border-t border-white/20">
                       <span className="text-[11px] font-semibold text-white/85">
-                        Imported IPTV Catalog: {customChannels.length} items
+                        Imported IPTV Catalog:{' '}
+                        {(xtreamMeta
+                          ? xtreamMeta.totals.live + xtreamMeta.totals.movies + xtreamMeta.totals.series
+                          : customChannels.length
+                        ).toLocaleString()}{' '}
+                        items
                       </span>
                       <button
                         type="button"
                         onClick={() => {
                           setCustomChannels([]);
+                          setXtreamMeta(null);
+                          setXtreamQueryItems([]);
+                          setXtreamQueryTotal(0);
+                          setXtreamQueryHasMore(false);
                           onToast('Cleared imported IPTV channels');
                         }}
                         aria-label="Clear imported channels"

@@ -360,29 +360,17 @@ export function YouSettingsDrawer({
                 )}
 
                 {authError && (
-                  <div className="rounded-xl bg-rose-500/15 border border-rose-300/60 px-3 py-2.5 text-xs font-semibold text-rose-900 space-y-2">
+                  <div className="rounded-xl bg-white/10 border border-white/35 px-3 py-2.5 text-xs font-semibold text-white space-y-2">
                     <p>{authError}</p>
                     {suggestNewTabSignIn && (
-                      <a
-                        href={
-                          typeof window !== 'undefined'
-                            ? (() => {
-                                try {
-                                  const u = new URL(window.location.href);
-                                  u.searchParams.set('mode', 'yttv');
-                                  return u.toString();
-                                } catch {
-                                  return window.location.href;
-                                }
-                              })()
-                            : '/?mode=yttv'
-                        }
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1.5 min-h-[34px] px-3.5 rounded-full polish-3d-pill-active text-[#0F172A] text-[11px] font-extrabold no-underline"
+                      <button
+                        type="button"
+                        onClick={onSignInGoogle}
+                        disabled={authLoading}
+                        className="inline-flex items-center gap-1.5 min-h-[34px] px-3.5 rounded-full polish-3d-pill-active text-white text-[11px] font-extrabold cursor-pointer"
                       >
-                        <span>Open in New Tab to Sign In</span>
-                      </a>
+                        <span>Retry In-App Sign In</span>
+                      </button>
                     )}
                   </div>
                 )}
@@ -766,19 +754,21 @@ export function YouSettingsDrawer({
                 }}
                 className="flex items-center gap-2"
               >
-                <input
-                  type="text"
-                  value={customTopicInput}
-                  onChange={(e) => setCustomTopicInput(e.target.value)}
-                  placeholder="Add favorite subject (e.g. Arijit Singh, Cricket, UPSC, Cars)..."
-                  className="flex-1 h-10 px-3.5 rounded-xl bg-white/40 border border-white/75 text-xs text-[#0F172A] placeholder:text-slate-600 focus:outline-none focus:bg-white/70"
-                />
+                <div className="crystal-3d-input rounded-full flex items-center flex-1 h-10 px-3.5">
+                  <input
+                    type="text"
+                    value={customTopicInput}
+                    onChange={(e) => setCustomTopicInput(e.target.value)}
+                    placeholder="Add favorite subject (e.g. Arijit Singh, Cricket, UPSC, Cars)..."
+                    className="relative z-10 flex-1 min-w-0 bg-transparent text-xs font-bold text-white placeholder:text-white/75 focus:outline-none"
+                  />
+                </div>
                 <button
                   type="submit"
-                  className="h-10 px-4 rounded-xl crystal-orb-active text-amber-800 text-xs font-bold inline-flex items-center gap-1 shrink-0"
+                  className="crystal-3d-pill crystal-3d-pill-active h-10 px-4 rounded-full text-white text-xs font-black inline-flex items-center gap-1 shrink-0 cursor-pointer"
                 >
-                  <Plus className="w-3.5 h-3.5" />
-                  <span>Add</span>
+                  <Plus className="w-3.5 h-3.5 relative z-10" />
+                  <span className="relative z-10">Add</span>
                 </button>
               </form>
 
@@ -796,14 +786,14 @@ export function YouSettingsDrawer({
                           key={topic}
                           type="button"
                           onClick={() => onTogglePinnedTopic(topic)}
-                          className={`min-h-[34px] px-3.5 rounded-full text-xs font-semibold inline-flex items-center gap-1.5 transition-all ${
+                          className={`min-h-[34px] px-3.5 rounded-full text-xs font-bold inline-flex items-center gap-1.5 transition-all cursor-pointer ${
                             pinned
-                              ? 'crystal-orb-active text-amber-800'
-                              : 'crystal-glass text-[#0F172A]'
+                              ? 'crystal-3d-pill crystal-3d-pill-active text-white'
+                              : 'crystal-3d-pill text-white/95'
                           }`}
                         >
-                          {pinned && <Check className="w-3.5 h-3.5" />}
-                          <span>{topic}</span>
+                          {pinned && <Check className="w-3.5 h-3.5 relative z-10" />}
+                          <span className="relative z-10">{topic}</span>
                         </button>
                       );
                     }
@@ -823,9 +813,11 @@ export function YouSettingsDrawer({
                         {learnedTopics.map(([topic, score]) => (
                           <span
                             key={topic}
-                            className="px-3 py-1 rounded-full crystal-glass text-[11px] font-semibold text-[#0F172A]"
+                            className="crystal-3d-pill px-3 py-1 rounded-full text-[11px] font-bold text-white"
                           >
-                            {topic} <span className="text-amber-800 font-mono">· {Math.round(score)}</span>
+                            <span className="relative z-10">
+                              {topic} <span className="text-amber-200 font-mono">· {Math.round(score)}</span>
+                            </span>
                           </span>
                         ))}
                       </div>
@@ -839,7 +831,7 @@ export function YouSettingsDrawer({
                         {favoriteChannels.map(([ch]) => (
                           <span
                             key={ch}
-                            className="px-3 py-1 rounded-full crystal-orb-active text-[11px] font-bold text-amber-900"
+                            className="crystal-3d-pill crystal-3d-pill-active px-3 py-1 rounded-full text-[11px] font-black text-white"
                           >
                             {ch}
                           </span>
