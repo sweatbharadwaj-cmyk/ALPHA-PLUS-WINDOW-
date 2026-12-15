@@ -1,5 +1,4 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { HubAppItem } from '../data/stvCatalog';
 import iconYtMusicV4 from '../assets/images/ytmusic_emblem_v4_1797073835061.jpg';
 import { computeWheelMetrics, computeWheelSlot } from '../utils/wheelGeometry';
@@ -92,9 +91,8 @@ const SIMPLE_ICON_DARK_BACKING = new Set([
 ]);
 
 /**
- * Pure 100% Clear Optical Crystal Glass Sphere Chamber ("Sheesha" Finish)
- * ZERO opaque brass/gold coin rings — razor-sharp optical glass lens with delicate specular rim
- * so vector brand logos float cleanly inside crystal-clear glass.
+ * Home-Wheel Signature Brushed Champagne-Gold Medallion Bezel ("Golden Patti" + Optical Crystal Lens)
+ * Matches the Home 3D Wheel & IPTV sculpted gold medallions identically across Message+, S.OTT, S.Music & Radio.
  */
 const GoldenMedallionFrame: React.FC<{
   size: number;
@@ -102,7 +100,7 @@ const GoldenMedallionFrame: React.FC<{
   innerBg?: string;
   children: React.ReactNode;
 }> = ({ size, accentColor, innerBg, children }) => {
-  const bezelPad = Math.max(2, Math.round(size * 0.032));
+  const bezelPad = Math.max(4, Math.round(size * 0.082));
 
   return (
     <div
@@ -111,33 +109,44 @@ const GoldenMedallionFrame: React.FC<{
         width: size,
         height: size,
         padding: bezelPad,
-        background: `conic-gradient(from 210deg, rgba(255,255,255,0.92) 0deg, ${accentColor}cc 82deg, rgba(255,255,255,0.45) 172deg, rgba(255,255,255,0.94) 264deg, ${accentColor}bb 324deg, rgba(255,255,255,0.92) 360deg)`,
-        boxShadow: `0 16px 32px -10px rgba(0,0,0,0.52), 0 0 18px -4px ${accentColor}66, inset 0 1px 2px rgba(255,255,255,0.92)`,
+        background:
+          'conic-gradient(from 32deg, #f6e7c6 0deg, #c9a667 44deg, #fff6df 92deg, #9f7b40 145deg, #e9cc92 198deg, #b08b4c 252deg, #fff4d8 308deg, #f6e7c6 360deg)',
+        boxShadow: `0 14px 28px -6px rgba(32, 12, 8, 0.54), 0 0 18px -3px rgba(254, 240, 185, 0.52), 0 0 14px -4px ${accentColor}55, inset 0 2px 3px rgba(255, 253, 242, 0.96), inset 0 -2px 4px rgba(108, 76, 28, 0.68)`,
       }}
-      className="relative rounded-full overflow-hidden shrink-0 pointer-events-none select-none flex items-center justify-center"
+      className="relative rounded-full overflow-hidden shrink-0 pointer-events-none select-none flex items-center justify-center border border-[#fff4d4]/85"
     >
-      {/* Recessed Pure Transparent Optical Glass Lens Chamber */}
+      {/* Fine machined inner groove ring matching Home Wheel golden bezels */}
+      <span
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-[3.5%] rounded-full border border-[#7c5821]/45"
+        style={{
+          boxShadow:
+            'inset 0 1px 1.5px rgba(255,250,235,0.75), 0 0 0 1px rgba(255,244,210,0.48)',
+        }}
+      />
+
+      {/* Recessed Optical Glass Lens Chamber framed by Inner Gold Lip */}
       <div
         className="relative w-full h-full rounded-full overflow-hidden flex items-center justify-center"
         style={{
           background:
             innerBg ||
-            'radial-gradient(circle at 32% 24%, rgba(255,255,255,0.14) 0%, rgba(10,16,38,0.28) 58%, rgba(4,8,22,0.48) 100%)',
+            'radial-gradient(circle at 32% 24%, rgba(255,255,255,0.16) 0%, rgba(10,16,38,0.34) 58%, rgba(4,8,22,0.58) 100%)',
           backdropFilter: 'blur(14px) saturate(165%)',
           WebkitBackdropFilter: 'blur(14px) saturate(165%)',
           boxShadow:
-            'inset 0 1.5px 4px rgba(255, 255, 255, 0.56), inset 0 -3px 8px rgba(0, 0, 0, 0.34)',
+            '0 0 0 1.4px #7c561e, 0 0 0 2.8px #f6dfaa, inset 0 2px 5px rgba(255, 255, 255, 0.45), inset 0 -3px 8px rgba(0, 0, 0, 0.42)',
         }}
       >
         {children}
 
-        {/* Razor-Thin Curved Optical Glass Rim Reflection (Zero Milky Fog) */}
+        {/* Razor-Thin Curved Optical Glass Rim Reflection */}
         <span
           aria-hidden="true"
-          className="pointer-events-none absolute top-[2%] left-[18%] right-[18%] h-[16%] rounded-full z-20"
+          className="pointer-events-none absolute top-[2%] left-[18%] right-[18%] h-[18%] rounded-full z-20"
           style={{
             background:
-              'radial-gradient(ellipse 64% 78% at 50% 8%, rgba(255,255,255,0.68) 0%, rgba(255,255,255,0.08) 58%, rgba(255,255,255,0) 100%)',
+              'radial-gradient(ellipse 64% 78% at 50% 8%, rgba(255,255,255,0.62) 0%, rgba(255,255,255,0.08) 58%, rgba(255,255,255,0) 100%)',
           }}
         />
       </div>
@@ -828,7 +837,6 @@ export const PlatformWheel3D: React.FC<PlatformWheel3DProps> = ({
   portrait,
   disabled = false,
   directLinkOnCenter = false,
-  hideArrows = false,
 }) => {
   const n = items.length;
   const stageRef = useRef<HTMLDivElement | null>(null);
@@ -1193,19 +1201,19 @@ export const PlatformWheel3D: React.FC<PlatformWheel3DProps> = ({
                 isCenter ? 'crystal-sphere-orb-active' : 'crystal-sphere-orb'
               }`}
             >
-              {/* Signature Outer Orbital Dashed Crystal Halo Ring */}
+              {/* Signature Outer Orbital Champagne-Gold Dashed Halo Ring */}
               {isCenter && (
                 <span
                   aria-hidden="true"
                   className="pointer-events-none absolute -inset-2.5 rounded-full neon-ring-breathe"
                   style={{
-                    border: '1.25px dashed rgba(255, 255, 255, 0.72)',
-                    boxShadow: `0 0 22px -4px ${item.color}bb, 0 0 12px -4px ${item.accent2}88`,
+                    border: '1.5px dashed rgba(254, 240, 138, 0.90)',
+                    boxShadow: `0 0 24px -2px rgba(253,224,71,0.72), 0 0 14px -3px ${item.color}aa`,
                   }}
                 />
               )}
 
-              {/* Per-Platform Pure Clear Crystal Rim Band (Zero Opaque Gold!) */}
+              {/* Home-Wheel Brushed Champagne-Gold & Crystal Rim Band ("Golden Patti") */}
               <span
                 aria-hidden="true"
                 className={
@@ -1215,11 +1223,11 @@ export const PlatformWheel3D: React.FC<PlatformWheel3DProps> = ({
                 }
                 style={{
                   background: isCenter
-                    ? `conic-gradient(from 205deg, rgba(255,255,255,0.96) 0deg, ${item.color} 72deg, rgba(255,255,255,0.88) 148deg, ${item.accent2} 225deg, rgba(255,255,255,0.96) 360deg)`
-                    : `conic-gradient(from 165deg, rgba(255,255,255,0.88) 0deg, ${item.color}cc 92deg, rgba(255,255,255,0.55) 182deg, ${item.accent2}cc 274deg, rgba(255,255,255,0.88) 360deg)`,
+                    ? `conic-gradient(from 200deg, #fffbeb 0deg, #fde047 64deg, #f59e0b 136deg, #fef08a 212deg, #d97706 286deg, #fffbeb 360deg)`
+                    : `conic-gradient(from 165deg, #fffbeb 0deg, #f6d57a 84deg, #c9973b 175deg, #fef08a 268deg, #fffbeb 360deg)`,
                   filter: isCenter
-                    ? `drop-shadow(0 0 8px ${item.color}dd) drop-shadow(0 0 14px ${item.accent2}88)`
-                    : `drop-shadow(0 0 5px ${item.color}aa)`,
+                    ? `drop-shadow(0 0 10px rgba(253,224,71,0.88)) drop-shadow(0 0 16px rgba(245,158,11,0.58))`
+                    : `drop-shadow(0 0 6px rgba(253,224,71,0.65))`,
                 }}
               />
 
@@ -1306,57 +1314,20 @@ export const PlatformWheel3D: React.FC<PlatformWheel3DProps> = ({
         })}
       </div>
 
-      {/* Desktop Windows Mouse Left / Right Navigation Arrows (hidden when hideArrows=true) */}
-      {!hideArrows && !portrait && !disabled && n > 1 && (
-        <>
-          <div
-            style={{ top: `calc(50% + ${wheelOffsetY}px)` }}
-            className="absolute left-3 sm:left-5 -translate-y-1/2 z-[160]"
-          >
-            <button
-              type="button"
-              data-testid="platform-wheel-prev"
-              onPointerDown={(e) => e.stopPropagation()}
-              onClick={(e) => {
-                e.stopPropagation();
-                stepWheel(-1);
-              }}
-              aria-label="Previous app"
-              title="Previous (Left Arrow)"
-              className="w-11 h-11 rounded-full crystal-orb text-white/95 hover:text-white flex items-center justify-center cursor-pointer active:scale-95"
-            >
-              <ChevronLeft className="w-5 h-5" />
-            </button>
-          </div>
-          <div
-            style={{ top: `calc(50% + ${wheelOffsetY}px)` }}
-            className="absolute right-3 sm:right-5 -translate-y-1/2 z-[160]"
-          >
-            <button
-              type="button"
-              data-testid="platform-wheel-next"
-              onPointerDown={(e) => e.stopPropagation()}
-              onClick={(e) => {
-                e.stopPropagation();
-                stepWheel(1);
-              }}
-              aria-label="Next app"
-              title="Next (Right Arrow)"
-              className="w-11 h-11 rounded-full crystal-orb text-white/95 hover:text-white flex items-center justify-center cursor-pointer active:scale-95"
-            >
-              <ChevronRight className="w-5 h-5" />
-            </button>
-          </div>
-        </>
-      )}
-
-      {/* Fixed-Width 100% Pure Transparent Water-Drop Crystal Platform Pill */}
+      {/* Fixed-Width 100% Pure Transparent Water-Drop Crystal Platform Pill with Champagne-Gold Trim */}
       <div
         data-testid="platform-wheel-fixed-pill"
         className="pointer-events-none absolute left-1/2 -translate-x-1/2 z-30 inline-flex items-center justify-center"
         style={{
-          bottom: variant === 'radio' ? '54px' : portrait || stage.w < 540 ? '10px' : '14px',
-          filter: 'drop-shadow(0 12px 24px rgba(0,0,0,0.44))',
+          bottom:
+            variant === 'radio'
+              ? '54px'
+              : variant === 'message'
+              ? '6px'
+              : portrait || stage.w < 540
+              ? '10px'
+              : '14px',
+          filter: 'drop-shadow(0 12px 24px rgba(0,0,0,0.46))',
         }}
       >
         <div className="relative inline-flex items-center justify-center">
@@ -1367,11 +1338,11 @@ export const PlatformWheel3D: React.FC<PlatformWheel3DProps> = ({
               clipPath:
                 'polygon(16px 0%, calc(100% - 16px) 0%, 100% 50%, calc(100% - 16px) 100%, 16px 100%, 0% 50%)',
               background:
-                'linear-gradient(180deg, rgba(255,255,255,0.20) 0%, rgba(255,255,255,0.06) 50%, rgba(0,0,0,0.24) 100%)',
-              backdropFilter: 'blur(12px) saturate(170%)',
-              WebkitBackdropFilter: 'blur(12px) saturate(170%)',
+                'linear-gradient(180deg, rgba(255,255,255,0.22) 0%, rgba(255,255,255,0.06) 50%, rgba(0,0,0,0.24) 100%)',
+              backdropFilter: 'blur(12px) saturate(175%)',
+              WebkitBackdropFilter: 'blur(12px) saturate(175%)',
               boxShadow:
-                'inset 0 2px 3px rgba(255,255,255,0.98), inset 0 -2px 5px rgba(255,255,255,0.38)',
+                'inset 0 2px 3px rgba(255,255,255,0.98), inset 0 -2px 5px rgba(254,240,138,0.48)',
             }}
           >
             <span
@@ -1379,7 +1350,7 @@ export const PlatformWheel3D: React.FC<PlatformWheel3DProps> = ({
               className="pointer-events-none absolute inset-x-4 top-[2px] h-[48%] rounded-full"
               style={{
                 background:
-                  'linear-gradient(180deg, rgba(255,255,255,0.74) 0%, rgba(255,255,255,0.28) 54%, rgba(255,255,255,0.02) 100%)',
+                  'linear-gradient(180deg, rgba(255,255,255,0.78) 0%, rgba(255,255,255,0.30) 54%, rgba(255,255,255,0.02) 100%)',
               }}
             />
             <span
@@ -1387,22 +1358,23 @@ export const PlatformWheel3D: React.FC<PlatformWheel3DProps> = ({
               className="pointer-events-none absolute inset-x-5 bottom-[1.5px] h-[2px]"
               style={{
                 background:
-                  'linear-gradient(90deg, rgba(255,255,255,0) 0%, rgba(255,255,255,0.98) 50%, rgba(255,255,255,0) 100%)',
+                  'linear-gradient(90deg, rgba(255,255,255,0) 0%, #fef08a 50%, rgba(255,255,255,0) 100%)',
               }}
             />
+            {/* Brushed Champagne-Gold & White Crystal Faceted Rim Outline */}
             <span
               aria-hidden="true"
               className="pointer-events-none absolute inset-0"
               style={{
                 clipPath:
-                  'polygon(evenodd, 16px 0%, calc(100% - 16px) 0%, 100% 50%, calc(100% - 16px) 100%, 16px 100%, 0% 50%, 16px 0%, 16.8px 1.6px, calc(100% - 16.8px) 1.6px, calc(100% - 2.2px) 50%, calc(100% - 16.8px) calc(100% - 1.6px), 16.8px calc(100% - 1.6px), 2.2px 50%, 16.8px 1.6px)',
+                  'polygon(evenodd, 16px 0%, calc(100% - 16px) 0%, 100% 50%, calc(100% - 16px) 100%, 16px 100%, 0% 50%, 16px 0%, 16.8px 1.8px, calc(100% - 16.8px) 1.8px, calc(100% - 2.4px) 50%, calc(100% - 16.8px) calc(100% - 1.8px), 16.8px calc(100% - 1.8px), 2.4px 50%, 16.8px 1.8px)',
                 background:
-                  'linear-gradient(135deg, rgba(255,255,255,0.98) 0%, rgba(255,255,255,0.52) 48%, rgba(255,255,255,0.96) 100%)',
+                  'linear-gradient(135deg, #fffbeb 0%, #fde047 32%, #ffffff 52%, #f59e0b 78%, #fffbeb 100%)',
               }}
             />
             <span
               aria-hidden="true"
-              className="relative z-10 w-[6px] h-[6px] rotate-45 shrink-0 bg-white/90 shadow-[0_0_8px_rgba(255,255,255,0.85)]"
+              className="relative z-10 w-[6px] h-[6px] rotate-45 shrink-0 bg-[#fef08a] shadow-[0_0_8px_rgba(253,224,71,0.92)]"
             />
             <span
               className="relative z-10 font-extrabold uppercase whitespace-nowrap truncate leading-none text-center text-white"
@@ -1417,7 +1389,7 @@ export const PlatformWheel3D: React.FC<PlatformWheel3DProps> = ({
             </span>
             <span
               aria-hidden="true"
-              className="relative z-10 w-[6px] h-[6px] rotate-45 shrink-0 bg-white/90 shadow-[0_0_8px_rgba(255,255,255,0.85)]"
+              className="relative z-10 w-[6px] h-[6px] rotate-45 shrink-0 bg-[#fef08a] shadow-[0_0_8px_rgba(253,224,71,0.92)]"
             />
           </div>
         </div>

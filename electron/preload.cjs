@@ -13,4 +13,5 @@ contextBridge.exposeInMainWorld('shwettElectron', {
   clearCache: () => ipcRenderer.invoke('shwett:clear-cache'),
   windowControl: (action) => ipcRenderer.invoke('shwett:window-control', action),
   openExternal: (url) => ipcRenderer.invoke('shwett:open-external', url),
+  connectXtream: (payload) => ipcRenderer.invoke('shwett:xtream-connect', payload),
 });

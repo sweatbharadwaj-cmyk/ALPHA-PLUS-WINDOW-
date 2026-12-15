@@ -1,23 +1,18 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Check,
-  ChevronDown,
   ChevronLeft,
-  Disc3,
   Film,
   Flame,
   FolderOpen,
   Grid2x2,
   Heart,
   Home,
-  Layers,
   LogOut,
   Music,
   Orbit,
   Pause,
   PictureInPicture2,
   Play,
-  Radio,
   RefreshCw,
   Search,
   Settings,
@@ -52,7 +47,10 @@ import { WindowsMediaExplorer } from './WindowsMediaExplorer';
 import { CrystalOrbButton } from './CrystalOrbButton';
 import { InAppNativeBrowserStage } from './InAppNativeBrowserStage';
 import { CosmicStarfield } from './CosmicStarfield';
-import { RadioHubView } from '../ytpro/components/RadioHubView';
+import { RadioCosmicWheelView } from './RadioCosmicWheelView';
+import { LuxuryMenuCommandIcon } from './BrandMarks';
+import { CrystalStarGlints } from './CrystalStarGlints';
+import { MacWindowCornerControls } from './MacWindowCornerControls';
 import type { RadioCategoryId } from '../ytpro/data/musicHubs';
 import type { AcousticPresetId } from '../ytpro/lib/audioFxEngine';
 import {
@@ -119,107 +117,6 @@ function seededShuffle<T>(arr: T[], seed: number): T[] {
   return copy;
 }
 
-/**
- * Animated 3D Cosmos Starfield & Beat Visualizer ported from ClaudeCosmos.java
- */
-const CosmosVisualizerCanvas: React.FC<{ playing: boolean }> = ({ playing }) => {
-  const canvasRef = useRef<HTMLCanvasElement | null>(null);
-
-  useEffect(() => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return;
-
-    const stars = Array.from({ length: 65 }, () => ({
-      x: (Math.random() - 0.5) * 2,
-      y: (Math.random() - 0.5) * 2,
-      z: Math.random(),
-      hue: Math.floor(Math.random() * 360),
-    }));
-
-    let raf = 0;
-    const draw = (t: number) => {
-      const w = canvas.clientWidth || 640;
-      const h = canvas.clientHeight || 360;
-      if (canvas.width !== w || canvas.height !== h) {
-        canvas.width = w;
-        canvas.height = h;
-      }
-
-      const sec = t / 1000;
-      const bg = ctx.createLinearGradient(0, 0, w, h);
-      bg.addColorStop(0, '#0c4a6e');
-      bg.addColorStop(0.5, '#4338ca');
-      bg.addColorStop(1, '#86198f');
-      ctx.fillStyle = bg;
-      ctx.fillRect(0, 0, w, h);
-
-      const cx = w / 2;
-      const cy = h / 2;
-      const speed = playing ? 0.012 : 0.003;
-
-      const pulse = playing ? 1 + 0.08 * Math.sin(sec * 7) : 1;
-      const neb = ctx.createRadialGradient(cx, cy, 10, cx, cy, Math.min(w, h) * 0.55 * pulse);
-      neb.addColorStop(0, 'rgba(56, 189, 248, 0.36)');
-      neb.addColorStop(0.55, 'rgba(236, 72, 153, 0.20)');
-      neb.addColorStop(1, 'rgba(99, 102, 241, 0)');
-      ctx.fillStyle = neb;
-      ctx.fillRect(0, 0, w, h);
-
-      for (const s of stars) {
-        const prevZ = s.z;
-        s.z -= speed;
-        if (s.z <= 0.03) {
-          s.x = (Math.random() - 0.5) * 2;
-          s.y = (Math.random() - 0.5) * 2;
-          s.z = 1;
-          continue;
-        }
-        const fov = Math.max(w, h) * 0.48;
-        const x = cx + (s.x / s.z) * fov;
-        const y = cy + (s.y / s.z) * fov;
-        const px = cx + (s.x / prevZ) * fov;
-        const py = cy + (s.y / prevZ) * fov;
-
-        ctx.beginPath();
-        ctx.moveTo(px, py);
-        ctx.lineTo(x, y);
-        ctx.strokeStyle = `hsla(${(s.hue + sec * 35) % 360}, 95%, 80%, ${Math.min(1, 1.1 - s.z)})`;
-        ctx.lineWidth = Math.max(1.2, (1 - s.z) * 3.4);
-        ctx.lineCap = 'round';
-        ctx.stroke();
-      }
-
-      const bars = 40;
-      const baseR = Math.min(w, h) * 0.24;
-      for (let i = 0; i < bars; i++) {
-        const a = (i / bars) * Math.PI * 2 + sec * 0.25;
-        const amp = playing
-          ? 8 + 26 * (0.5 + 0.5 * Math.sin(sec * 8 + i * 0.85)) * (0.6 + 0.4 * Math.cos(sec * 5 - i))
-          : 4;
-        const x1 = cx + Math.cos(a) * baseR;
-        const y1 = cy + Math.sin(a) * baseR;
-        const x2 = cx + Math.cos(a) * (baseR + amp);
-        const y2 = cy + Math.sin(a) * (baseR + amp);
-        ctx.beginPath();
-        ctx.moveTo(x1, y1);
-        ctx.lineTo(x2, y2);
-        ctx.strokeStyle = `hsla(${(i * 9 + sec * 60) % 360}, 95%, 72%, 0.9)`;
-        ctx.lineWidth = 3;
-        ctx.lineCap = 'round';
-        ctx.stroke();
-      }
-
-      raf = requestAnimationFrame(draw);
-    };
-    raf = requestAnimationFrame(draw);
-    return () => cancelAnimationFrame(raf);
-  }, [playing]);
-
-  return <canvas ref={canvasRef} className="absolute inset-0 w-full h-full pointer-events-none" />;
-};
-
 function extractYouTubeId(input: string): string | null {
   const s = input.trim();
   if (/^[a-zA-Z0-9_-]{11}$/.test(s)) return s;
@@ -265,7 +162,6 @@ export const HubModesView: React.FC<HubModesViewProps> = ({
   onToast,
 }) => {
   const [search, setSearch] = useState('');
-  const [customM3uInput, setCustomM3uInput] = useState('');
 
   // YT TV Infinite Feed + Refresh + History + Likes + Real YouTube Data API v3
   const [ytBottomTab, setYtBottomTab] = useState<'home' | 'trending' | 'music' | 'you'>('home');
@@ -309,10 +205,9 @@ export const HubModesView: React.FC<HubModesViewProps> = ({
   const [ottMenuOpen, setOttMenuOpen] = useState(false);
   const [activeOttApp, setActiveOttApp] = useState<HubAppItem | null>(null);
 
-  // RADIO & AUDIO-ONLY HUB (Unified YouTube-Pro Cosmic Radio + Optional 360° 3D Wheel)
+  // RADIO & AUDIO-ONLY HUB (Full-Screen Cosmic Headphone Stage + Home-Style 3D Horizontal Wheel)
   const [radioCategory, setRadioCategory] = useState<RadioCategoryId>('All');
   const [radioSubFilter, setRadioSubFilter] = useState<string>('All');
-  const [radioViewMode, setRadioViewMode] = useState<'studio' | 'wheel'>('studio');
   const [radioEqPreset, setRadioEqPreset] = useState<AcousticPresetId>('Studio');
   const [radioFavIds, setRadioFavIds] = useState<string[]>(() => {
     try {
@@ -322,11 +217,6 @@ export const HubModesView: React.FC<HubModesViewProps> = ({
       return [];
     }
   });
-  const [radioWheelIdx, setRadioWheelIdx] = useState(0);
-  const [radioMenuOpen, setRadioMenuOpen] = useState(false);
-  const [radioWheelCatOpen, setRadioWheelCatOpen] = useState(false);
-  const [radioWheelSearchOpen, setRadioWheelSearchOpen] = useState(false);
-  const [radioCosmosBg, setRadioCosmosBg] = useState(false);
 
   // Reset open sub-platform views & corner drawers cleanly when switching top-level hub modes
   useEffect(() => {
@@ -334,7 +224,6 @@ export const HubModesView: React.FC<HubModesViewProps> = ({
     setActiveOttApp(null);
     setOttMenuOpen(false);
     setMusicMenuOpen(false);
-    setRadioMenuOpen(false);
   }, [mode]);
 
   // 4K Cinema state (with Refresh + Genre Filter + instant switching!)
@@ -1356,22 +1245,18 @@ export const HubModesView: React.FC<HubModesViewProps> = ({
     );
   }
 
-  // ========================== 4A. UNIFIED YOUTUBE-PRO RADIO STUDIO + 360° WHEEL (AUDIO-ONLY) ==========================
+  // ========================== 4A. FLAGSHIP COSMIC HEADPHONE & HOME-STYLE 3D RADIO WHEEL ==========================
   if (mode === 'RADIO') {
     const stationPool = allRadioStations.length > 0 ? allRadioStations : RADIO_STATIONS;
     const subFilters = getSubFiltersForCategory(stationPool, radioCategory);
     const categoryCounts: Record<string, number> = { All: stationPool.length };
-    const categorySubFiltersMap: Record<string, string[]> = { All: ['All'] };
     for (const tab of RADIO_CATEGORY_TABS) {
       if (tab.id !== 'All') {
         categoryCounts[tab.id] = stationPool.filter((s) =>
           matchesRadioCategory(s, tab.id)
         ).length;
-        categorySubFiltersMap[tab.id] = getSubFiltersForCategory(stationPool, tab.id);
       }
     }
-    const activeCatMeta =
-      RADIO_CATEGORY_TABS.find((t) => t.id === radioCategory) || RADIO_CATEGORY_TABS[0];
     const filteredStations = filterRadioStations(stationPool, {
       category: radioCategory,
       subFilter: radioSubFilter,
@@ -1403,575 +1288,51 @@ export const HubModesView: React.FC<HubModesViewProps> = ({
       if (next) onSelectStation(next);
     };
 
-    const radioHubItems: HubAppItem[] = filteredStations.map((st) => ({
-      id: st.id,
-      name: st.name,
-      url: st.stream,
-      domain: st.domain,
-      logoUrl: st.logoUrl,
-      color: st.accent,
-      accent2: st.accent2,
-      tag: `${st.subRegion || st.language} · ${st.genre}`,
-      category:
-        st.channelType === 'sports-tv'
-          ? 'Sports Audio'
-          : st.channelType === 'news-tv'
-          ? 'TV News Audio'
-          : st.channelType === 'music-tv'
-          ? 'Music TV Audio'
-          : st.channelType === 'air'
-          ? 'All India Radio'
-          : 'Live FM Radio',
-      region: st.language,
-      monogram: st.freq,
-      featuredGenre: st.genre,
-      streamUrl: st.stream,
-      fallbackStream: st.fallbackStream,
-      isAudioChannel: true,
-      subRegion: st.subRegion,
-    }));
-
-    const safeRadioIdx =
-      filteredStations.length > 0 ? Math.min(radioWheelIdx, filteredStations.length - 1) : 0;
-    const centeredStation = filteredStations[safeRadioIdx] || stationPool[0];
-    const isCenteredPlaying = isRadioPlaying && activeStation.id === centeredStation.id;
-
     return (
-      <div
-        data-testid="stv-radio-hub"
-        className="w-full h-full flex flex-col overflow-hidden relative transition-[background] duration-500"
-        style={
-          radioViewMode === 'studio'
-            ? {
-                background:
-                  'radial-gradient(ellipse 90% 80% at 18% 8%, #dbeafe 0%, #cffafe 40%, #fce7f3 78%, #fef3c7 100%)',
-              }
-            : {
-                background: `radial-gradient(ellipse 92% 76% at 50% 42%, ${centeredStation.accent}f0 0%, ${centeredStation.accent}85 48%, #0b071e 100%)`,
-              }
-        }
-      >
-        {radioViewMode !== 'studio' && (
-          <CosmicStarfield accent={centeredStation.accent} intensity={0.95} />
-        )}
-        {radioViewMode === 'studio' ? (
-          <div className="flex-1 min-h-0 overflow-y-auto crystal-scroll px-3 sm:px-6 pt-3 pb-8">
-            <div className="max-w-7xl mx-auto">
-              <RadioHubView
-                stations={unifiedHubStations}
-                isLoading={false}
-                selectedCategory={radioCategory}
-                searchQuery={search}
-                activeStation={activeUnifiedStation}
-                isPlaying={isRadioPlaying}
-                isBuffering={isAudioBuffering}
-                statusMessage={isAudioBuffering ? `Tuning ${activeStation.name}...` : null}
-                eqPresetId={radioEqPreset}
-                volume={radioVolume}
-                favoriteIds={radioFavSet}
-                subFilters={subFilters}
-                selectedSubFilter={radioSubFilter}
-                categorySubFiltersMap={categorySubFiltersMap}
-                categoryCounts={categoryCounts}
-                onSelectSubFilter={(sub) => {
-                  setRadioSubFilter(sub);
-                  setRadioWheelIdx(0);
-                }}
-                topHeaderSlot={
-                  <div className="flex items-center justify-between gap-2 pb-1">
-                    <button
-                      type="button"
-                      onClick={onBackHome}
-                      className="h-10 px-3.5 rounded-full crystal-orb text-[#0F172A] flex items-center gap-1.5 text-xs font-extrabold cursor-pointer active:scale-95 shrink-0"
-                    >
-                      <ChevronLeft className="w-4 h-4 -ml-0.5" />
-                      <Home className="w-3.5 h-3.5" />
-                      <span>{backLabel || 'Back'}</span>
-                    </button>
-
-                    <div className="flex items-center gap-2 min-w-0">
-                      <span className="text-xs sm:text-sm font-black tracking-wide uppercase text-slate-900 truncate">
-                        All India &amp; World Radio Studio
-                      </span>
-                    </div>
-
-                    <div className="flex items-center gap-2 shrink-0">
-                      <button
-                        type="button"
-                        onClick={() => setRadioViewMode('wheel')}
-                        aria-label="Switch to 360 degree Radio Wheel"
-                        className="h-10 px-3.5 rounded-full crystal-orb text-[#0F172A] flex items-center gap-1.5 text-xs font-extrabold cursor-pointer active:scale-95"
-                      >
-                        <Orbit className="w-4 h-4 text-rose-600" />
-                        <span className="hidden sm:inline">360° Wheel</span>
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setRadioMenuOpen(true);
-                        }}
-                        aria-label="Radio & Audio Settings"
-                        className="w-10 h-10 rounded-full crystal-orb text-[#0F172A] flex items-center justify-center cursor-pointer active:scale-95"
-                      >
-                        <Settings className="w-4 h-4" />
-                      </button>
-                    </div>
-                  </div>
-                }
-                onSelectCategory={(cat) => {
-                  setRadioCategory(cat);
-                  setRadioSubFilter('All');
-                  setSearch('');
-                  setRadioWheelIdx(0);
-                }}
-                onSearchRadio={(q) => {
-                  setSearch(q);
-                  setRadioWheelIdx(0);
-                }}
-                onClearSearch={() => {
-                  setSearch('');
-                  setRadioWheelIdx(0);
-                }}
-                onPlayStation={(hubSt) => {
-                  const real = stationPool.find((s) => s.id === hubSt.id);
-                  if (real) {
-                    onSelectStation(real);
-                  }
-                }}
-                onTogglePlay={onToggleRadioPlay}
-                onNextStation={() => stepFilteredStation(1)}
-                onPrevStation={() => stepFilteredStation(-1)}
-                onToggleFavorite={toggleRadioFav}
-                onSelectEqPreset={(id) => {
-                  setRadioEqPreset(id);
-                  onToast(`Audio Mode · ${id} (Steady Volume)`);
-                }}
-                onChangeVolume={onChangeRadioVolume}
-              />
-            </div>
-          </div>
-        ) : (
-          <div className="w-full h-full flex flex-col overflow-hidden text-white relative">
-            {radioCosmosBg && <CosmosVisualizerCanvas playing={isRadioPlaying} />}
-
-            {/* Clean Non-Overlapping Top Header for 360° Radio Wheel */}
-            <header
-              data-testid="radio-wheel-header"
-              className="relative z-30 shrink-0 px-2.5 sm:px-4 pt-[max(8px,env(safe-area-inset-top,0px))] pb-1.5 flex flex-col gap-2"
-            >
-              <div className="flex items-center justify-between gap-2 min-w-0">
-                <button
-                  type="button"
-                  onClick={onBackHome}
-                  className="crystal-home-pill h-9 sm:h-10 px-3 sm:px-3.5 rounded-full flex items-center gap-1.5 text-xs font-black text-white cursor-pointer active:scale-95 shrink-0"
-                >
-                  <ChevronLeft className="w-3.5 h-3.5 -ml-0.5 opacity-90" />
-                  <Home className="w-3.5 h-3.5" />
-                  <span>{backLabel || 'Back'}</span>
-                </button>
-
-                {/* Single Polished Crystal Categories Pill Button */}
-                <button
-                  type="button"
-                  data-testid="radio-wheel-category-btn"
-                  onClick={() => setRadioWheelCatOpen(true)}
-                  className="crystal-home-pill h-9 sm:h-10 px-3.5 rounded-full flex items-center gap-2 text-xs font-black text-white cursor-pointer active:scale-95 min-w-0 max-w-[52vw] sm:max-w-[320px]"
-                >
-                  <Layers className="w-3.5 h-3.5 text-amber-200 shrink-0" />
-                  <span className="truncate">
-                    {activeCatMeta.shortLabel}
-                    {radioSubFilter !== 'All' ? ` · ${radioSubFilter}` : ''}
-                  </span>
-                  <ChevronDown className="w-3.5 h-3.5 opacity-85 shrink-0" />
-                </button>
-
-                <div className="flex items-center gap-1.5 shrink-0">
-                  <button
-                    type="button"
-                    data-testid="radio-wheel-search-toggle"
-                    onClick={() => setRadioWheelSearchOpen((v) => !v)}
-                    aria-label="Toggle radio wheel search"
-                    className={`crystal-home-pill w-9 h-9 sm:w-10 sm:h-10 rounded-full flex items-center justify-center text-white cursor-pointer active:scale-95 ${
-                      radioWheelSearchOpen || search.trim() ? 'ring-2 ring-amber-300/80' : ''
-                    }`}
-                  >
-                    {radioWheelSearchOpen ? <X className="w-4 h-4" /> : <Search className="w-4 h-4 text-cyan-200" />}
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => setRadioViewMode('studio')}
-                    aria-label="Switch to Radio Studio view"
-                    className="crystal-home-pill h-9 sm:h-10 px-3 rounded-full flex items-center gap-1.5 text-xs font-black text-white cursor-pointer shrink-0"
-                  >
-                    <Radio className="w-3.5 h-3.5 text-pink-200" />
-                    <span className="hidden sm:inline">Studio</span>
-                  </button>
-                </div>
-              </div>
-
-              {(radioWheelSearchOpen || Boolean(search.trim())) && (
-                <div className="crystal-glass rounded-full px-3.5 py-1.5 flex items-center gap-2 max-w-md w-full mx-auto">
-                  <Search className="w-4 h-4 text-amber-200 shrink-0" />
-                  <input
-                    type="text"
-                    value={search}
-                    onChange={(e) => {
-                      setSearch(e.target.value);
-                      setRadioWheelIdx(0);
-                    }}
-                    placeholder="Search AIR, Bhakti, 9XM, Aaj Tak, Sports…"
-                    aria-label="Search 360 radio wheel"
-                    className="w-full bg-transparent text-xs sm:text-sm font-bold text-white placeholder:text-white/60 focus:outline-none"
-                  />
-                  {search && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setSearch('');
-                        setRadioWheelIdx(0);
-                      }}
-                      aria-label="Clear search"
-                      className="text-white/80 hover:text-white cursor-pointer"
-                    >
-                      <X className="w-4 h-4" />
-                    </button>
-                  )}
-                </div>
-              )}
-            </header>
-
-            {/* Dedicated Wheel Stage Container (Zero Overlap with Top Header) */}
-            <div className="relative flex-1 min-h-0 flex flex-col">
-              <PlatformWheel3D
-                items={radioHubItems}
-                variant="radio"
-                selectedIndex={safeRadioIdx}
-                onSelect={setRadioWheelIdx}
-                onLaunch={(item) => {
-                  const target = filteredStations.find((s) => s.id === item.id);
-                  if (!target) return;
-                  if (activeStation.id === target.id && isRadioPlaying) {
-                    onToggleRadioPlay();
-                    onToast(`Paused ${target.name}`);
-                  } else {
-                    onSelectStation(target);
-                    onToast(`Audio Live · ${target.name}`);
-                  }
-                }}
-                portrait={portrait}
-                disabled={radioMenuOpen || radioWheelCatOpen}
-              />
-            </div>
-
-            {/* 360° Radio Wheel Polished Category & Sub-Category Picker Modal */}
-            {radioWheelCatOpen && (
-              <div
-                role="dialog"
-                aria-modal="true"
-                aria-label="360 Radio Categories"
-                data-testid="radio-wheel-category-modal"
-                className="fixed inset-0 z-[80] flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-md"
-                onClick={() => setRadioWheelCatOpen(false)}
-              >
-                <div
-                  onClick={(e) => e.stopPropagation()}
-                  className="menu-glass-shell w-full max-w-md rounded-[28px] p-5 text-white max-h-[82vh] overflow-y-auto crystal-scroll space-y-4 border border-white/30"
-                >
-                  <div className="flex items-center justify-between pb-2.5 border-b border-white/20">
-                    <div className="text-sm font-black uppercase tracking-wider text-amber-200">
-                      Select Radio Category
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => setRadioWheelCatOpen(false)}
-                      aria-label="Close radio categories"
-                      className="crystal-orb w-8 h-8 rounded-full flex items-center justify-center cursor-pointer"
-                    >
-                      <X className="w-4 h-4" />
-                    </button>
-                  </div>
-
-                  <div className="grid grid-cols-2 gap-2">
-                    {RADIO_CATEGORY_TABS.map((tab) => {
-                      const active = radioCategory === tab.id;
-                      const cnt = categoryCounts[tab.id] ?? 0;
-                      return (
-                        <button
-                          key={tab.id}
-                          type="button"
-                          onClick={() => {
-                            setRadioCategory(tab.id);
-                            setRadioSubFilter('All');
-                            setRadioWheelIdx(0);
-                            const subs = categorySubFiltersMap[tab.id] || [];
-                            if (subs.length <= 1) setRadioWheelCatOpen(false);
-                          }}
-                          className={`rounded-2xl px-3 py-2.5 flex items-center justify-between gap-2 text-left border transition cursor-pointer ${
-                            active
-                              ? 'bg-gradient-to-r from-amber-400 to-orange-500 border-white text-slate-950 shadow'
-                              : 'bg-white/10 hover:bg-white/20 border-white/20 text-white'
-                          }`}
-                        >
-                          <div className="min-w-0">
-                            <div className="text-xs font-black truncate">{tab.shortLabel}</div>
-                            <div className={`text-[10px] font-bold ${active ? 'text-slate-900/80' : 'text-white/65'}`}>
-                              {cnt} ch
-                            </div>
-                          </div>
-                          {active && <Check className="w-4 h-4 shrink-0" />}
-                        </button>
-                      );
-                    })}
-                  </div>
-
-                  {subFilters.length > 1 && (
-                    <div className="pt-2 border-t border-white/20 space-y-2">
-                      <div className="text-[11px] font-black uppercase tracking-wider text-cyan-200">
-                        Sub-Categories
-                      </div>
-                      <div className="flex flex-wrap gap-1.5">
-                        {subFilters.map((sub) => {
-                          const active = radioSubFilter === sub;
-                          return (
-                            <button
-                              key={sub}
-                              type="button"
-                              onClick={() => {
-                                setRadioSubFilter(sub);
-                                setRadioWheelIdx(0);
-                                setRadioWheelCatOpen(false);
-                              }}
-                              className={`menu-coral-pill h-8 px-3 rounded-full text-xs font-black cursor-pointer ${
-                                active ? 'menu-coral-pill-active text-white' : 'text-white/90'
-                              }`}
-                            >
-                              {sub}
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </div>
-                  )}
-                </div>
-              </div>
-            )}
-
-            {/* Floating Round Controls + Steady Volume Slider */}
-            <div className="pointer-events-none absolute inset-x-0 bottom-0 z-30 pl-[max(8px,env(safe-area-inset-left,0px))] pr-[max(8px,env(safe-area-inset-right,0px))] pb-[max(6px,env(safe-area-inset-bottom,0px))] flex items-end justify-between gap-2">
-              <div className="pointer-events-auto flex items-center gap-1.5 sm:gap-2">
-                <button
-                  type="button"
-                  onClick={() => stepFilteredStation(-1)}
-                  aria-label="Previous channel"
-                  className="crystal-orb w-10 h-10 sm:w-11 sm:h-11 rounded-full flex items-center justify-center text-white active:scale-90 cursor-pointer"
-                >
-                  <SkipBack className="w-4 h-4 sm:w-5 sm:h-5 fill-white" />
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    if (activeStation.id !== centeredStation.id) {
-                      onSelectStation(centeredStation);
-                    } else {
-                      onToggleRadioPlay();
-                    }
-                  }}
-                  aria-label={isCenteredPlaying ? 'Pause audio' : 'Play audio'}
-                  className="crystal-orb relative w-11 h-11 sm:w-12 sm:h-12 rounded-full flex items-center justify-center text-white active:scale-90 cursor-pointer"
-                >
-                  {isAudioBuffering && (
-                    <span className="pointer-events-none absolute -inset-[2px] rounded-full border-2 border-t-pink-300 border-white/25 animate-spin" />
-                  )}
-                  {isRadioPlaying ? (
-                    <Pause className="w-5 h-5 fill-white" />
-                  ) : (
-                    <Play className="w-5 h-5 ml-0.5 fill-white" />
-                  )}
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => stepFilteredStation(1)}
-                  aria-label="Next channel"
-                  className="crystal-orb w-10 h-10 sm:w-11 sm:h-11 rounded-full flex items-center justify-center text-white active:scale-90 cursor-pointer"
-                >
-                  <SkipForward className="w-4 h-4 sm:w-5 sm:h-5 fill-white" />
-                </button>
-              </div>
-
-              <div className="pointer-events-auto crystal-glass rounded-full px-3 py-1.5 flex items-center gap-2">
-                <span className="text-[10.5px] font-black text-white/85">VOL</span>
-                <input
-                  type="range"
-                  min={0}
-                  max={100}
-                  value={radioVolume}
-                  onChange={(e) => onChangeRadioVolume(Number(e.target.value))}
-                  aria-label="Radio wheel volume"
-                  className="w-20 sm:w-28 accent-pink-400 cursor-pointer"
-                />
-                <span className="text-[10.5px] font-mono font-black text-white w-8 text-right tabular-nums">
-                  {radioVolume}%
-                </span>
-              </div>
-
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setRadioMenuOpen(true);
-                }}
-                aria-label="Radio & Audio Settings"
-                className="pointer-events-auto crystal-orb w-10 h-10 sm:w-11 sm:h-11 rounded-full flex items-center justify-center text-white hover:rotate-45 active:scale-90 cursor-pointer shadow-lg"
-              >
-                <Settings className="w-4 h-4 sm:w-5 sm:h-5" />
-              </button>
-            </div>
-          </div>
-        )}
-
-        {/* Radio, Music TV, Sports & News Audio Corner Settings Drawer */}
-        {radioMenuOpen && (
-          <div
-            className="fixed inset-0 z-50 flex justify-end bg-black/40 backdrop-blur-xs"
-            onClick={() => setRadioMenuOpen(false)}
-            onWheel={(e) => e.stopPropagation()}
-            onPointerDown={(e) => e.stopPropagation()}
-          >
-            <div
-              onClick={(e) => e.stopPropagation()}
-              className="menu-glass-shell crystal-scroll h-full w-full max-w-[340px] p-4 flex flex-col gap-3.5 overflow-y-auto overscroll-contain text-white"
-            >
-              <div className="flex items-center justify-between shrink-0">
-                <div className="flex items-center gap-2">
-                  <Radio className="w-4 h-4 text-white" />
-                  <span className="text-sm font-black">Radio, Sports &amp; News</span>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setRadioMenuOpen(false)}
-                  aria-label="Close radio menu"
-                  className="crystal-orb w-8 h-8 rounded-full flex items-center justify-center cursor-pointer"
-                >
-                  <X className="w-4 h-4" />
-                </button>
-              </div>
-
-              <div className="space-y-1.5">
-                <div className="text-[11px] font-extrabold text-white/75 uppercase tracking-wider">
-                  Audio-Only Fast Categories
-                </div>
-                {RADIO_CATEGORY_TABS.map((cat) => {
-                  const count =
-                    cat.id === 'All'
-                      ? stationPool.length
-                      : stationPool.filter((s) => s.language === cat.id).length;
-                  const active = radioCategory === cat.id;
-                  return (
-                    <button
-                      key={cat.id}
-                      type="button"
-                      onClick={() => {
-                        setRadioCategory(cat.id);
-                        setRadioSubFilter('All');
-                        setRadioWheelIdx(0);
-                        setRadioMenuOpen(false);
-                        onToast(`Radio · ${cat.label}`);
-                      }}
-                      className={`menu-coral-pill w-full rounded-full px-3.5 py-2.5 flex items-center justify-between text-xs font-black cursor-pointer ${
-                        active ? 'menu-coral-pill-active text-white' : 'text-white/90'
-                      }`}
-                    >
-                      <span className="truncate pr-2">{cat.label}</span>
-                      <span className="text-[10.5px] opacity-85 shrink-0">{count}</span>
-                    </button>
-                  );
-                })}
-              </div>
-
-              {/* Live GitHub iptv-org Sync + Custom M3U URL */}
-              <div className="space-y-2 rounded-2xl bg-white/8 border border-white/25 p-3">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-[11px] font-black text-white/90 uppercase">
-                    GitHub IPTV Audio Sync
-                  </span>
-                  <button
-                    type="button"
-                    onClick={onSyncGithubM3u}
-                    disabled={isSyncingGithub}
-                    className="menu-coral-pill px-2.5 py-1 rounded-full text-[10px] font-black flex items-center gap-1 cursor-pointer disabled:opacity-60"
-                  >
-                    <RefreshCw className={`w-3 h-3 ${isSyncingGithub ? 'animate-spin' : ''}`} />
-                    <span>{isSyncingGithub ? 'Syncing…' : 'Sync Live'}</span>
-                  </button>
-                </div>
-                <div className="flex items-center gap-1.5">
-                  <div className="crystal-3d-input rounded-full flex items-center flex-1 min-w-0 h-8 px-3">
-                    <input
-                      type="text"
-                      value={customM3uInput}
-                      onChange={(e) => setCustomM3uInput(e.target.value)}
-                      placeholder="Paste GitHub / Sports .m3u / .m3u8 URL…"
-                      className="relative z-10 flex-1 min-w-0 bg-transparent text-[11px] font-bold text-white placeholder:text-white/70 focus:outline-none"
-                    />
-                  </div>
-                  <button
-                    type="button"
-                    onClick={async () => {
-                      if (!customM3uInput.trim()) return;
-                      const added = await onImportCustomM3u(customM3uInput);
-                      if (added > 0) setCustomM3uInput('');
-                    }}
-                    className="menu-coral-pill menu-coral-pill-active h-8 px-3 rounded-full text-[11px] font-black cursor-pointer shrink-0"
-                  >
-                    Add
-                  </button>
-                </div>
-              </div>
-
-              <button
-                type="button"
-                onClick={() => setRadioViewMode((v) => (v === 'studio' ? 'wheel' : 'studio'))}
-                className="crystal-3d-pill w-full rounded-full px-4 py-2.5 flex items-center justify-between text-xs font-black cursor-pointer"
-              >
-                <span className="relative z-10">View Mode</span>
-                <span className="relative z-10 text-amber-200">
-                  {radioViewMode === 'studio' ? 'YouTube Radio Studio' : '360° Crystal Wheel'}
-                </span>
-              </button>
-
-              <div className="mt-auto grid grid-cols-2 gap-2 pt-1">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setRadioMenuOpen(false);
-                    onBackHome();
-                  }}
-                  className="crystal-3d-pill rounded-full px-3 py-2.5 flex items-center justify-center gap-1.5 text-xs font-black text-white cursor-pointer"
-                >
-                  <Home className="w-3.5 h-3.5 relative z-10" />
-                  <span className="relative z-10">{backLabel || 'Home'}</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setRadioMenuOpen(false);
-                    onOpenSettings();
-                  }}
-                  className="crystal-3d-pill rounded-full px-3 py-2.5 flex items-center justify-center gap-1.5 text-xs font-black text-white cursor-pointer"
-                >
-                  <Settings className="w-3.5 h-3.5 relative z-10" />
-                  <span className="relative z-10">Settings</span>
-                </button>
-              </div>
-            </div>
-          </div>
-        )}
-      </div>
+      <RadioCosmicWheelView
+        stations={unifiedHubStations}
+        activeStation={activeUnifiedStation}
+        isPlaying={isRadioPlaying}
+        isBuffering={isAudioBuffering}
+        searchQuery={search}
+        onSearchChange={setSearch}
+        selectedCategory={radioCategory}
+        onSelectCategory={(cat) => {
+          setRadioCategory(cat);
+          setRadioSubFilter('All');
+        }}
+        categoryCounts={categoryCounts}
+        subFilters={subFilters}
+        selectedSubFilter={radioSubFilter}
+        onSelectSubFilter={setRadioSubFilter}
+        favoriteIds={radioFavSet}
+        onToggleFavorite={toggleRadioFav}
+        eqPresetId={radioEqPreset}
+        onSelectEqPreset={(id) => {
+          setRadioEqPreset(id);
+          onToast(`Audio Mode · ${id}`);
+        }}
+        volume={radioVolume}
+        onChangeVolume={onChangeRadioVolume}
+        onPlayStation={(st) => {
+          const real = stationPool.find((s) => s.id === st.id);
+          if (real) {
+            onSelectStation(real);
+            onToast(`Audio Live · ${real.name}`);
+          }
+        }}
+        onTogglePlay={onToggleRadioPlay}
+        onNextStation={() => stepFilteredStation(1)}
+        onPrevStation={() => stepFilteredStation(-1)}
+        portrait={portrait}
+        isSyncingGithub={isSyncingGithub}
+        onSyncGithubM3u={onSyncGithubM3u}
+        onImportCustomM3u={onImportCustomM3u}
+        backLabel={backLabel}
+        onBackHome={onBackHome}
+        onOpenSettings={onOpenSettings}
+        onToast={onToast}
+      />
     );
   }
 
@@ -2046,32 +1407,28 @@ export const HubModesView: React.FC<HubModesViewProps> = ({
           accent2={centeredMusic.accent2}
           intensity={0.95}
         />
+
+        {/* MacBook-Style Translucent Corner Window & Back Controls */}
+        <MacWindowCornerControls
+          onBack={onBackHome}
+          position="top-left"
+          testId="smusic-mac-corner-pill"
+        />
+
         {musicTab === 'wheel' ? (
           <>
-            {/* Same Home Top Widgets (Festivals, Cricket/Sports, Enlarged Crystal Clock, Weather, Stats) */}
+            {/* Same Home Top Widgets aligned cleanly to left, clearing the Mac corner pill */}
             {topWidgetsNode && (
-              <div data-testid="smusic-top-widgets" className="relative z-30 shrink-0">
+              <div
+                data-testid="smusic-top-widgets"
+                className="relative z-30 shrink-0 pl-40 sm:pl-48 flex justify-start"
+              >
                 {topWidgetsNode}
               </div>
             )}
 
-            {/* Dedicated Wheel Stage with Top-Left 360° Crystal Back Orb (ZERO Capsules!) */}
+            {/* Dedicated Full-Viewport 360° Wheel Stage */}
             <div className="relative z-10 flex-1 min-h-0 flex flex-col">
-              <div className="pointer-events-none flex absolute top-2.5 left-[max(12px,env(safe-area-inset-left,0px))] z-30">
-                <div className="pointer-events-auto">
-                  <CrystalOrbButton
-                    icon={<ChevronLeft className="w-4 h-4" />}
-                    label="Home"
-                    size="sm"
-                    theme={activeTheme}
-                    accent={centeredMusic.color}
-                    onClick={onBackHome}
-                    ariaLabel="Back to Home"
-                    testId="smusic-home-orb"
-                  />
-                </div>
-              </div>
-
               {/* Full-Viewport 360° Online Music OTT + GitHub Music TV Audio Wheel */}
               <PlatformWheel3D
                 items={filteredApps}
@@ -2100,63 +1457,86 @@ export const HubModesView: React.FC<HubModesViewProps> = ({
               />
             </div>
 
-            {/* Bottom Controls: Audio Transport Orbs (when GitHub Music TV or Radio is active) + Corner Gear */}
-            <div className="pointer-events-none absolute inset-x-0 bottom-0 z-30 pl-[max(8px,env(safe-area-inset-left,0px))] pr-[max(4px,env(safe-area-inset-right,0px))] pb-[max(4px,env(safe-area-inset-bottom,0px))] flex items-end justify-between">
-              {isRadioPlaying || centeredMusic.isAudioChannel ? (
-                <div className="pointer-events-auto flex items-center gap-1.5">
-                  <button
-                    type="button"
-                    onClick={() => onStepStation(-1)}
-                    aria-label="Previous music channel"
-                    className="crystal-orb w-9 h-9 sm:w-10 sm:h-10 rounded-full flex items-center justify-center text-white active:scale-90 cursor-pointer"
-                  >
-                    <SkipBack className="w-4 h-4 fill-white" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (centeredMusic.isAudioChannel && activeStation.id !== centeredMusic.id) {
-                        const target = stationPool.find((s) => s.id === centeredMusic.id);
-                        if (target) onSelectStation(target);
-                      } else {
-                        onToggleRadioPlay();
-                      }
-                    }}
-                    aria-label={isRadioPlaying ? 'Pause music' : 'Play music'}
-                    className="crystal-orb relative w-10 h-10 sm:w-11 sm:h-11 rounded-full flex items-center justify-center text-white active:scale-90 cursor-pointer"
-                  >
-                    {isAudioBuffering && (
-                      <span className="pointer-events-none absolute -inset-[2px] rounded-full border-2 border-t-emerald-300 border-white/25 animate-spin" />
-                    )}
-                    {isRadioPlaying ? (
-                      <Pause className="w-4 h-4 sm:w-5 sm:h-5 fill-white" />
-                    ) : (
-                      <Play className="w-4 h-4 sm:w-5 sm:h-5 ml-0.5 fill-white" />
-                    )}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => onStepStation(1)}
-                    aria-label="Next music channel"
-                    className="crystal-orb w-9 h-9 sm:w-10 sm:h-10 rounded-full flex items-center justify-center text-white active:scale-90 cursor-pointer"
-                  >
-                    <SkipForward className="w-4 h-4 fill-white" />
-                  </button>
-                </div>
-              ) : (
-                <div />
-              )}
+            {/* Bottom Corner Controls: Bottom-Left Home Glossy Orb (+ Audio Transport when playing) & Bottom-Right Flagship Menu Orb */}
+            <div className="pointer-events-none absolute inset-x-0 bottom-0 z-30 px-3 sm:px-5 pb-[max(10px,env(safe-area-inset-bottom,0px))] flex items-end justify-between gap-2">
+              <div className="pointer-events-auto flex items-center gap-2">
+                <button
+                  type="button"
+                  data-testid="smusic-home-orb"
+                  onClick={onBackHome}
+                  aria-label="Back to Home"
+                  title="Home"
+                  className="crystal-orb relative w-[52px] h-[52px] sm:w-[58px] sm:h-[58px] rounded-full flex flex-col items-center justify-center gap-0.5 text-white active:scale-90 cursor-pointer shrink-0 transition-transform hover:scale-105"
+                >
+                  <CrystalStarGlints variant="mini" />
+                  <Home className="w-4 h-4 sm:w-[18px] sm:h-[18px] relative z-10 text-white drop-shadow-[0_2px_6px_rgba(0,0,0,0.6)]" />
+                  <span className="relative z-10 text-[9px] font-black tracking-wide leading-none text-white/95">
+                    Home
+                  </span>
+                </button>
+
+                {(isRadioPlaying || centeredMusic.isAudioChannel) && (
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => onStepStation(-1)}
+                      aria-label="Previous music channel"
+                      className="crystal-orb w-9 h-9 sm:w-10 sm:h-10 rounded-full flex items-center justify-center text-white active:scale-90 cursor-pointer"
+                    >
+                      <SkipBack className="w-4 h-4 fill-white" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (centeredMusic.isAudioChannel && activeStation.id !== centeredMusic.id) {
+                          const target = stationPool.find((s) => s.id === centeredMusic.id);
+                          if (target) onSelectStation(target);
+                        } else {
+                          onToggleRadioPlay();
+                        }
+                      }}
+                      aria-label={isRadioPlaying ? 'Pause music' : 'Play music'}
+                      className="crystal-orb relative w-10 h-10 sm:w-11 sm:h-11 rounded-full flex items-center justify-center text-white active:scale-90 cursor-pointer"
+                    >
+                      {isAudioBuffering && (
+                        <span className="pointer-events-none absolute -inset-[2px] rounded-full border-2 border-t-emerald-300 border-white/25 animate-spin" />
+                      )}
+                      {isRadioPlaying ? (
+                        <Pause className="w-4 h-4 sm:w-5 sm:h-5 fill-white" />
+                      ) : (
+                        <Play className="w-4 h-4 sm:w-5 sm:h-5 ml-0.5 fill-white" />
+                      )}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onStepStation(1)}
+                      aria-label="Next music channel"
+                      className="crystal-orb w-9 h-9 sm:w-10 sm:h-10 rounded-full flex items-center justify-center text-white active:scale-90 cursor-pointer"
+                    >
+                      <SkipForward className="w-4 h-4 fill-white" />
+                    </button>
+                  </div>
+                )}
+              </div>
 
               <button
                 type="button"
+                data-testid="smusic-menu-orb"
                 onClick={(e) => {
                   e.stopPropagation();
                   setMusicMenuOpen(true);
                 }}
-                aria-label="S.Music Settings"
-                className="pointer-events-auto crystal-orb w-9 h-9 sm:w-10 sm:h-10 rounded-full flex items-center justify-center text-white hover:rotate-45 active:scale-90 cursor-pointer shadow-lg"
+                aria-label="S.Music Menu"
+                title="S.Music Menu"
+                className="pointer-events-auto crystal-orb relative w-[52px] h-[52px] sm:w-[58px] sm:h-[58px] rounded-full flex flex-col items-center justify-center gap-0.5 text-white active:scale-90 cursor-pointer shrink-0 transition-transform hover:scale-105"
               >
-                <Settings className="w-[18px] h-[18px]" />
+                <CrystalStarGlints variant="mini" />
+                <span className="relative z-10 flex items-center justify-center">
+                  <LuxuryMenuCommandIcon size={20} />
+                </span>
+                <span className="relative z-10 text-[9px] font-black tracking-wide leading-none text-white/95">
+                  Menu
+                </span>
               </button>
             </div>
           </>
@@ -2213,29 +1593,27 @@ export const HubModesView: React.FC<HubModesViewProps> = ({
           </>
         )}
 
-        {/* S.MUSIC Corner Settings Drawer */}
+        {/* S.MUSIC Corner Settings Drawer — Unified Crystal Glass Menu Polish */}
         {musicMenuOpen && (
           <div
-            className="fixed inset-0 z-50 flex justify-end bg-black/40 backdrop-blur-xs"
+            className="fixed inset-0 z-[85] flex justify-end p-2.5 sm:p-4 bg-black/45 backdrop-blur-md"
             onClick={() => setMusicMenuOpen(false)}
             onWheel={(e) => e.stopPropagation()}
             onPointerDown={(e) => e.stopPropagation()}
           >
             <div
               onClick={(e) => e.stopPropagation()}
-              className="crystal-glass crystal-scroll h-full w-full max-w-[340px] p-4 flex flex-col gap-3.5 overflow-y-auto overscroll-contain text-white"
-              style={{
-                background: 'linear-gradient(155deg, rgba(9,44,52,0.95), rgba(14,79,71,0.95))',
-              }}
+              className="menu-glass-shell crystal-scroll h-full w-full max-w-[350px] rounded-[28px] p-4 flex flex-col gap-3.5 overflow-y-auto overscroll-contain text-white"
             >
-              <div className="flex items-center justify-between shrink-0">
+              <div className="flex items-center justify-between pb-2.5 border-b border-white/20 shrink-0">
                 <div className="flex items-center gap-2">
-                  <Music className="w-4 h-4 text-emerald-300" />
-                  <span className="text-sm font-black">S.Music &amp; Live Audio TV</span>
+                  <LuxuryMenuCommandIcon size={18} />
+                  <span className="text-sm font-black tracking-wide">S.Music &amp; Live Audio</span>
                 </div>
                 <button
                   type="button"
                   onClick={() => setMusicMenuOpen(false)}
+                  aria-label="Close S.Music menu"
                   className="crystal-orb w-8 h-8 rounded-full flex items-center justify-center cursor-pointer"
                 >
                   <X className="w-4 h-4" />
@@ -2243,7 +1621,36 @@ export const HubModesView: React.FC<HubModesViewProps> = ({
               </div>
 
               <div className="space-y-1.5">
-                <div className="text-[11px] font-extrabold text-white/75 uppercase tracking-wider">
+                <div className="text-[10.5px] font-black text-white/75 uppercase tracking-widest">
+                  Search Music &amp; TV
+                </div>
+                <div className="crystal-3d-input rounded-full flex items-center gap-2 h-10 px-3.5">
+                  <Search className="w-3.5 h-3.5 text-white/85 relative z-10 shrink-0" />
+                  <input
+                    type="text"
+                    value={search}
+                    onChange={(e) => {
+                      setSearch(e.target.value);
+                      setMusicWheelIdx(0);
+                    }}
+                    placeholder="Spotify, 9XM, JioSaavn, Tashan…"
+                    className="relative z-10 flex-1 min-w-0 bg-transparent text-xs font-bold text-white placeholder:text-white/75 focus:outline-none"
+                  />
+                  {search && (
+                    <button
+                      type="button"
+                      onClick={() => setSearch('')}
+                      aria-label="Clear search"
+                      className="relative z-10 text-white/80 hover:text-white cursor-pointer"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              <div className="space-y-1.5">
+                <div className="text-[10.5px] font-black text-white/75 uppercase tracking-widest">
                   Music Apps &amp; GitHub Music TV
                 </div>
                 {(
@@ -2269,21 +1676,19 @@ export const HubModesView: React.FC<HubModesViewProps> = ({
                         setMusicMenuOpen(false);
                         onToast(`S.Music · ${reg.label}`);
                       }}
-                      className={`w-full rounded-2xl px-3.5 py-2 flex items-center justify-between text-xs font-black cursor-pointer border transition ${
-                        active
-                          ? 'bg-gradient-to-r from-emerald-500 to-cyan-600 border-white text-white shadow'
-                          : 'bg-white/10 hover:bg-white/20 border-white/20 text-white/90'
+                      className={`w-full rounded-full px-3.5 py-2 flex items-center justify-between text-xs font-black cursor-pointer transition ${
+                        active ? 'menu-coral-pill text-white' : 'crystal-3d-pill text-white/90 hover:scale-[1.01]'
                       }`}
                     >
-                      <span className="truncate pr-2">{reg.label}</span>
-                      <span className="text-[10.5px] opacity-85 shrink-0">{reg.count}</span>
+                      <span className="truncate pr-2 relative z-10">{reg.label}</span>
+                      <span className="text-[10.5px] opacity-85 shrink-0 relative z-10">{reg.count}</span>
                     </button>
                   );
                 })}
               </div>
 
               <div className="space-y-1.5">
-                <div className="text-[11px] font-extrabold text-white/75 uppercase tracking-wider">
+                <div className="text-[10.5px] font-black text-white/75 uppercase tracking-widest">
                   View Mode
                 </div>
                 <div className="grid grid-cols-2 gap-2">
@@ -2293,14 +1698,12 @@ export const HubModesView: React.FC<HubModesViewProps> = ({
                       setMusicTab('wheel');
                       setMusicMenuOpen(false);
                     }}
-                    className={`rounded-xl py-2 text-xs font-black flex items-center justify-center gap-1.5 border cursor-pointer ${
-                      musicTab === 'wheel'
-                        ? 'bg-white/25 border-white text-white'
-                        : 'bg-white/10 border-white/20 text-white/80'
+                    className={`rounded-full py-2 text-xs font-black flex items-center justify-center gap-1.5 cursor-pointer ${
+                      musicTab === 'wheel' ? 'menu-coral-pill text-white' : 'crystal-3d-pill text-white/85'
                     }`}
                   >
-                    <Orbit className="w-3.5 h-3.5" />
-                    <span>360° Wheel</span>
+                    <Orbit className="w-3.5 h-3.5 relative z-10" />
+                    <span className="relative z-10">360° Wheel</span>
                   </button>
                   <button
                     type="button"
@@ -2308,34 +1711,13 @@ export const HubModesView: React.FC<HubModesViewProps> = ({
                       setMusicTab('explore');
                       setMusicMenuOpen(false);
                     }}
-                    className={`rounded-xl py-2 text-xs font-black flex items-center justify-center gap-1.5 border cursor-pointer ${
-                      musicTab === 'explore'
-                        ? 'bg-white/25 border-white text-white'
-                        : 'bg-white/10 border-white/20 text-white/80'
+                    className={`rounded-full py-2 text-xs font-black flex items-center justify-center gap-1.5 cursor-pointer ${
+                      musicTab === 'explore' ? 'menu-coral-pill text-white' : 'crystal-3d-pill text-white/85'
                     }`}
                   >
-                    <Sparkles className="w-3.5 h-3.5" />
-                    <span>Music Feed</span>
+                    <Sparkles className="w-3.5 h-3.5 relative z-10" />
+                    <span className="relative z-10">Music Feed</span>
                   </button>
-                </div>
-              </div>
-
-              <div className="space-y-1.5">
-                <div className="text-[11px] font-extrabold text-white/75 uppercase tracking-wider">
-                  Search Music &amp; TV
-                </div>
-                <div className="crystal-3d-input rounded-full flex items-center gap-2 h-9 px-3">
-                  <Search className="w-3.5 h-3.5 text-white/85 relative z-10 shrink-0" />
-                  <input
-                    type="text"
-                    value={search}
-                    onChange={(e) => {
-                      setSearch(e.target.value);
-                      setMusicWheelIdx(0);
-                    }}
-                    placeholder="Spotify, 9XM, JioSaavn, Tashan…"
-                    className="relative z-10 flex-1 min-w-0 bg-transparent text-xs font-bold text-white placeholder:text-white/75 focus:outline-none"
-                  />
                 </div>
               </div>
 
@@ -2343,13 +1725,15 @@ export const HubModesView: React.FC<HubModesViewProps> = ({
                 type="button"
                 onClick={onSyncGithubM3u}
                 disabled={isSyncingGithub}
-                className="menu-coral-pill w-full rounded-full px-3.5 py-2 flex items-center justify-center gap-2 text-xs font-black cursor-pointer disabled:opacity-60"
+                className="menu-coral-pill w-full rounded-full px-3.5 py-2.5 flex items-center justify-center gap-2 text-xs font-black cursor-pointer disabled:opacity-60"
               >
-                <RefreshCw className={`w-3.5 h-3.5 ${isSyncingGithub ? 'animate-spin' : ''}`} />
-                <span>{isSyncingGithub ? 'Syncing GitHub Music TV…' : 'Sync Live GitHub Music TV'}</span>
+                <RefreshCw className={`w-3.5 h-3.5 relative z-10 ${isSyncingGithub ? 'animate-spin' : ''}`} />
+                <span className="relative z-10">
+                  {isSyncingGithub ? 'Syncing GitHub Music TV…' : 'Sync Live GitHub Music TV'}
+                </span>
               </button>
 
-              <div className="mt-auto grid grid-cols-2 gap-2 pt-1">
+              <div className="mt-auto grid grid-cols-2 gap-2 pt-2 border-t border-white/15">
                 <button
                   type="button"
                   onClick={() => {
@@ -2358,8 +1742,8 @@ export const HubModesView: React.FC<HubModesViewProps> = ({
                   }}
                   className="crystal-3d-pill rounded-full px-3 py-2.5 flex items-center justify-center gap-1.5 text-xs font-black cursor-pointer"
                 >
-                  <Home className="w-3.5 h-3.5" />
-                  <span>Home</span>
+                  <Home className="w-3.5 h-3.5 relative z-10" />
+                  <span className="relative z-10">Home</span>
                 </button>
                 <button
                   type="button"
@@ -2367,10 +1751,10 @@ export const HubModesView: React.FC<HubModesViewProps> = ({
                     setMusicMenuOpen(false);
                     onOpenSettings();
                   }}
-                  className="rounded-2xl px-3 py-2.5 flex items-center justify-center gap-1.5 text-xs font-black bg-white/15 hover:bg-white/25 border border-white/30 cursor-pointer"
+                  className="crystal-3d-pill rounded-full px-3 py-2.5 flex items-center justify-center gap-1.5 text-xs font-black cursor-pointer"
                 >
-                  <Settings className="w-3.5 h-3.5" />
-                  <span>Settings</span>
+                  <Settings className="w-3.5 h-3.5 relative z-10" />
+                  <span className="relative z-10">App Settings</span>
                 </button>
               </div>
             </div>
@@ -2420,33 +1804,27 @@ export const HubModesView: React.FC<HubModesViewProps> = ({
     >
       <CosmicStarfield accent={centeredOtt.color} accent2={centeredOtt.accent2} intensity={0.95} />
 
+      {/* MacBook-Style Translucent Corner Window & Back Controls */}
+      <MacWindowCornerControls
+        onBack={onBackHome}
+        position="top-left"
+        testId="sott-mac-corner-pill"
+      />
+
       {ottViewMode === 'wheel' ? (
         <>
-          {/* Same Home Top Widgets (Festivals, Cricket/Sports, Enlarged Crystal Clock, Weather, Stats) */}
+          {/* Same Home Top Widgets aligned cleanly to left, clearing the Mac corner pill */}
           {topWidgetsNode && (
-            <div data-testid="sott-top-widgets" className="relative z-30 shrink-0">
+            <div
+              data-testid="sott-top-widgets"
+              className="relative z-30 shrink-0 pl-40 sm:pl-48 flex justify-start"
+            >
               {topWidgetsNode}
             </div>
           )}
 
-          {/* Clean Wheel Stage — Top-Left 360° Crystal Back Orb ONLY (ZERO extra Grid/Arrow clutter!) */}
+          {/* Clean Full-Viewport 360° OTT Wheel Stage */}
           <div className="relative z-10 flex-1 min-h-0 flex flex-col">
-            <div className="pointer-events-none flex absolute top-2.5 left-[max(12px,env(safe-area-inset-left,0px))] z-30">
-              <div className="pointer-events-auto">
-                <CrystalOrbButton
-                  icon={<ChevronLeft className="w-4 h-4" />}
-                  label="Home"
-                  size="sm"
-                  theme={activeTheme}
-                  accent={centeredOtt.color}
-                  onClick={onBackHome}
-                  ariaLabel="Back to Home"
-                  testId="sott-home-orb"
-                />
-              </div>
-            </div>
-
-            {/* Full-Viewport 360° OTT Wheel — Clicking center orb opens platform 100% INSIDE the app! */}
             <PlatformWheel3D
               items={filteredOtt}
               variant="ott"
@@ -2463,40 +1841,52 @@ export const HubModesView: React.FC<HubModesViewProps> = ({
             />
           </div>
 
-          {/* Single Bottom-Right Corner 360° Crystal Settings Orb */}
-          <div className="pointer-events-none absolute bottom-[max(8px,env(safe-area-inset-bottom,0px))] right-[max(10px,env(safe-area-inset-right,0px))] z-30">
-            <div className="pointer-events-auto">
-              <CrystalOrbButton
-                icon={<Settings className="w-4 h-4" />}
-                size="sm"
-                theme={activeTheme}
-                accent={centeredOtt.color}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setOttMenuOpen(true);
-                }}
-                ariaLabel="S.OTT Settings"
-              />
-            </div>
+          {/* Bottom Corner Glossy Orbs: Bottom-Left Home Orb & Bottom-Right Flagship Menu Orb */}
+          <div className="pointer-events-none absolute inset-x-0 bottom-0 z-30 px-3 sm:px-5 pb-[max(10px,env(safe-area-inset-bottom,0px))] flex items-end justify-between gap-2">
+            <button
+              type="button"
+              data-testid="sott-home-orb"
+              onClick={onBackHome}
+              aria-label="Back to Home"
+              title="Home"
+              className="pointer-events-auto crystal-orb relative w-[52px] h-[52px] sm:w-[58px] sm:h-[58px] rounded-full flex flex-col items-center justify-center gap-0.5 text-white active:scale-90 cursor-pointer shrink-0 transition-transform hover:scale-105"
+            >
+              <CrystalStarGlints variant="mini" />
+              <Home className="w-4 h-4 sm:w-[18px] sm:h-[18px] relative z-10 text-white drop-shadow-[0_2px_6px_rgba(0,0,0,0.6)]" />
+              <span className="relative z-10 text-[9px] font-black tracking-wide leading-none text-white/95">
+                Home
+              </span>
+            </button>
+
+            <button
+              type="button"
+              data-testid="sott-menu-orb"
+              onClick={(e) => {
+                e.stopPropagation();
+                setOttMenuOpen(true);
+              }}
+              aria-label="S.OTT Menu"
+              title="S.OTT Menu"
+              className="pointer-events-auto crystal-orb relative w-[52px] h-[52px] sm:w-[58px] sm:h-[58px] rounded-full flex flex-col items-center justify-center gap-0.5 text-white active:scale-90 cursor-pointer shrink-0 transition-transform hover:scale-105"
+            >
+              <CrystalStarGlints variant="mini" />
+              <span className="relative z-10 flex items-center justify-center">
+                <LuxuryMenuCommandIcon size={20} />
+              </span>
+              <span className="relative z-10 text-[9px] font-black tracking-wide leading-none text-white/95">
+                Menu
+              </span>
+            </button>
           </div>
         </>
       ) : (
         <>
-          <div className="shrink-0 z-20 flex items-center justify-between gap-3 px-4 sm:px-6 pt-3 pb-2">
-            <div className="flex items-center gap-3">
-              <CrystalOrbButton
-                icon={<ChevronLeft className="w-4 h-4" />}
-                label="Home"
-                size="sm"
-                theme={activeTheme}
-                accent={centeredOtt.color}
-                onClick={onBackHome}
-                ariaLabel="Back to Home"
-              />
-              <div>
-                <h1 className="text-base font-black tracking-tight flex items-center gap-2">
-                  <Film className="w-4 h-4 text-amber-200" />
-                  <span>
+          <div className="shrink-0 z-20 flex items-center justify-between gap-3 pl-40 sm:pl-48 pr-4 sm:pr-6 pt-3 pb-2">
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="min-w-0">
+                <h1 className="text-base font-black tracking-tight flex items-center gap-2 truncate">
+                  <Film className="w-4 h-4 text-amber-200 shrink-0" />
+                  <span className="truncate">
                     {ottGroupFilter === 'world'
                       ? 'S.OTT · World OTTs'
                       : ottGroupFilter === 'famous'
@@ -2504,13 +1894,13 @@ export const HubModesView: React.FC<HubModesViewProps> = ({
                       : 'S.OTT · All OTTs'}
                   </span>
                 </h1>
-                <div className="text-[11px] font-semibold text-white/75">
+                <div className="text-[11px] font-semibold text-white/75 truncate">
                   {filteredOtt.length} platforms · Opens directly inside Shwett Plus
                 </div>
               </div>
             </div>
 
-            <div className="flex items-center gap-3">
+            <div className="flex items-center gap-2.5 shrink-0">
               <CrystalOrbButton
                 icon={<Orbit className="w-4 h-4 text-cyan-200" />}
                 label="Wheel"
@@ -2521,15 +1911,18 @@ export const HubModesView: React.FC<HubModesViewProps> = ({
                 onClick={() => setOttViewMode('wheel')}
                 ariaLabel="Switch to 360° Wheel"
               />
-              <CrystalOrbButton
-                icon={<Settings className="w-4 h-4" />}
-                label="Filter"
-                size="sm"
-                theme={activeTheme}
-                accent={centeredOtt.color}
+              <button
+                type="button"
                 onClick={() => setOttMenuOpen(true)}
-                ariaLabel="S.OTT Settings"
-              />
+                aria-label="S.OTT Menu"
+                className="crystal-orb relative w-[46px] h-[46px] rounded-full flex flex-col items-center justify-center gap-0.5 text-white active:scale-90 cursor-pointer"
+              >
+                <CrystalStarGlints variant="mini" />
+                <span className="relative z-10 flex items-center justify-center">
+                  <LuxuryMenuCommandIcon size={18} />
+                </span>
+                <span className="relative z-10 text-[8.5px] font-black leading-none">Menu</span>
+              </button>
             </div>
           </div>
 
@@ -2565,29 +1958,27 @@ export const HubModesView: React.FC<HubModesViewProps> = ({
         </>
       )}
 
-      {/* S.OTT Corner Settings Modal */}
+      {/* S.OTT Corner Settings Modal — Unified Crystal Glass Menu Polish */}
       {ottMenuOpen && (
         <div
-          className="fixed inset-0 z-50 flex justify-end bg-black/40 backdrop-blur-xs"
+          className="fixed inset-0 z-[85] flex justify-end p-2.5 sm:p-4 bg-black/45 backdrop-blur-md"
           onClick={() => setOttMenuOpen(false)}
           onWheel={(e) => e.stopPropagation()}
           onPointerDown={(e) => e.stopPropagation()}
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="crystal-glass crystal-scroll h-full w-full max-w-[330px] p-4 flex flex-col gap-4 overflow-y-auto overscroll-contain text-white"
-            style={{
-              background: 'linear-gradient(155deg, rgba(23,18,59,0.95), rgba(49,29,94,0.94))',
-            }}
+            className="menu-glass-shell crystal-scroll h-full w-full max-w-[340px] rounded-[28px] p-4 flex flex-col gap-4 overflow-y-auto overscroll-contain text-white"
           >
-            <div className="flex items-center justify-between">
+            <div className="flex items-center justify-between pb-2.5 border-b border-white/20 shrink-0">
               <div className="flex items-center gap-2">
-                <Film className="w-4 h-4 text-amber-300" />
-                <span className="text-sm font-black">S.OTT Settings</span>
+                <LuxuryMenuCommandIcon size={18} />
+                <span className="text-sm font-black tracking-wide">S.OTT Menu</span>
               </div>
               <button
                 type="button"
                 onClick={() => setOttMenuOpen(false)}
+                aria-label="Close S.OTT menu"
                 className="crystal-orb w-8 h-8 rounded-full flex items-center justify-center cursor-pointer"
               >
                 <X className="w-4 h-4" />
@@ -2595,7 +1986,36 @@ export const HubModesView: React.FC<HubModesViewProps> = ({
             </div>
 
             <div className="space-y-1.5">
-              <div className="text-[11px] font-extrabold text-white/75 uppercase tracking-wider">
+              <div className="text-[10.5px] font-black text-white/75 uppercase tracking-widest">
+                Search OTT
+              </div>
+              <div className="crystal-3d-input rounded-full flex items-center gap-2 h-10 px-3.5">
+                <Search className="w-3.5 h-3.5 text-white/85 relative z-10 shrink-0" />
+                <input
+                  type="text"
+                  value={search}
+                  onChange={(e) => {
+                    setSearch(e.target.value);
+                    setOttWheelIdx(0);
+                  }}
+                  placeholder="Netflix, JioHotstar, Prime, ZEE5…"
+                  className="relative z-10 flex-1 min-w-0 bg-transparent text-xs font-bold text-white placeholder:text-white/75 focus:outline-none"
+                />
+                {search && (
+                  <button
+                    type="button"
+                    onClick={() => setSearch('')}
+                    aria-label="Clear search"
+                    className="relative z-10 text-white/80 hover:text-white cursor-pointer"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                )}
+              </div>
+            </div>
+
+            <div className="space-y-1.5">
+              <div className="text-[10.5px] font-black text-white/75 uppercase tracking-widest">
                 OTT Collections
               </div>
               {(
@@ -2628,21 +2048,19 @@ export const HubModesView: React.FC<HubModesViewProps> = ({
                       setOttMenuOpen(false);
                       onToast(`S.OTT · ${grp.label}`);
                     }}
-                    className={`w-full rounded-2xl px-3.5 py-2.5 flex items-center justify-between text-xs font-black cursor-pointer border transition ${
-                      active
-                        ? 'bg-gradient-to-r from-amber-500 to-rose-600 border-white text-white shadow'
-                        : 'bg-white/10 hover:bg-white/20 border-white/20 text-white/90'
+                    className={`w-full rounded-full px-3.5 py-2.5 flex items-center justify-between text-xs font-black cursor-pointer transition ${
+                      active ? 'menu-coral-pill text-white' : 'crystal-3d-pill text-white/90 hover:scale-[1.01]'
                     }`}
                   >
-                    <span>{grp.label}</span>
-                    <span className="text-[10.5px] opacity-85">{grp.count}</span>
+                    <span className="relative z-10">{grp.label}</span>
+                    <span className="text-[10.5px] opacity-85 relative z-10">{grp.count}</span>
                   </button>
                 );
               })}
             </div>
 
             <div className="space-y-1.5">
-              <div className="text-[11px] font-extrabold text-white/75 uppercase tracking-wider">
+              <div className="text-[10.5px] font-black text-white/75 uppercase tracking-widest">
                 Layout Mode
               </div>
               <div className="grid grid-cols-2 gap-2">
@@ -2652,14 +2070,12 @@ export const HubModesView: React.FC<HubModesViewProps> = ({
                     setOttViewMode('wheel');
                     setOttMenuOpen(false);
                   }}
-                  className={`rounded-xl py-2.5 text-xs font-black flex items-center justify-center gap-1.5 border cursor-pointer ${
-                    ottViewMode === 'wheel'
-                      ? 'bg-white/25 border-white text-white'
-                      : 'bg-white/10 border-white/20 text-white/80'
+                  className={`rounded-full py-2.5 text-xs font-black flex items-center justify-center gap-1.5 cursor-pointer ${
+                    ottViewMode === 'wheel' ? 'menu-coral-pill text-white' : 'crystal-3d-pill text-white/85'
                   }`}
                 >
-                  <Orbit className="w-3.5 h-3.5" />
-                  <span>360° Wheel</span>
+                  <Orbit className="w-3.5 h-3.5 relative z-10" />
+                  <span className="relative z-10">360° Wheel</span>
                 </button>
                 <button
                   type="button"
@@ -2667,38 +2083,17 @@ export const HubModesView: React.FC<HubModesViewProps> = ({
                     setOttViewMode('grid');
                     setOttMenuOpen(false);
                   }}
-                  className={`rounded-xl py-2.5 text-xs font-black flex items-center justify-center gap-1.5 border cursor-pointer ${
-                    ottViewMode === 'grid'
-                      ? 'bg-white/25 border-white text-white'
-                      : 'bg-white/10 border-white/20 text-white/80'
+                  className={`rounded-full py-2.5 text-xs font-black flex items-center justify-center gap-1.5 cursor-pointer ${
+                    ottViewMode === 'grid' ? 'menu-coral-pill text-white' : 'crystal-3d-pill text-white/85'
                   }`}
                 >
-                  <Grid2x2 className="w-3.5 h-3.5" />
-                  <span>Grid View</span>
+                  <Grid2x2 className="w-3.5 h-3.5 relative z-10" />
+                  <span className="relative z-10">Grid View</span>
                 </button>
               </div>
             </div>
 
-            <div className="space-y-1.5">
-              <div className="text-[11px] font-extrabold text-white/75 uppercase tracking-wider">
-                Search OTT
-              </div>
-              <div className="crystal-3d-input rounded-full flex items-center gap-2 h-9 px-3">
-                <Search className="w-3.5 h-3.5 text-white/85 relative z-10 shrink-0" />
-                <input
-                  type="text"
-                  value={search}
-                  onChange={(e) => {
-                    setSearch(e.target.value);
-                    setOttWheelIdx(0);
-                  }}
-                  placeholder="Netflix, JioHotstar, Prime, ZEE5…"
-                  className="relative z-10 flex-1 min-w-0 bg-transparent text-xs font-bold text-white placeholder:text-white/75 focus:outline-none"
-                />
-              </div>
-            </div>
-
-            <div className="mt-auto grid grid-cols-2 gap-2 pt-1">
+            <div className="mt-auto grid grid-cols-2 gap-2 pt-2 border-t border-white/15">
               <button
                 type="button"
                 onClick={() => {
@@ -2718,8 +2113,8 @@ export const HubModesView: React.FC<HubModesViewProps> = ({
                 }}
                 className="crystal-3d-pill rounded-full px-3 py-2.5 flex items-center justify-center gap-1.5 text-xs font-black cursor-pointer"
               >
-                <Settings className="w-3.5 h-3.5" />
-                <span>Settings</span>
+                <Settings className="w-3.5 h-3.5 relative z-10" />
+                <span className="relative z-10">App Settings</span>
               </button>
             </div>
           </div>

@@ -388,19 +388,49 @@ export function cyclePreset<T>(list: readonly T[], current: T): T {
   return list[(idx + 1) % list.length];
 }
 
+export function extractXtreamFromPastedUrl(raw: string): {
+  server: string;
+  username?: string;
+  password?: string;
+} {
+  const trimmed = raw.trim();
+  if (!/[?&]username=/i.test(trimmed)) {
+    return { server: raw };
+  }
+  try {
+    const withProto = /^https?:\/\//i.test(trimmed) ? trimmed : `http://${trimmed}`;
+    const parsed = new URL(withProto);
+    const u = parsed.searchParams.get('username')?.trim() || undefined;
+    const p = parsed.searchParams.get('password')?.trim() || undefined;
+    const basePath = parsed.pathname
+      .replace(/\/(?:player_api|get|panel_api|portal|xmltv)\.php.*$/i, '')
+      .replace(/\/+$/, '');
+    return {
+      server: `${parsed.protocol}//${parsed.host}${basePath}`,
+      username: u,
+      password: p,
+    };
+  } catch {
+    return { server: raw };
+  }
+}
+
 export function validateXtreamCredentials(
   serverRaw: string,
   usernameRaw: string,
   passwordRaw: string,
   streamFormat: 'm3u8' | 'ts' = 'm3u8'
 ): ParsedXtreamValidation {
-  let server = serverRaw
+  const extracted = extractXtreamFromPastedUrl(serverRaw);
+  let server = extracted.server
     .trim()
-    .replace(/\/player_api\.php.*$/i, '')
-    .replace(/\/get\.php.*$/i, '')
+    .replace(/\s+/g, '')
+    .replace(/[?#].*$/, '')
+    .replace(/\/(?:player_api|get|panel_api|portal|xmltv)\.php.*$/i, '')
+    .replace(/\/(?:c|stalker_portal|live|movie|series)\/?$/i, '')
     .replace(/\/+$/, '');
-  const username = usernameRaw.trim();
-  const password = passwordRaw.trim();
+  const username = (usernameRaw.trim() || extracted.username || '').trim();
+  const password = (passwordRaw.trim() || extracted.password || '').trim();
 
   if (!server) {
     return { ok: false, error: 'Enter your Xtream Server URL (e.g. http://server.com:8080)' };

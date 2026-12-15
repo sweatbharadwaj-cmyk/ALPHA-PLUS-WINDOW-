@@ -49,6 +49,47 @@ export const RainbowCrystalAppIcon: React.FC<{ size?: number; className?: string
   </span>
 );
 
+/** Flagship Home Luxury 3D Crystal Command Matrix Emblem for Menu & Settings */
+export const LuxuryMenuCommandIcon: React.FC<{ size?: number }> = ({ size = 21 }) => {
+  const uid = React.useId().replace(/:/g, '');
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 48 48"
+      className="drop-shadow-[0_2px_6px_rgba(0,0,0,0.45)] shrink-0"
+    >
+      <defs>
+        <linearGradient id={`${uid}_a`} x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stopColor="#FFFFFF" />
+          <stop offset="55%" stopColor="#A5F3FC" />
+          <stop offset="100%" stopColor="#38BDF8" />
+        </linearGradient>
+        <linearGradient id={`${uid}_b`} x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stopColor="#FEF08A" />
+          <stop offset="55%" stopColor="#F472B6" />
+          <stop offset="100%" stopColor="#A855F7" />
+        </linearGradient>
+        <linearGradient id={`${uid}_c`} x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stopColor="#DCFCE7" />
+          <stop offset="55%" stopColor="#4ADE80" />
+          <stop offset="100%" stopColor="#059669" />
+        </linearGradient>
+      </defs>
+      {/* 4 Sculpted Faceted Crystal Tiles */}
+      <rect x="7" y="7" width="14" height="14" rx="4.5" fill={`url(#${uid}_a)`} stroke="#FFFFFF" strokeWidth="1.2" />
+      <rect x="27" y="7" width="14" height="14" rx="7" fill={`url(#${uid}_b)`} stroke="#FFFFFF" strokeWidth="1.2" />
+      <rect x="7" y="27" width="14" height="14" rx="7" fill={`url(#${uid}_c)`} stroke="#FFFFFF" strokeWidth="1.2" />
+      <rect x="27" y="27" width="14" height="14" rx="4.5" fill="#FFFFFF" fillOpacity="0.92" stroke="#E0F2FE" strokeWidth="1.2" />
+      {/* Center Diamond Star Pivot */}
+      <path
+        d="M24 18.5 L25.6 22.4 L29.5 24 L25.6 25.6 L24 29.5 L22.4 25.6 L18.5 24 L22.4 22.4 Z"
+        fill="#FFFBEB"
+      />
+    </svg>
+  );
+};
+
 const NANO_BANANA_ICONS: Record<
   string,
   { src: string; alt: string; roundScale?: number; goldenBezel?: boolean }

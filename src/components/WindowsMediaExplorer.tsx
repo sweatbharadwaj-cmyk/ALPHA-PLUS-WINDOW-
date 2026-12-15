@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  ArrowUpDown,
   Camera,
-  ChevronLeft,
   Disc3,
   Eye,
   EyeOff,
@@ -12,6 +12,7 @@ import {
   Gauge,
   Grid2x2,
   Heart,
+  Home,
   List,
   Maximize,
   Maximize2,
@@ -29,7 +30,6 @@ import {
   SkipBack,
   SkipForward,
   Sliders,
-  Sparkles,
   Subtitles,
   Sun,
   Trash2,
@@ -52,9 +52,10 @@ import {
   CrystalTheme500,
   DEFAULT_CRYSTAL_THEME_500,
 } from '../utils/themeCatalog';
-import { WindowsMouseScrollRow } from './WindowsMouseScrollRow';
-import { CrystalHexGem, CrystalOrbButton } from './CrystalOrbButton';
 import { CosmicStarfield } from './CosmicStarfield';
+import { CrystalStarGlints } from './CrystalStarGlints';
+import { LuxuryMenuCommandIcon } from './BrandMarks';
+import { MacWindowCornerControls } from './MacWindowCornerControls';
 import { getNativeWindowsBridge } from '../utils/windowsNativeBridge';
 
 interface WindowsMediaExplorerProps {
@@ -99,9 +100,56 @@ interface FolderCustomMeta {
   hidden?: boolean;
 }
 
+/** Unified Bottom Glossy Crystal Orb matching Home/Radio/IPTV polish */
+const MediaDockOrb: React.FC<{
+  icon: React.ReactNode;
+  label: string;
+  active?: boolean;
+  onClick: () => void;
+  ariaLabel: string;
+  testId?: string;
+  badgeDot?: boolean;
+}> = ({ icon, label, active = false, onClick, ariaLabel, testId, badgeDot = false }) => (
+  <button
+    type="button"
+    data-testid={testId}
+    onClick={onClick}
+    aria-label={ariaLabel}
+    aria-pressed={active}
+    style={
+      active
+        ? {
+            borderColor: '#fef08a',
+            boxShadow:
+              '0 12px 26px -6px rgba(0,0,0,0.52), 0 0 20px -2px rgba(253,224,71,0.65), inset 0 2px 3px rgba(255,255,255,1)',
+          }
+        : undefined
+    }
+    className={`crystal-orb relative shrink-0 w-[52px] h-[52px] sm:w-[58px] sm:h-[58px] rounded-full flex flex-col items-center justify-center gap-0.5 text-white cursor-pointer active:scale-95 transition-all select-none !overflow-visible ${
+      active ? 'scale-[1.05]' : ''
+    }`}
+  >
+    <CrystalStarGlints variant="orb" accent="#fde047" orbSize={54} isCenter={active} />
+    <span className="relative z-10 flex items-center justify-center drop-shadow-[0_2px_6px_rgba(0,0,0,0.7)]">
+      {icon}
+    </span>
+    <span
+      className="relative z-10 text-[8.5px] sm:text-[9px] font-extrabold tracking-wide leading-none text-white whitespace-nowrap"
+      style={{ textShadow: '0 1.5px 5px rgba(0,0,0,0.9)' }}
+    >
+      {label}
+    </span>
+    {badgeDot && (
+      <span
+        aria-hidden="true"
+        className="absolute top-1 right-1 z-20 w-2.5 h-2.5 rounded-full bg-amber-300 border border-white shadow-[0_0_8px_#fff]"
+      />
+    )}
+  </button>
+);
+
 export const WindowsMediaExplorer: React.FC<WindowsMediaExplorerProps> = ({
   kind,
-  accent,
   activeTheme = DEFAULT_CRYSTAL_THEME_500,
   onBackHome,
   onOpenSettings,
@@ -129,13 +177,16 @@ export const WindowsMediaExplorer: React.FC<WindowsMediaExplorerProps> = ({
   const [viewMode, setViewMode] = useState<'list' | 'grid'>(isVideo ? 'grid' : 'list');
   const [isDragOver, setIsDragOver] = useState(false);
 
+  // Corner Drawers (Bottom-Left Sort/Filter Drawer & Bottom-Right Settings/EQ/Controls Menu Drawer)
+  const [sortMenuOpen, setSortMenuOpen] = useState(false);
+  const [rightMenuOpen, setRightMenuOpen] = useState(false);
+
   // Playback controls
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const userTriggeredAudioRef = useRef(false);
   const [isPlaying, setIsPlaying] = useState(false);
   const [playbackSpeed, setPlaybackSpeed] = useState(1);
-  // Default to Stretch ('fill') edge-to-edge without cropping per Alpha + blueprint
   const [aspectMode, setAspectMode] = useState<'contain' | 'cover' | 'fill'>('fill');
   const [brightness, setBrightness] = useState(100);
   const [volumeBoost, setVolumeBoost] = useState<number>(1);
@@ -147,7 +198,7 @@ export const WindowsMediaExplorer: React.FC<WindowsMediaExplorerProps> = ({
   const [subtitleName, setSubtitleName] = useState<string>('');
   const [abLoop, setAbLoop] = useState<{ a: number | null; b: number | null }>({ a: null, b: null });
 
-  // Gesture HUD for Video Player (Brightness swipe left · Volume swipe right · Double-tap seek)
+  // Gesture HUD for Video Player
   const [gestureHud, setGestureHud] = useState<{ label: string; value: string } | null>(null);
   const gestureHudTimerRef = useRef<number | null>(null);
   const swipeStateRef = useRef<{
@@ -158,16 +209,15 @@ export const WindowsMediaExplorer: React.FC<WindowsMediaExplorerProps> = ({
     moved: boolean;
   } | null>(null);
 
-  // Music Player Pro Controls (Repeat, Shuffle, Real Web Audio 5-Band EQ + Bass Boost)
+  // Music Player Pro Controls (moved cleanly inside Bottom-Right Settings Drawer!)
   const [repeatOne, setRepeatOne] = useState(false);
   const [shuffleOn, setShuffleOn] = useState(false);
-  const [eqOpen, setEqOpen] = useState(true);
   const [eqPreset, setEqPreset] = useState<EqPresetId>('Bass Boost');
   const [eqGains, setEqGains] = useState<[number, number, number, number, number]>(
     EQ_PRESETS['Bass Boost']
   );
 
-  // Web Audio Graph refs for Volume Boost (Video) & 5-Band EQ (Music)
+  // Web Audio Graph refs
   const audioCtxRef = useRef<AudioContext | null>(null);
   const gainNodeRef = useRef<GainNode | null>(null);
   const eqFiltersRef = useRef<BiquadFilterNode[]>([]);
@@ -238,7 +288,6 @@ export const WindowsMediaExplorer: React.FC<WindowsMediaExplorerProps> = ({
     [isVideo, eqGains, volumeBoost]
   );
 
-  // Sync EQ gains & volume boost live
   useEffect(() => {
     if (gainNodeRef.current) {
       gainNodeRef.current.gain.value = isVideo ? volumeBoost : 1;
@@ -295,12 +344,11 @@ export const WindowsMediaExplorer: React.FC<WindowsMediaExplorerProps> = ({
       });
 
       mergeFiles(mapped, true);
-      onToast(`Added ${mapped.length} ${kind} file${mapped.length > 1 ? 's' : ''} from Windows`);
+      onToast(`Added ${mapped.length} ${kind} file${mapped.length > 1 ? 's' : ''}`);
     },
     [kind, isVideo, mergeFiles, onToast]
   );
 
-  // Direct Native Windows Folder Picker (Electron IPC -> File System Access API -> webkitdirectory fallback)
   const handleBrowseWindowsFolder = useCallback(async () => {
     const nativeWin = getNativeWindowsBridge();
     if (nativeWin) {
@@ -394,10 +442,8 @@ export const WindowsMediaExplorer: React.FC<WindowsMediaExplorerProps> = ({
     folderInputRef.current?.click();
   }, [kind, mergeFiles, onToast]);
 
-  // Auto-discover REAL OS Videos / Music folders in background (ZERO fake demo media, ZERO localhost on file://)
   useEffect(() => {
     let cancelled = false;
-
     const nativeWin = getNativeWindowsBridge();
     if (nativeWin) {
       nativeWin
@@ -537,6 +583,15 @@ export const WindowsMediaExplorer: React.FC<WindowsMediaExplorerProps> = ({
     }));
   }, []);
 
+  const toggleFavoriteFile = (id: string) => {
+    setFavoriteIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
+
   const folders = useMemo(() => extractUniqueFolders(files), [files]);
   const folderSummaries = useMemo(() => {
     const counts = new Map<string, number>();
@@ -594,7 +649,6 @@ export const WindowsMediaExplorer: React.FC<WindowsMediaExplorerProps> = ({
     [visibleFiles, activeIdxInVisible, isVideo, shuffleOn]
   );
 
-  // Apply playback rate & volume
   useEffect(() => {
     const el = isVideo ? videoRef.current : audioRef.current;
     if (!el) return;
@@ -602,7 +656,6 @@ export const WindowsMediaExplorer: React.FC<WindowsMediaExplorerProps> = ({
     el.volume = muted ? 0 : Math.min(1, volume);
   }, [playbackSpeed, volume, muted, isVideo, activeFile?.id]);
 
-  // Windows Desktop Keyboard Shortcuts (Space, ArrowLeft, ArrowRight, M, F)
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       const tag = (e.target as HTMLElement)?.tagName;
@@ -633,11 +686,10 @@ export const WindowsMediaExplorer: React.FC<WindowsMediaExplorerProps> = ({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [isVideo, activeFile, showGestureHud]);
 
-  // Smooth Gesture Controls on Video Stage (Left vertical swipe = Brightness · Right vertical swipe = Volume)
   const handleVideoPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     if (!videoRef.current) return;
     const rect = e.currentTarget.getBoundingClientRect();
-    if (e.clientY > rect.bottom - 52) return; // Don't hijack native video scrubber
+    if (e.clientY > rect.bottom - 52) return;
     const side: 'left' | 'right' = e.clientX - rect.left < rect.width / 2 ? 'left' : 'right';
     swipeStateRef.current = {
       active: true,
@@ -698,6 +750,9 @@ export const WindowsMediaExplorer: React.FC<WindowsMediaExplorerProps> = ({
     onToast(`Equalizer · ${preset}`);
   };
 
+  const hasSortOrFilterActive =
+    sortBy !== 'recent' || folderFilter !== 'All Folders' || Boolean(searchQuery);
+
   return (
     <div
       data-testid={isVideo ? 'windows-video-explorer' : 'windows-music-explorer'}
@@ -714,27 +769,33 @@ export const WindowsMediaExplorer: React.FC<WindowsMediaExplorerProps> = ({
         }
       }}
       className="relative w-full h-full flex flex-col overflow-hidden text-white select-none transition-[background] duration-500"
-      style={{
-        background: activeTheme.background,
-      }}
+      style={{ background: activeTheme.background }}
     >
-      {/* Living Cosmic Starfield & Rainbow Asteroid Trails */}
+      {/* Living Cosmic Starfield */}
       <CosmicStarfield
         accent={activeTheme.accent}
         accent2={activeTheme.accentSecondary}
         density="home"
       />
 
-      {/* Luminous 8D Crystal Prism Ambient Bloom */}
+      {/* Luminous Crystal Prism Ambient Bloom */}
       <div
         aria-hidden="true"
         className="pointer-events-none absolute inset-0"
         style={{
-          background: `radial-gradient(circle at 18% 10%, rgba(255,255,255,0.08) 0%, transparent 45%), radial-gradient(circle at 84% 86%, ${activeTheme.accentGlow} 0%, transparent 55%)`,
+          background: `radial-gradient(circle at 18% 10%, rgba(255,255,255,0.10) 0%, transparent 45%), radial-gradient(circle at 84% 86%, ${activeTheme.accentGlow} 0%, transparent 55%)`,
         }}
       />
 
-      {/* Hidden native inputs for direct Windows file, folder, and subtitle picking */}
+      {/* TINY TRANSLUCENT MACBOOK-STYLE TOP CORNER WINDOW & BACK PILL (ZERO BULKY TOP HEADER!) */}
+      <MacWindowCornerControls
+        onBack={onBackHome}
+        backLabel="Back to Home"
+        position="top-left"
+        testId={isVideo ? 'video-mac-corner-pill' : 'audio-mac-corner-pill'}
+      />
+
+      {/* Hidden native pickers */}
       <input
         ref={fileInputRef}
         type="file"
@@ -773,472 +834,209 @@ export const WindowsMediaExplorer: React.FC<WindowsMediaExplorerProps> = ({
 
       {/* Drag & Drop Crystal Overlay */}
       {isDragOver && (
-        <div
-          className="absolute inset-0 z-50 backdrop-blur-xl border-2 border-dashed border-white/80 m-4 rounded-[32px] flex flex-col items-center justify-center gap-3 pointer-events-none"
-          style={{ background: activeTheme.panelBg }}
-        >
-          <Upload className="w-12 h-12 text-white animate-bounce" />
+        <div className="absolute inset-0 z-50 crystal-glass backdrop-blur-xl border-2 border-dashed border-amber-200/80 m-4 rounded-[32px] flex flex-col items-center justify-center gap-3 pointer-events-none">
+          <Upload className="w-12 h-12 text-amber-200 animate-bounce" />
           <div className="text-xl font-black drop-shadow">
-            Drop Windows {isVideo ? 'Video' : 'Music'} Files Here to Play Instantly
+            Drop {isVideo ? 'Video' : 'Audio'} Files Here to Play Instantly
           </div>
         </div>
       )}
 
-      {/* ==================== 360° CRYSTAL ORB TOP HEADER (ZERO STORAGE SIDEBAR!) ==================== */}
-      <header
-        className="relative z-20 shrink-0 px-4 sm:px-6 py-2.5 border-b border-white/25 flex items-center justify-between gap-3"
-        style={{
-          background: activeTheme.panelBg,
-          backdropFilter: 'blur(24px) saturate(195%)',
-          WebkitBackdropFilter: 'blur(24px) saturate(195%)',
-        }}
-      >
-        <div className="flex items-center gap-3.5 min-w-0">
-          <CrystalOrbButton
-            icon={<ChevronLeft className="w-4 h-4" />}
-            label="Home"
-            size="sm"
-            theme={activeTheme}
-            accent={accent}
-            onClick={onBackHome}
-            ariaLabel="Back to Home"
-            testId="media-home-orb"
-          />
-
-          <div className="flex items-center gap-2.5 min-w-0">
-            <span
-              className="w-10 h-10 rounded-full flex items-center justify-center border border-white/55 shrink-0 shadow-lg"
-              style={{ background: activeTheme.orbActive }}
-            >
-              {isVideo ? (
-                <FileVideo className="w-5 h-5 text-white" />
-              ) : (
-                <Music className="w-5 h-5 text-white" />
-              )}
-            </span>
-            <div className="min-w-0">
-              <h1 className="text-sm sm:text-base font-black tracking-tight truncate drop-shadow">
-                {isVideo ? 'Video Player+' : 'Music Player+'}
-              </h1>
-              <div className="text-[11px] font-semibold text-white/80 truncate">
-                {scanning
-                  ? 'Scanning Windows folder…'
-                  : files.length > 0
-                  ? `${files.length} local ${kind} file${files.length > 1 ? 's' : ''} ready`
-                  : '3D Crystal Native Player · Tap Folder to open directly'}
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* Right: Direct 360° Round Crystal Orbs (Folder -> Native Windows Picker, Files, Settings) */}
-        <div className="flex items-center gap-3 sm:gap-4 shrink-0">
-          <CrystalOrbButton
-            icon={<FolderOpen className="w-4 h-4" />}
-            label="Folder"
-            size="sm"
-            active
-            theme={activeTheme}
-            accent={accent}
-            testId="windows-browse-folder-btn"
-            ariaLabel="Open Windows Folder"
-            onClick={() => void handleBrowseWindowsFolder()}
-          />
-          <CrystalOrbButton
-            icon={<Upload className="w-4 h-4" />}
-            label="Files"
-            size="sm"
-            theme={activeTheme}
-            accent={accent}
-            testId="windows-open-files-btn"
-            ariaLabel="Open Local Files"
-            onClick={() => fileInputRef.current?.click()}
-          />
-          <CrystalOrbButton
-            icon={<Settings className="w-4 h-4" />}
-            label="Menu"
-            size="sm"
-            theme={activeTheme}
-            accent={accent}
-            ariaLabel="Open Crystal Menu & Settings"
-            onClick={onOpenSettings}
-          />
-        </div>
-      </header>
-
-      {/* ==================== AUDIO SPLIT-PANE MODE vs VIDEO FULL-STAGE MODE ==================== */}
-      {!isVideo ? (
-        /* ==================== SPLIT-PANE 3D CRYSTAL MUSIC PLAYER+ (LEFT PLAYER · RIGHT SONG QUEUE) ==================== */
-        <div
-          data-testid="windows-music-split-stage"
-          className="relative z-10 flex-1 min-h-0 flex flex-col lg:flex-row overflow-hidden"
-        >
-          {/* Hidden audio engine always mounted when track active */}
-          {activeFile && (
-            <audio
-              ref={audioRef}
-              key={activeFile.id}
-              src={activeFile.streamUrl}
-              autoPlay={userTriggeredAudioRef.current}
-              loop={repeatOne}
-              onPlay={() => {
-                setIsPlaying(true);
-                ensureWebAudioChain(audioRef.current);
-              }}
-              onPause={() => setIsPlaying(false)}
-              onTimeUpdate={(e) => setCurrentTime(e.currentTarget.currentTime)}
-              onLoadedMetadata={(e) => setDuration(e.currentTarget.duration || activeFile.durationSec || 12)}
-              onEnded={() => {
-                if (!repeatOne) {
-                  userTriggeredAudioRef.current = true;
-                  stepFile(1);
-                }
-              }}
-            />
-          )}
-
-          {/* LEFT PANE: Dedicated Live 3D Crystal Music Player + Spinning Vinyl + 5-Band EQ */}
-          <section
-            data-testid="windows-music-player-pane"
-            className="w-full lg:w-[44%] xl:w-[42%] shrink-0 border-b lg:border-b-0 lg:border-r border-white/20 p-4 sm:p-6 overflow-y-auto crystal-scroll flex flex-col justify-between gap-4"
-            style={{
-              background:
-                'linear-gradient(180deg, rgba(255, 255, 255, 0.04) 0%, rgba(8, 12, 28, 0.08) 100%)',
-              backdropFilter: 'blur(20px) saturate(190%)',
-              WebkitBackdropFilter: 'blur(20px) saturate(190%)',
-            }}
+      {/* ==================== MAIN CRYSTAL STAGE (PURE TRANSLUCENT CRYSTAL — ZERO UGLY BLACK BOXES!) ==================== */}
+      <main className="relative z-10 flex-1 min-h-0 flex flex-col overflow-hidden pt-11 px-3 sm:px-6 pb-2">
+        {!isVideo ? (
+          /* ==================== CRYSTAL AUDIO PLAYER+ (CENTER: OPEN FILE / CRYSTAL VINYL & SONG LIST ONLY!) ==================== */
+          <div
+            data-testid="windows-music-split-stage"
+            className="flex-1 min-h-0 flex flex-col items-center justify-center overflow-hidden gap-4"
           >
-            <div
-              className="rounded-[30px] p-5 sm:p-6 border border-white/30 space-y-5 shadow-[0_24px_54px_rgba(0,0,0,0.34),inset_0_1.5px_2px_rgba(255,255,255,0.45)]"
-              style={{
-                background: 'linear-gradient(155deg, rgba(255,255,255,0.10) 0%, rgba(255,255,255,0.03) 55%, rgba(8,14,34,0.14) 100%)',
-                backdropFilter: 'blur(24px) saturate(195%)',
-              }}
-            >
-              {/* Spinning 3D Crystal Vinyl Disc */}
-              <div className="flex flex-col items-center text-center gap-4">
-                <div
-                  className={`relative w-36 h-36 sm:w-44 sm:h-44 rounded-full p-1.5 shadow-[0_20px_50px_rgba(0,0,0,0.42)] ${
-                    isPlaying ? 'animate-spin' : ''
-                  }`}
-                  style={{
-                    animationDuration: '10s',
-                    background: `conic-gradient(from 0deg, #ffffff, ${activeTheme.accent}, #fde68a, ${activeTheme.accentSecondary}, #ffffff)`,
-                  }}
-                >
-                  <div
-                    className="w-full h-full rounded-full flex items-center justify-center relative overflow-hidden border border-white/50"
-                    style={{
-                      background: `radial-gradient(circle at 32% 24%, rgba(255,255,255,0.42) 0%, ${activeTheme.accent}44 48%, rgba(15,23,42,0.72) 100%)`,
-                    }}
-                  >
-                    <Disc3 className="w-16 h-16 sm:w-20 sm:h-20 text-white drop-shadow-[0_4px_14px_rgba(255,255,255,0.5)]" />
-                    <span
-                      aria-hidden="true"
-                      className="pointer-events-none absolute top-[6%] left-[18%] right-[18%] h-[34%] rounded-full"
-                      style={{
-                        background:
-                          'linear-gradient(180deg, rgba(255,255,255,0.55) 0%, rgba(255,255,255,0) 100%)',
-                      }}
-                    />
-                  </div>
-                </div>
-
-                <div className="min-w-0 w-full">
-                  <h2 className="text-lg sm:text-xl font-black tracking-tight text-white truncate drop-shadow">
-                    {activeFile ? activeFile.name : 'Crystal Music Deck Ready'}
-                  </h2>
-                  <div className="text-xs font-semibold text-white/80 truncate mt-1">
-                    {activeFile
-                      ? `${activeFile.folder} · ${activeFile.ext} · ${formatBytes(activeFile.size)} · EQ: ${eqPreset}`
-                      : 'Open a Windows folder or click any song on the right'}
-                  </div>
-                </div>
-              </div>
-
-              {/* Crystal Seek Bar */}
-              <div className="flex items-center gap-3 text-xs font-mono font-bold text-white/90">
-                <span className="tabular-nums">{formatClock(currentTime)}</span>
-                <input
-                  type="range"
-                  min={0}
-                  max={duration || 1}
-                  step={0.5}
-                  value={currentTime}
-                  disabled={!activeFile}
-                  onChange={(e) => {
-                    const t = Number(e.target.value);
-                    if (audioRef.current) audioRef.current.currentTime = t;
-                    setCurrentTime(t);
-                  }}
-                  aria-label="Track progress"
-                  className="flex-1 accent-amber-300 cursor-pointer disabled:opacity-40"
-                />
-                <span className="tabular-nums">{formatClock(duration)}</span>
-              </div>
-
-              {/* 360° Round Crystal Transport Orbs */}
-              <div className="flex flex-wrap items-center justify-center gap-3">
-                <CrystalOrbButton
-                  icon={<Shuffle className="w-4 h-4" />}
-                  label="Shuffle"
-                  size="sm"
-                  active={shuffleOn}
-                  theme={activeTheme}
-                  onClick={() => setShuffleOn((s) => !s)}
-                  ariaLabel="Toggle shuffle"
-                />
-                <CrystalOrbButton
-                  icon={<SkipBack className="w-4 h-4" />}
-                  label="Prev"
-                  size="sm"
-                  theme={activeTheme}
-                  onClick={() => {
-                    userTriggeredAudioRef.current = true;
-                    stepFile(-1);
-                  }}
-                  ariaLabel="Previous track"
-                />
-                <CrystalOrbButton
-                  icon={
-                    isPlaying ? (
-                      <Pause className="w-5 h-5 fill-current" />
-                    ) : (
-                      <Play className="w-5 h-5 fill-current ml-0.5" />
-                    )
-                  }
-                  label={isPlaying ? 'Pause' : 'Play'}
-                  size="lg"
-                  active
-                  theme={activeTheme}
-                  onClick={() => {
-                    userTriggeredAudioRef.current = true;
-                    if (!activeFile) {
-                      if (visibleFiles.length > 0) setActiveId(visibleFiles[0].id);
-                      else void handleBrowseWindowsFolder();
-                      return;
-                    }
-                    const a = audioRef.current;
-                    if (!a) return;
-                    if (a.paused) void a.play();
-                    else a.pause();
-                  }}
-                  ariaLabel={isPlaying ? 'Pause music' : 'Play music'}
-                />
-                <CrystalOrbButton
-                  icon={<SkipForward className="w-4 h-4" />}
-                  label="Next"
-                  size="sm"
-                  theme={activeTheme}
-                  onClick={() => {
+            {activeFile && (
+              <audio
+                ref={audioRef}
+                key={activeFile.id}
+                src={activeFile.streamUrl}
+                autoPlay={userTriggeredAudioRef.current}
+                loop={repeatOne}
+                onPlay={() => {
+                  setIsPlaying(true);
+                  ensureWebAudioChain(audioRef.current);
+                }}
+                onPause={() => setIsPlaying(false)}
+                onTimeUpdate={(e) => setCurrentTime(e.currentTarget.currentTime)}
+                onLoadedMetadata={(e) =>
+                  setDuration(e.currentTarget.duration || activeFile.durationSec || 12)
+                }
+                onEnded={() => {
+                  if (!repeatOne) {
                     userTriggeredAudioRef.current = true;
                     stepFile(1);
-                  }}
-                  ariaLabel="Next track"
-                />
-                <CrystalOrbButton
-                  icon={<Repeat className="w-4 h-4" />}
-                  label="Repeat"
-                  size="sm"
-                  active={repeatOne}
-                  theme={activeTheme}
-                  onClick={() => setRepeatOne((r) => !r)}
-                  ariaLabel="Toggle repeat"
-                />
-                <CrystalOrbButton
-                  icon={
-                    muted || volume === 0 ? (
-                      <VolumeX className="w-4 h-4" />
-                    ) : (
-                      <Volume2 className="w-4 h-4" />
-                    )
                   }
-                  label={`${Math.round((muted ? 0 : volume) * 100)}%`}
-                  size="sm"
-                  theme={activeTheme}
-                  onClick={() => setMuted((m) => !m)}
-                  ariaLabel="Toggle mute"
-                />
-              </div>
-
-              {/* 5-Band Web Audio Equalizer Panel */}
-              <div className="pt-3 border-t border-white/20 space-y-3">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-[11px] font-black uppercase tracking-widest text-white/85 flex items-center gap-1.5">
-                    <Sliders className="w-3.5 h-3.5 text-amber-200" />
-                    <span>5-Band Crystal EQ · {eqPreset}</span>
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => setEqOpen((o) => !o)}
-                    className="text-[11px] font-extrabold text-amber-200 hover:text-white cursor-pointer"
-                  >
-                    {eqOpen ? 'Hide' : 'Show'}
-                  </button>
-                </div>
-
-                {eqOpen && (
-                  <>
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      {(Object.keys(EQ_PRESETS) as EqPresetId[]).map((preset) => (
-                        <CrystalHexGem
-                          key={preset}
-                          label={preset}
-                          active={eqPreset === preset}
-                          theme={activeTheme}
-                          onClick={() => applyEqPreset(preset)}
-                        />
-                      ))}
-                    </div>
-                    <div className="grid grid-cols-5 gap-2">
-                      {EQ_LABELS.map((bandLabel, idx) => (
-                        <div
-                          key={bandLabel}
-                          className="rounded-2xl p-2 bg-white/12 border border-white/25 flex flex-col items-center gap-1"
-                        >
-                          <span className="text-[10px] font-black text-amber-200 tabular-nums">
-                            {eqGains[idx] > 0 ? `+${eqGains[idx]}dB` : `${eqGains[idx]}dB`}
-                          </span>
-                          <input
-                            type="range"
-                            min={-10}
-                            max={12}
-                            step={1}
-                            value={eqGains[idx]}
-                            onChange={(e) => {
-                              const val = Number(e.target.value);
-                              setEqGains((prev) => {
-                                const next = [...prev] as [number, number, number, number, number];
-                                next[idx] = val;
-                                return next;
-                              });
-                            }}
-                            aria-label={`${bandLabel} equalizer band`}
-                            className="w-full accent-amber-300 cursor-pointer"
-                          />
-                          <span className="text-[9.5px] font-bold text-white/80">{bandLabel}</span>
-                        </div>
-                      ))}
-                    </div>
-                  </>
-                )}
-              </div>
-            </div>
-          </section>
-
-          {/* RIGHT PANE: Scrollable Songs Queue & Folder Library */}
-          <section
-            data-testid="windows-music-queue-pane"
-            className="flex-1 min-w-0 flex flex-col overflow-hidden"
-          >
-            {/* Search + Folder Filter + Sort Bar */}
-            <div className="shrink-0 px-4 sm:px-5 py-3 border-b border-white/20 flex flex-wrap items-center justify-between gap-3 bg-white/8 backdrop-blur-lg">
-              <div className="crystal-3d-input rounded-full relative flex-1 min-w-[180px] max-w-sm flex items-center h-9 px-3.5 gap-2">
-                <Search className="w-3.5 h-3.5 text-white/90 shrink-0 relative z-10 pointer-events-none" />
-                <input
-                  type="text"
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder={`Search ${visibleFiles.length} songs…`}
-                  className="relative z-10 flex-1 min-w-0 bg-transparent text-xs font-bold text-white placeholder:text-white/75 focus:outline-none"
-                />
-                {searchQuery && (
-                  <button
-                    type="button"
-                    onClick={() => setSearchQuery('')}
-                    className="relative z-10 text-white/80 hover:text-white cursor-pointer"
-                  >
-                    <X className="w-3.5 h-3.5" />
-                  </button>
-                )}
-              </div>
-
-              <div className="flex items-center gap-2">
-                <WindowsMouseScrollRow innerClassName="flex items-center gap-1.5 py-0.5">
-                  {(['recent', 'name', 'size'] as const).map((s) => (
-                    <CrystalHexGem
-                      key={s}
-                      label={s === 'recent' ? 'Recent' : s === 'name' ? 'Name' : 'Size'}
-                      active={sortBy === s}
-                      theme={activeTheme}
-                      onClick={() => setSortBy(s)}
-                    />
-                  ))}
-                </WindowsMouseScrollRow>
-              </div>
-            </div>
-
-            {/* Loaded Folders Filter Row (only when multiple folders loaded) */}
-            {folders.length > 1 && (
-              <div className="shrink-0 px-4 sm:px-5 py-2 border-b border-white/15 bg-white/5">
-                <WindowsMouseScrollRow innerClassName="flex items-center gap-2">
-                  {folders.map((folder) => (
-                    <CrystalHexGem
-                      key={folder}
-                      label={folder}
-                      active={folderFilter === folder}
-                      theme={activeTheme}
-                      onClick={() => setFolderFilter(folder)}
-                    />
-                  ))}
-                </WindowsMouseScrollRow>
-              </div>
+                }}
+              />
             )}
 
-            {/* Scrollable Track List */}
-            <div className="flex-1 min-h-0 overflow-y-auto crystal-scroll p-4 sm:p-5">
-              {visibleFiles.length === 0 ? (
+            {visibleFiles.length === 0 ? (
+              /* Ultra-Clean Centered Open File Crystal Stage */
+              <div
+                data-testid="windows-media-empty-state"
+                className="crystal-glass rounded-[32px] px-7 py-9 sm:px-12 sm:py-11 max-w-lg w-full flex flex-col items-center text-center gap-5 border border-white/35 shadow-[0_24px_56px_rgba(0,0,0,0.28)]"
+              >
                 <div
-                  data-testid="windows-media-empty-state"
-                  className="h-full flex flex-col items-center justify-center text-center gap-5 py-10"
+                  className="w-20 h-20 rounded-full p-1 shadow-[0_14px_34px_rgba(0,0,0,0.35)]"
+                  style={{
+                    background:
+                      'conic-gradient(from 215deg, #fffbeb, #fde047, #f59e0b, #fef08a, #fffbeb)',
+                  }}
                 >
                   <div
-                    className="w-16 h-16 rounded-full p-1 shadow-xl"
+                    className="w-full h-full rounded-full flex items-center justify-center"
+                    style={{ background: activeTheme.orbActive }}
+                  >
+                    <Music className="w-9 h-9 text-white drop-shadow" />
+                  </div>
+                </div>
+                <div className="space-y-1">
+                  <h2 className="text-lg sm:text-xl font-black text-white drop-shadow">
+                    {scanning
+                      ? 'Scanning Audio Folder…'
+                      : files.length === 0
+                      ? 'Crystal Audio Player'
+                      : `No songs matched "${searchQuery}"`}
+                  </h2>
+                  <p className="text-xs sm:text-sm font-semibold text-white/80">
+                    Open local MP3, FLAC, WAV, M4A, or AAC audio files directly
+                  </p>
+                </div>
+                <div className="flex items-center gap-4 pt-1">
+                  <button
+                    type="button"
+                    data-testid="audio-center-open-file-btn"
+                    onClick={() => fileInputRef.current?.click()}
+                    className="menu-coral-pill menu-coral-pill-active h-11 px-6 rounded-full text-xs sm:text-sm font-black text-white flex items-center gap-2 cursor-pointer active:scale-95"
+                  >
+                    <Upload className="w-4 h-4" />
+                    <span>Open File</span>
+                  </button>
+                  <button
+                    type="button"
+                    data-testid="audio-center-open-folder-btn"
+                    onClick={() => void handleBrowseWindowsFolder()}
+                    className="menu-coral-pill h-11 px-5 rounded-full text-xs sm:text-sm font-black text-white flex items-center gap-2 cursor-pointer active:scale-95"
+                  >
+                    <FolderOpen className="w-4 h-4 text-amber-200" />
+                    <span>Open Folder</span>
+                  </button>
+                </div>
+              </div>
+            ) : (
+              /* Clean Crystal Deck + Song List (EQ Presets & 60Hz–14kHz Sliders tucked cleanly in Bottom-Right Menu!) */
+              <div className="w-full max-w-5xl flex-1 min-h-0 flex flex-col lg:flex-row gap-4 overflow-hidden">
+                {/* Crystal Vinyl Player Card */}
+                <div className="crystal-glass rounded-[30px] p-5 sm:p-6 border border-white/30 flex flex-col items-center justify-center text-center gap-4 lg:w-[40%] shrink-0">
+                  <div
+                    className={`relative w-36 h-36 sm:w-44 sm:h-44 rounded-full p-1.5 shadow-[0_18px_42px_rgba(0,0,0,0.38)] ${
+                      isPlaying ? 'animate-spin' : ''
+                    }`}
                     style={{
-                      background: `conic-gradient(from 215deg, #FFFFFF, ${activeTheme.accent}, #FDE68A, ${activeTheme.accentSecondary}, #FFFFFF)`,
+                      animationDuration: '10s',
+                      background:
+                        'conic-gradient(from 0deg, #fffbeb, #fde047, #f59e0b, #fef08a, #fffbeb)',
                     }}
                   >
                     <div
-                      className="w-full h-full rounded-full flex items-center justify-center"
-                      style={{ background: activeTheme.orbActive }}
+                      className="w-full h-full rounded-full flex items-center justify-center relative overflow-hidden border border-white/60"
+                      style={{
+                        background: `radial-gradient(circle at 32% 24%, rgba(255,255,255,0.45) 0%, ${activeTheme.accent}66 55%, rgba(255,255,255,0.12) 100%)`,
+                      }}
                     >
-                      <FileAudio className="w-8 h-8 text-white" />
+                      <Disc3 className="w-16 h-16 sm:w-20 sm:h-20 text-white drop-shadow-[0_4px_14px_rgba(0,0,0,0.45)]" />
                     </div>
                   </div>
-                  <div>
-                    <h3 className="text-base sm:text-lg font-black text-white drop-shadow">
-                      {files.length === 0
-                        ? 'Your Windows Music Queue is Ready'
-                        : `No songs matched "${searchQuery}"`}
-                    </h3>
-                    <p className="text-xs sm:text-sm font-medium text-white/80 mt-1 max-w-md">
-                      Tap Folder to open any Windows Music folder directly, or drop MP3, FLAC, WAV, M4A, AAC files right here.
-                    </p>
+
+                  <div className="min-w-0 w-full">
+                    <h2 className="text-base sm:text-lg font-black text-white truncate drop-shadow">
+                      {activeFile ? activeFile.name : visibleFiles[0]?.name}
+                    </h2>
+                    <div className="text-[11px] font-bold text-amber-100/90 truncate mt-0.5">
+                      {activeFile
+                        ? `${activeFile.folder} · ${activeFile.ext} · ${formatBytes(activeFile.size)}`
+                        : `${visibleFiles.length} tracks ready · EQ: ${eqPreset}`}
+                    </div>
                   </div>
-                  <div className="flex items-center gap-5">
-                    <CrystalOrbButton
-                      icon={<FolderOpen className="w-5 h-5" />}
-                      label="Pick Folder"
-                      size="lg"
-                      active
-                      theme={activeTheme}
-                      accent={accent}
-                      onClick={() => void handleBrowseWindowsFolder()}
-                      ariaLabel="Pick Windows Music Folder"
+
+                  {/* Seek Bar */}
+                  <div className="w-full flex items-center gap-2.5 text-[11px] font-mono font-bold text-white/90">
+                    <span className="tabular-nums">{formatClock(currentTime)}</span>
+                    <input
+                      type="range"
+                      min={0}
+                      max={duration || 1}
+                      step={0.5}
+                      value={currentTime}
+                      disabled={!activeFile}
+                      onChange={(e) => {
+                        const t = Number(e.target.value);
+                        if (audioRef.current) audioRef.current.currentTime = t;
+                        setCurrentTime(t);
+                      }}
+                      aria-label="Track progress"
+                      className="flex-1 accent-amber-300 cursor-pointer disabled:opacity-40"
                     />
-                    <CrystalOrbButton
-                      icon={<Upload className="w-5 h-5" />}
-                      label="Open Files"
-                      size="lg"
-                      theme={activeTheme}
-                      accent={accent}
-                      onClick={() => fileInputRef.current?.click()}
-                      ariaLabel="Open Windows Audio Files"
-                    />
+                    <span className="tabular-nums">{formatClock(duration)}</span>
+                  </div>
+
+                  {/* Clean Crystal Play Controls */}
+                  <div className="flex items-center justify-center gap-3">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        userTriggeredAudioRef.current = true;
+                        stepFile(-1);
+                      }}
+                      aria-label="Previous track"
+                      className="crystal-orb w-10 h-10 rounded-full flex items-center justify-center text-white cursor-pointer active:scale-90"
+                    >
+                      <SkipBack className="w-4 h-4 fill-white" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        userTriggeredAudioRef.current = true;
+                        if (!activeFile) {
+                          if (visibleFiles.length > 0) setActiveId(visibleFiles[0].id);
+                          else fileInputRef.current?.click();
+                          return;
+                        }
+                        const a = audioRef.current;
+                        if (!a) return;
+                        if (a.paused) void a.play();
+                        else a.pause();
+                      }}
+                      aria-label={isPlaying ? 'Pause audio' : 'Play audio'}
+                      className="crystal-orb w-13 h-13 rounded-full flex items-center justify-center text-white cursor-pointer active:scale-95 border border-amber-200/75"
+                    >
+                      {isPlaying ? (
+                        <Pause className="w-5 h-5 fill-white" />
+                      ) : (
+                        <Play className="w-5 h-5 ml-0.5 fill-white" />
+                      )}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        userTriggeredAudioRef.current = true;
+                        stepFile(1);
+                      }}
+                      aria-label="Next track"
+                      className="crystal-orb w-10 h-10 rounded-full flex items-center justify-center text-white cursor-pointer active:scale-90"
+                    >
+                      <SkipForward className="w-4 h-4 fill-white" />
+                    </button>
                   </div>
                 </div>
-              ) : (
-                <div className="space-y-2">
+
+                {/* Clean Crystal Song Queue */}
+                <div className="crystal-glass rounded-[30px] p-3.5 sm:p-4 border border-white/30 flex-1 min-h-0 overflow-y-auto crystal-scroll space-y-2">
                   {visibleFiles.map((f, idx) => {
                     const active = activeFile?.id === f.id;
                     return (
@@ -1253,66 +1051,58 @@ export const WindowsMediaExplorer: React.FC<WindowsMediaExplorerProps> = ({
                             else audioRef.current.pause();
                           }
                         }}
-                        style={{
-                          background: active
-                            ? 'linear-gradient(135deg, rgba(255,255,255,0.20) 0%, rgba(56,189,248,0.16) 100%)'
-                            : 'rgba(255,255,255,0.06)',
-                          backdropFilter: 'blur(18px)',
-                        }}
-                        className={`w-full px-4 py-3 rounded-2xl border flex items-center justify-between gap-3 text-left cursor-pointer transition ${
+                        className={`w-full px-3.5 py-2.5 rounded-2xl border flex items-center justify-between gap-3 text-left cursor-pointer transition ${
                           active
-                            ? 'border-white/85 shadow-lg'
-                            : 'border-white/20 hover:border-white/55 hover:bg-white/12'
+                            ? 'bg-white/22 border-amber-200/90 shadow-lg'
+                            : 'bg-white/[0.08] hover:bg-white/[0.16] border-white/20'
                         }`}
                       >
                         <div className="flex items-center gap-3 min-w-0 flex-1">
-                          <span className="text-[11px] font-mono font-bold text-white/70 w-6 text-right shrink-0">
+                          <span className="text-[11px] font-mono font-bold text-white/75 w-5 text-right shrink-0">
                             {idx + 1}
                           </span>
-                          <span className="w-9 h-9 rounded-full bg-white/18 border border-white/35 flex items-center justify-center shrink-0">
+                          <span className="crystal-orb w-9 h-9 rounded-full flex items-center justify-center shrink-0">
                             {active && isPlaying ? (
-                              <Pause className="w-4 h-4 text-white" />
+                              <Pause className="w-3.5 h-3.5 text-amber-200" />
                             ) : (
-                              <FileAudio className="w-4 h-4 text-white" />
+                              <FileAudio className="w-3.5 h-3.5 text-white" />
                             )}
                           </span>
                           <div className="min-w-0 flex-1">
                             <div className="text-xs sm:text-sm font-black text-white truncate">
                               {f.name}
                             </div>
-                            <div className="text-[10.5px] font-semibold text-white/75 truncate">
+                            <div className="text-[10px] font-semibold text-white/75 truncate">
                               {f.folder}
                             </div>
                           </div>
                         </div>
-                        <div className="flex items-center gap-2.5 shrink-0 text-[11px] font-mono text-white/85">
-                          <span className="px-2 py-0.5 rounded-lg bg-white/18 border border-white/30 font-black">
+                        <div className="flex items-center gap-2 shrink-0 text-[10.5px] font-mono text-white/85">
+                          <span className="px-2 py-0.5 rounded-full bg-white/15 border border-white/30 font-black">
                             {f.ext}
                           </span>
-                          <span className="w-16 text-right">{formatBytes(f.size)}</span>
+                          <span className="w-14 text-right">{formatBytes(f.size)}</span>
                         </div>
                       </button>
                     );
                   })}
                 </div>
-              )}
-            </div>
-          </section>
-        </div>
-      ) : (
-        /* ==================== FULL-WIDTH 3D CRYSTAL VIDEO PLAYER+ (ZERO STORAGE SIDEBAR!) ==================== */
-        <div className="relative z-10 flex-1 min-h-0 flex flex-col overflow-hidden">
-          <div className="shrink-0 p-3.5 sm:p-5 border-b border-white/20">
+              </div>
+            )}
+          </div>
+        ) : (
+          /* ==================== PURE CRYSTAL VIDEO PLAYER+ (ZERO BLACK BOXES · ALL BUTTONS AT BOTTOM!) ==================== */
+          <div className="flex-1 min-h-0 flex flex-col overflow-hidden gap-3">
             {activeFile ? (
-              <div className="space-y-3">
-                {/* Gesture-Enabled Cinema Stage: Left swipe = Brightness · Right swipe = Volume · Double-click = ±10s */}
+              <div className="flex-1 min-h-0 flex flex-col gap-2.5">
+                {/* Crystal-Framed Gesture Cinema Stage */}
                 <div
                   onPointerDown={handleVideoPointerDown}
                   onPointerMove={handleVideoPointerMove}
                   onPointerUp={handleVideoPointerUp}
                   onPointerCancel={handleVideoPointerUp}
                   onDoubleClick={handleVideoDoubleClick}
-                  className="relative w-full h-[38vh] sm:h-[48vh] lg:h-[52vh] rounded-[28px] overflow-hidden bg-slate-950/85 border-2 border-white/45 shadow-[0_24px_56px_rgba(15,23,42,0.5)]"
+                  className="crystal-glass relative flex-1 min-h-[220px] rounded-[28px] overflow-hidden border-2 border-white/45 shadow-[0_24px_56px_rgba(0,0,0,0.34)]"
                 >
                   <video
                     ref={videoRef}
@@ -1349,283 +1139,408 @@ export const WindowsMediaExplorer: React.FC<WindowsMediaExplorerProps> = ({
                     )}
                   </video>
 
+                  {/* Close Player to Return to Library */}
+                  <button
+                    type="button"
+                    onClick={() => setActiveId(null)}
+                    aria-label="Close video playback"
+                    className="crystal-orb absolute top-3 right-3 z-20 w-9 h-9 rounded-full flex items-center justify-center text-white cursor-pointer active:scale-90"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+
                   {gestureHud && (
-                    <div
-                      className="pointer-events-none absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 px-5 py-2.5 rounded-full crystal-glass text-white font-black text-sm tracking-wide flex items-center gap-2 shadow-2xl"
-                      style={{ borderColor: 'rgba(255,255,255,0.85)' }}
-                    >
+                    <div className="pointer-events-none absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 px-5 py-2.5 rounded-full crystal-glass text-white font-black text-sm tracking-wide flex items-center gap-2 shadow-2xl border border-white/80">
                       <span className="text-amber-200">{gestureHud.label}</span>
                       <span className="tabular-nums">{gestureHud.value}</span>
                     </div>
                   )}
                 </div>
 
-                {/* 360° Round Crystal Orb Video Controls Strip */}
-                <div
-                  className="rounded-[26px] px-4 py-3 border border-white/35 flex flex-wrap items-center justify-between gap-3"
-                  style={{
-                    background: activeTheme.panelBg,
-                    backdropFilter: 'blur(24px) saturate(195%)',
-                  }}
-                >
+                {/* Compact Translucent Crystal Now-Playing Info Strip */}
+                <div className="crystal-glass rounded-full px-4 py-2 border border-white/30 flex items-center justify-between gap-3 shrink-0">
                   <div className="min-w-0 flex-1">
-                    <div className="text-sm font-black truncate">{activeFile.name}</div>
-                    <div className="text-[11px] font-semibold text-white/80 truncate">
+                    <div className="text-xs sm:text-sm font-black text-white truncate">
+                      {activeFile.name}
+                    </div>
+                    <div className="text-[10.5px] font-semibold text-white/80 truncate">
                       {activeFile.folder} · {activeFile.ext} · {formatBytes(activeFile.size)}
                       {subtitleName ? ` · CC: ${subtitleName}` : ''}
-                      {abLoop.a !== null
-                        ? ` · Loop: ${formatClock(abLoop.a)}→${
-                            abLoop.b !== null ? formatClock(abLoop.b) : '…'
-                          }`
-                        : ''}
                     </div>
                   </div>
-
-                  <div className="flex flex-wrap items-center gap-2.5 sm:gap-3">
-                    <CrystalOrbButton
-                      icon={<SkipBack className="w-4 h-4" />}
-                      label="Prev"
-                      size="sm"
-                      theme={activeTheme}
+                  <div className="flex items-center gap-2 shrink-0">
+                    <button
+                      type="button"
                       onClick={() => stepFile(-1)}
-                      ariaLabel="Previous video"
-                    />
-                    <CrystalOrbButton
-                      icon={<SkipForward className="w-4 h-4" />}
-                      label="Next"
-                      size="sm"
-                      theme={activeTheme}
+                      aria-label="Previous video"
+                      className="crystal-orb w-8 h-8 rounded-full flex items-center justify-center text-white cursor-pointer"
+                    >
+                      <SkipBack className="w-3.5 h-3.5" />
+                    </button>
+                    <button
+                      type="button"
                       onClick={() => stepFile(1)}
-                      ariaLabel="Next video"
-                    />
-                    <CrystalOrbButton
-                      icon={<Gauge className="w-4 h-4" />}
-                      label={`${playbackSpeed}x`}
-                      size="sm"
-                      active={playbackSpeed !== 1}
-                      theme={activeTheme}
-                      onClick={() => {
-                        const idx = SPEED_OPTIONS.indexOf(playbackSpeed);
-                        setPlaybackSpeed(SPEED_OPTIONS[(idx + 1) % SPEED_OPTIONS.length]);
-                      }}
-                      ariaLabel="Cycle playback speed"
-                    />
-                    <CrystalOrbButton
-                      icon={<Sun className="w-4 h-4" />}
-                      label={`${brightness}%`}
-                      size="sm"
-                      active={brightness !== 100}
-                      theme={activeTheme}
-                      onClick={() => {
-                        const next = brightness >= 130 ? 70 : brightness + 15;
-                        setBrightness(next);
-                        showGestureHud('Brightness', `${next}%`);
-                      }}
-                      ariaLabel="Cycle brightness"
-                    />
-                    <CrystalOrbButton
-                      icon={<Maximize className="w-4 h-4" />}
-                      label={
-                        aspectMode === 'fill'
-                          ? 'Stretch'
-                          : aspectMode === 'cover'
-                          ? 'Crop'
-                          : 'Fit'
-                      }
-                      size="sm"
-                      active={aspectMode === 'fill'}
-                      theme={activeTheme}
-                      onClick={() =>
-                        setAspectMode((m) => {
-                          const next = m === 'fill' ? 'contain' : m === 'contain' ? 'cover' : 'fill';
-                          onToast(`Video Ratio · ${next === 'fill' ? 'Stretch' : next === 'cover' ? 'Crop' : 'Fit'}`);
-                          return next;
-                        })
-                      }
-                      ariaLabel="Cycle aspect ratio"
-                    />
-                    <CrystalOrbButton
-                      icon={<Volume2 className="w-4 h-4" />}
-                      label={`${Math.round(volumeBoost * 100)}%`}
-                      size="sm"
-                      active={volumeBoost > 1}
-                      theme={activeTheme}
-                      onClick={() => {
-                        ensureWebAudioChain(videoRef.current);
-                        const idx = BOOST_OPTIONS.indexOf(volumeBoost);
-                        const next = BOOST_OPTIONS[(idx + 1) % BOOST_OPTIONS.length];
-                        setVolumeBoost(next);
-                        onToast(`Audio Boost · ${Math.round(next * 100)}%`);
-                      }}
-                      ariaLabel="Cycle audio boost"
-                    />
-                    <CrystalOrbButton
-                      icon={<Repeat className="w-4 h-4" />}
-                      label="A-B"
-                      size="sm"
-                      active={abLoop.a !== null}
-                      theme={activeTheme}
-                      onClick={handleCycleAbLoop}
-                      ariaLabel="Set A-B loop"
-                    />
-                    <CrystalOrbButton
-                      icon={<Camera className="w-4 h-4" />}
-                      label="Snap"
-                      size="sm"
-                      theme={activeTheme}
-                      onClick={handleCaptureSnapshot}
-                      ariaLabel="Capture video snapshot"
-                    />
-                    <CrystalOrbButton
-                      icon={<Subtitles className="w-4 h-4" />}
-                      label="Sub"
-                      size="sm"
-                      active={Boolean(subtitleUrl)}
-                      theme={activeTheme}
-                      onClick={() => subInputRef.current?.click()}
-                      ariaLabel="Load SRT or VTT subtitle"
-                    />
-                    <CrystalOrbButton
-                      icon={<PictureInPicture2 className="w-4 h-4" />}
-                      label="PiP"
-                      size="sm"
-                      theme={activeTheme}
-                      onClick={() => {
-                        if (videoRef.current && 'requestPictureInPicture' in videoRef.current) {
-                          void videoRef.current.requestPictureInPicture().catch(() => {});
-                        }
-                      }}
-                      ariaLabel="Picture in Picture"
-                    />
-                    <CrystalOrbButton
-                      icon={<Maximize2 className="w-4 h-4" />}
-                      label="Full"
-                      size="sm"
-                      active
-                      theme={activeTheme}
-                      onClick={() => {
-                        void videoRef.current?.requestFullscreen().catch(() => {});
-                      }}
-                      ariaLabel="Fullscreen"
-                    />
+                      aria-label="Next video"
+                      className="crystal-orb w-8 h-8 rounded-full flex items-center justify-center text-white cursor-pointer"
+                    >
+                      <SkipForward className="w-3.5 h-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => toggleFavoriteFile(activeFile.id)}
+                      aria-label="Toggle favorite video"
+                      className="crystal-orb w-8 h-8 rounded-full flex items-center justify-center text-white cursor-pointer"
+                    >
+                      <Heart
+                        className={`w-3.5 h-3.5 ${
+                          favoriteIds.has(activeFile.id) ? 'fill-rose-400 text-rose-400' : ''
+                        }`}
+                      />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void videoRef.current?.requestFullscreen().catch(() => {})}
+                      aria-label="Fullscreen"
+                      className="crystal-orb w-8 h-8 rounded-full flex items-center justify-center text-amber-200 cursor-pointer"
+                    >
+                      <Maximize2 className="w-3.5 h-3.5" />
+                    </button>
                   </div>
                 </div>
               </div>
-            ) : (
-              /* Luminous Pure Clear Glass Cinema Launcher Banner */
-              <div
-                data-testid="windows-media-launcher-banner"
-                className="rounded-[28px] p-5 sm:p-6 border border-white/30 flex flex-col sm:flex-row items-center justify-between gap-5 shadow-[0_22px_52px_rgba(0,0,0,0.34),inset_0_1.5px_2px_rgba(255,255,255,0.45)]"
-                style={{
-                  background: 'linear-gradient(155deg, rgba(255,255,255,0.10) 0%, rgba(255,255,255,0.03) 55%, rgba(8,14,34,0.14) 100%)',
-                  backdropFilter: 'blur(24px) saturate(195%)',
-                  WebkitBackdropFilter: 'blur(24px) saturate(195%)',
-                }}
-              >
-                <div className="flex items-center gap-4 text-center sm:text-left">
+            ) : libraryTab === 'folders' ? (
+              <div className="flex-1 min-h-0 overflow-y-auto crystal-scroll py-2">
+                {folderSummaries.length === 0 ? (
+                  <div className="h-full flex items-center justify-center">
+                    <div className="crystal-glass rounded-[30px] p-8 max-w-md text-center space-y-4 border border-white/30">
+                      <FolderOpen className="w-11 h-11 text-amber-200 mx-auto" />
+                      <div className="text-base font-black text-white">No Video Folders Opened Yet</div>
+                      <p className="text-xs font-semibold text-white/80">
+                        Use the bottom Open Folder or Open File crystal buttons to load local videos.
+                      </p>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5 gap-4">
+                    {folderSummaries.map(({ folder, count, meta }) => {
+                      const swatch =
+                        FOLDER_COLOR_SWATCHES.find((s) => s.id === meta.colorId) ||
+                        FOLDER_COLOR_SWATCHES[0];
+                      const displayName = meta.rename || folder;
+                      return (
+                        <div
+                          key={folder}
+                          className="crystal-glass relative rounded-[26px] border border-white/35 p-4 flex flex-col gap-3 hover:border-amber-200/80 transition"
+                        >
+                          <div className="flex items-start justify-between gap-2">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setFolderFilter(folder);
+                                setLibraryTab('all');
+                              }}
+                              className="w-14 h-12 rounded-2xl flex items-center justify-center border shadow-lg cursor-pointer"
+                              style={{ background: swatch.bg, borderColor: swatch.border }}
+                            >
+                              <Folder className="w-6 h-6 text-white drop-shadow" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setFolderMenuTarget(folder);
+                                setRenameDraft(displayName);
+                              }}
+                              aria-label={`Folder options for ${displayName}`}
+                              className="crystal-orb w-8 h-8 rounded-full flex items-center justify-center text-white cursor-pointer"
+                            >
+                              <MoreVertical className="w-4 h-4" />
+                            </button>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setFolderFilter(folder);
+                              setLibraryTab('all');
+                            }}
+                            className="text-left min-w-0 cursor-pointer"
+                          >
+                            <div className="text-xs sm:text-sm font-black text-white truncate">
+                              {displayName}
+                            </div>
+                            <div className="mt-1 inline-flex items-center px-2.5 py-0.5 rounded-full bg-white/15 border border-white/25 text-[10px] font-bold text-amber-100">
+                              {count} {count === 1 ? 'Video' : 'Videos'}
+                            </div>
+                          </button>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            ) : visibleFiles.length === 0 ? (
+              /* Pure Crystal Video Launcher (ZERO black boxes!) */
+              <div className="flex-1 min-h-0 flex items-center justify-center">
+                <div
+                  data-testid="windows-media-launcher-banner"
+                  className="crystal-glass rounded-[32px] px-7 py-9 sm:px-12 sm:py-11 max-w-lg w-full flex flex-col items-center text-center gap-5 border border-white/35 shadow-[0_24px_56px_rgba(0,0,0,0.28)]"
+                >
                   <div
-                    className="w-16 h-16 rounded-full p-1 shrink-0 shadow-xl"
+                    className="w-20 h-20 rounded-full p-1 shadow-[0_14px_34px_rgba(0,0,0,0.35)]"
                     style={{
-                      background: `conic-gradient(from 215deg, #FFFFFF, ${activeTheme.accent}, #FDE68A, ${activeTheme.accentSecondary}, #FFFFFF)`,
+                      background:
+                        'conic-gradient(from 215deg, #fffbeb, #fde047, #f59e0b, #fef08a, #fffbeb)',
                     }}
                   >
                     <div
                       className="w-full h-full rounded-full flex items-center justify-center"
                       style={{ background: activeTheme.orbActive }}
                     >
-                      <FileVideo className="w-8 h-8 text-white" />
+                      <FileVideo className="w-9 h-9 text-white drop-shadow" />
                     </div>
                   </div>
-                  <div>
-                    <h2 className="text-base sm:text-xl font-black text-white drop-shadow">
-                      3D Crystal Windows Video Player+
+                  <div className="space-y-1">
+                    <h2 className="text-lg sm:text-xl font-black text-white drop-shadow">
+                      {scanning
+                        ? 'Scanning Windows Videos…'
+                        : files.length === 0
+                        ? 'Crystal Video Player'
+                        : libraryTab === 'favorites'
+                        ? 'No Favorite Videos Yet'
+                        : `No videos matched "${searchQuery}"`}
                     </h2>
-                    <p className="text-xs sm:text-sm font-medium text-white/85 mt-1 max-w-xl leading-relaxed">
-                      Tap Folder to open any Windows folder directly, or drop MP4, MKV, WebM, MOV, AVI files here. Swipe left/right for brightness & volume, double-click for ±10s, plus 200% audio boost & SRT subtitles.
+                    <p className="text-xs sm:text-sm font-semibold text-white/80">
+                      Open MP4, MKV, WebM, MOV, AVI files or folders directly
                     </p>
                   </div>
+                  <div className="flex items-center gap-4 pt-1">
+                    <button
+                      type="button"
+                      onClick={() => fileInputRef.current?.click()}
+                      className="menu-coral-pill menu-coral-pill-active h-11 px-6 rounded-full text-xs sm:text-sm font-black text-white flex items-center gap-2 cursor-pointer active:scale-95"
+                    >
+                      <Upload className="w-4 h-4" />
+                      <span>Open File</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void handleBrowseWindowsFolder()}
+                      className="menu-coral-pill h-11 px-5 rounded-full text-xs sm:text-sm font-black text-white flex items-center gap-2 cursor-pointer active:scale-95"
+                    >
+                      <FolderOpen className="w-4 h-4 text-amber-200" />
+                      <span>Open Folder</span>
+                    </button>
+                  </div>
                 </div>
-
-                <div className="flex items-center gap-5 shrink-0">
-                  <CrystalOrbButton
-                    icon={<FolderOpen className="w-6 h-6" />}
-                    label="Pick Folder"
-                    size="lg"
-                    active
-                    theme={activeTheme}
-                    accent={accent}
-                    onClick={() => void handleBrowseWindowsFolder()}
-                    ariaLabel="Pick Windows Video Folder"
-                  />
-                  <CrystalOrbButton
-                    icon={<Upload className="w-6 h-6" />}
-                    label="Open Files"
-                    size="lg"
-                    theme={activeTheme}
-                    accent={accent}
-                    onClick={() => fileInputRef.current?.click()}
-                    ariaLabel="Open Windows Video Files"
-                  />
+              </div>
+            ) : viewMode === 'grid' ? (
+              <div className="flex-1 min-h-0 overflow-y-auto crystal-scroll py-2">
+                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5 gap-4">
+                  {visibleFiles.map((f) => (
+                    <button
+                      key={f.id}
+                      type="button"
+                      onClick={() => setActiveId(f.id)}
+                      className="crystal-glass p-3 rounded-[26px] border border-white/35 hover:border-amber-200/90 text-left flex flex-col gap-2.5 cursor-pointer transition-all hover:-translate-y-1"
+                    >
+                      <div
+                        className="w-full aspect-video rounded-2xl border border-white/30 flex items-center justify-center relative overflow-hidden"
+                        style={{
+                          background: `linear-gradient(145deg, rgba(255,255,255,0.18) 0%, ${activeTheme.accent}44 100%)`,
+                        }}
+                      >
+                        {f.posterUrl ? (
+                          <img src={f.posterUrl} alt={f.name} className="w-full h-full object-cover" />
+                        ) : (
+                          <FileVideo className="w-9 h-9 text-white/95 drop-shadow" />
+                        )}
+                        <span className="absolute inset-0 flex items-center justify-center">
+                          <span className="crystal-orb w-10 h-10 rounded-full flex items-center justify-center">
+                            <Play className="w-4 h-4 text-white fill-white ml-0.5" />
+                          </span>
+                        </span>
+                        <span className="absolute top-2 right-2 px-2 py-0.5 rounded-full bg-white/20 backdrop-blur-md text-[9.5px] font-black text-white border border-white/40">
+                          {f.ext}
+                        </span>
+                      </div>
+                      <div className="min-w-0 px-0.5">
+                        <div className="text-xs font-black text-white truncate">{f.name}</div>
+                        <div className="text-[10px] font-semibold text-white/75 truncate">
+                          {f.folder} · {formatBytes(f.size)}
+                        </div>
+                      </div>
+                    </button>
+                  ))}
                 </div>
+              </div>
+            ) : (
+              <div className="flex-1 min-h-0 overflow-y-auto crystal-scroll py-2 space-y-2">
+                {visibleFiles.map((f, idx) => (
+                  <button
+                    key={f.id}
+                    type="button"
+                    onClick={() => setActiveId(f.id)}
+                    className="crystal-glass w-full px-4 py-3 rounded-2xl border border-white/30 hover:border-amber-200/85 flex items-center justify-between gap-3 text-left cursor-pointer transition"
+                  >
+                    <div className="flex items-center gap-3 min-w-0 flex-1">
+                      <span className="text-[11px] font-mono font-bold text-white/75 w-6 text-right shrink-0">
+                        {idx + 1}
+                      </span>
+                      <span className="crystal-orb w-9 h-9 rounded-full flex items-center justify-center shrink-0">
+                        <FileVideo className="w-4 h-4 text-white" />
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <div className="text-xs sm:text-sm font-black text-white truncate">{f.name}</div>
+                        <div className="text-[10.5px] font-semibold text-white/75 truncate">
+                          {f.folder}
+                        </div>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-2.5 shrink-0 text-[11px] font-mono text-white/85">
+                      <span className="px-2 py-0.5 rounded-full bg-white/15 border border-white/30 font-black">
+                        {f.ext}
+                      </span>
+                      <span className="w-16 text-right">{formatBytes(f.size)}</span>
+                    </div>
+                  </button>
+                ))}
               </div>
             )}
           </div>
+        )}
+      </main>
 
-          {/* Single-Row 3D Glossy Crystal Pill Tab Bar (Folders · All Videos · Favorites) */}
-          <div className="shrink-0 px-4 sm:px-5 pt-2.5 flex flex-wrap items-center justify-between gap-2 bg-white/5">
-            <div className="flex flex-wrap items-center gap-2">
-              {(
-                [
-                  { id: 'folders', label: `Folders (${folderSummaries.length})` },
-                  { id: 'all', label: `All Videos (${files.length})` },
-                  { id: 'favorites', label: `Favorites (${favoriteIds.size})` },
-                ] as const
-              ).map((t) => (
-                <button
-                  key={t.id}
-                  type="button"
-                  onClick={() => setLibraryTab(t.id)}
-                  className={`px-4 py-1.5 rounded-full text-[11px] font-black tracking-wide text-white cursor-pointer ${
-                    libraryTab === t.id
-                      ? 'crystal-3d-pill crystal-3d-pill-active'
-                      : 'crystal-3d-pill text-white/95'
-                  }`}
-                >
-                  <span className="relative z-10 drop-shadow-[0_1px_5px_rgba(0,0,0,0.75)]">{t.label}</span>
-                </button>
-              ))}
-              {hiddenFolderCount > 0 && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setFolderMeta((prev) => {
-                      const next: Record<string, FolderCustomMeta> = {};
-                      for (const [k, v] of Object.entries(prev)) {
-                        next[k] = { ...v, hidden: false };
-                      }
-                      return next;
-                    });
-                    onToast(`Restored ${hiddenFolderCount} hidden folder(s)`);
-                  }}
-                  className="crystal-3d-pill px-3.5 py-1.5 rounded-full text-[10.5px] font-black text-white flex items-center gap-1.5 cursor-pointer"
-                >
-                  <Eye className="w-3 h-3 relative z-10" />
-                  <span className="relative z-10">Unhide ({hiddenFolderCount})</span>
-                </button>
-              )}
+      {/* ==================== BOTTOM GLOSSY CRYSTAL DOCK (ALL BUTTONS MOVED TO BOTTOM!) ==================== */}
+      <footer
+        style={{
+          paddingLeft: 'calc(env(safe-area-inset-left, 0px) + 12px)',
+          paddingRight: 'calc(env(safe-area-inset-right, 0px) + 12px)',
+          paddingBottom: 'calc(env(safe-area-inset-bottom, 0px) + 10px)',
+        }}
+        className="relative z-30 shrink-0 w-full pt-1 flex items-end justify-between gap-2"
+      >
+        {/* Bottom-Left Corner: Sort (Recent / Name / Size) & Filter Orb (same Menu-dot polish!) */}
+        <MediaDockOrb
+          icon={<ArrowUpDown className="w-4 h-4 text-amber-200" />}
+          label="Sort"
+          active={sortMenuOpen}
+          badgeDot={hasSortOrFilterActive}
+          onClick={() => {
+            setRightMenuOpen(false);
+            setSortMenuOpen((o) => !o);
+          }}
+          ariaLabel="Sort and Filter Files (Recent, Name, Size)"
+          testId="media-left-sort-orb"
+        />
+
+        {/* Bottom-Center: Unified Glossy Crystal Action Orbs (Folders, Files, Fav, Open Folder, Open File) */}
+        <div className="flex items-center justify-center gap-2 sm:gap-3 overflow-x-auto no-scrollbar py-1 px-1">
+          {isVideo && (
+            <>
+              <MediaDockOrb
+                icon={<Folder className="w-4 h-4 text-sky-200" />}
+                label="Folders"
+                active={libraryTab === 'folders' && !activeFile}
+                onClick={() => {
+                  setActiveId(null);
+                  setLibraryTab('folders');
+                }}
+                ariaLabel="View Video Folders"
+                testId="video-dock-folders"
+              />
+              <MediaDockOrb
+                icon={<FileVideo className="w-4 h-4 text-white" />}
+                label="Videos"
+                active={libraryTab === 'all' && !activeFile}
+                onClick={() => {
+                  setActiveId(null);
+                  setLibraryTab('all');
+                }}
+                ariaLabel="View All Videos"
+                testId="video-dock-all"
+              />
+              <MediaDockOrb
+                icon={<Heart className="w-4 h-4 text-rose-300" />}
+                label="Fav"
+                active={libraryTab === 'favorites' && !activeFile}
+                onClick={() => {
+                  setActiveId(null);
+                  setLibraryTab('favorites');
+                }}
+                ariaLabel="Favorite Videos"
+                testId="video-dock-fav"
+              />
+            </>
+          )}
+
+          <MediaDockOrb
+            icon={<FolderOpen className="w-4 h-4 text-amber-200" />}
+            label="Folder"
+            onClick={() => void handleBrowseWindowsFolder()}
+            ariaLabel="Open Windows Folder"
+            testId="windows-browse-folder-btn"
+          />
+
+          <MediaDockOrb
+            icon={<Upload className="w-4 h-4 text-emerald-200" />}
+            label="Open File"
+            onClick={() => fileInputRef.current?.click()}
+            ariaLabel="Open Local Files"
+            testId="windows-open-files-btn"
+          />
+        </div>
+
+        {/* Bottom-Right Corner: Flagship Luxury Menu & Settings Orb (EQ 60Hz–14kHz / Video Controls / Settings) */}
+        <MediaDockOrb
+          icon={<LuxuryMenuCommandIcon size={20} />}
+          label="Menu"
+          active={rightMenuOpen}
+          onClick={() => {
+            setSortMenuOpen(false);
+            setRightMenuOpen(true);
+          }}
+          ariaLabel="Open Player Menu and Settings"
+          testId="media-right-menu-orb"
+        />
+      </footer>
+
+      {/* ==================== BOTTOM-LEFT CORNER SORT & FILTER CRYSTAL DRAWER (Recent · Name · Size · Search) ==================== */}
+      {sortMenuOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Sort and Filter"
+          data-testid="media-sort-drawer"
+          className="fixed inset-0 z-[80] flex items-end justify-start bg-black/45 backdrop-blur-xs p-3 sm:p-4"
+          onClick={() => setSortMenuOpen(false)}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="menu-glass-shell w-full max-w-[320px] rounded-[26px] p-4 text-white space-y-3.5"
+          >
+            <div className="flex items-center justify-between pb-2 border-b border-white/15">
+              <div className="flex items-center gap-2">
+                <ArrowUpDown className="w-4 h-4 text-amber-200" />
+                <span className="text-sm font-black">Sort &amp; Filter</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setSortMenuOpen(false)}
+                aria-label="Close sort drawer"
+                className="crystal-orb w-8 h-8 rounded-full flex items-center justify-center cursor-pointer"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
             </div>
-          </div>
 
-          {/* Search + Sort + Folder Filter Bar */}
-          <div className="shrink-0 px-4 sm:px-5 py-2.5 border-b border-white/20 flex flex-wrap items-center justify-between gap-3 bg-white/6 backdrop-blur-lg">
-            <div className="crystal-3d-input rounded-full relative flex-1 min-w-[180px] max-w-sm flex items-center h-9 px-3.5 gap-2">
-              <Search className="w-3.5 h-3.5 text-white/90 shrink-0 relative z-10 pointer-events-none" />
+            {/* Search */}
+            <div className="crystal-3d-input rounded-full flex items-center gap-2 h-9 px-3.5">
+              <Search className="w-3.5 h-3.5 text-amber-200 relative z-10 shrink-0" />
               <input
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder={`Filter ${visibleFiles.length} videos…`}
-                className="relative z-10 flex-1 min-w-0 bg-transparent text-xs font-bold text-white placeholder:text-white/75 focus:outline-none"
+                placeholder={`Search ${isVideo ? 'videos' : 'songs'}…`}
+                className="relative z-10 flex-1 min-w-0 bg-transparent text-xs font-bold text-white placeholder:text-white/70 focus:outline-none"
               />
               {searchQuery && (
                 <button
@@ -1638,217 +1553,418 @@ export const WindowsMediaExplorer: React.FC<WindowsMediaExplorerProps> = ({
               )}
             </div>
 
-            <div className="flex items-center gap-3">
-              {folders.length > 1 && (
-                <WindowsMouseScrollRow innerClassName="flex items-center gap-1.5 py-0.5 max-w-[260px]">
-                  {folders.map((folder) => (
-                    <CrystalHexGem
-                      key={folder}
-                      label={folderMeta[folder]?.rename || folder}
-                      active={folderFilter === folder}
-                      theme={activeTheme}
-                      onClick={() => setFolderFilter(folder)}
-                    />
-                  ))}
-                </WindowsMouseScrollRow>
-              )}
-
-              <WindowsMouseScrollRow innerClassName="flex items-center gap-2 py-0.5">
+            {/* Sort By: Recent · Name · Size */}
+            <div className="space-y-1.5">
+              <div className="text-[10.5px] font-extrabold text-amber-200 uppercase tracking-wider">
+                Sort Order
+              </div>
+              <div className="grid grid-cols-3 gap-1.5">
                 {(['recent', 'name', 'size'] as const).map((s) => (
-                  <CrystalHexGem
+                  <button
                     key={s}
-                    label={s === 'recent' ? 'Recent' : s === 'name' ? 'Name' : 'Size'}
-                    active={sortBy === s}
-                    theme={activeTheme}
+                    type="button"
                     onClick={() => setSortBy(s)}
-                  />
+                    className={`menu-coral-pill h-9 rounded-full text-xs font-black cursor-pointer ${
+                      sortBy === s ? 'menu-coral-pill-active text-white' : 'text-white/90'
+                    }`}
+                  >
+                    {s === 'recent' ? 'Recent' : s === 'name' ? 'Name' : 'Size'}
+                  </button>
                 ))}
-              </WindowsMouseScrollRow>
-
-              <CrystalOrbButton
-                icon={
-                  viewMode === 'list' ? (
-                    <Grid2x2 className="w-4 h-4" />
-                  ) : (
-                    <List className="w-4 h-4" />
-                  )
-                }
-                size="sm"
-                theme={activeTheme}
-                onClick={() => setViewMode((v) => (v === 'list' ? 'grid' : 'list'))}
-                ariaLabel={viewMode === 'list' ? 'Switch to Grid View' : 'Switch to List View'}
-              />
+              </div>
             </div>
-          </div>
 
-          {/* Video Library Grid / List OR macOS-Style Crystal Folder Cards */}
-          <div className="flex-1 min-h-0 overflow-y-auto crystal-scroll p-4 sm:p-5">
-            {libraryTab === 'folders' ? (
-              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5 gap-4">
-                {folderSummaries.map(({ folder, count, meta }) => {
-                  const swatch =
-                    FOLDER_COLOR_SWATCHES.find((s) => s.id === meta.colorId) || FOLDER_COLOR_SWATCHES[0];
-                  const displayName = meta.rename || folder;
-                  return (
-                    <div
-                      key={folder}
-                      className="relative rounded-[24px] border border-white/35 bg-white/10 backdrop-blur-xl p-3.5 flex flex-col gap-3 hover:border-white/75 transition"
-                    >
-                      <div className="flex items-start justify-between gap-2">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setFolderFilter(folder);
-                            setLibraryTab('all');
-                          }}
-                          className="w-14 h-12 rounded-2xl flex items-center justify-center border shadow-lg cursor-pointer"
-                          style={{ background: swatch.bg, borderColor: swatch.border }}
-                        >
-                          <Folder className="w-6 h-6 text-white drop-shadow" />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setFolderMenuTarget(folder);
-                            setRenameDraft(displayName);
-                          }}
-                          aria-label={`Folder options for ${displayName}`}
-                          className="w-8 h-8 rounded-xl bg-white/12 hover:bg-white/25 border border-white/30 flex items-center justify-center text-white cursor-pointer"
-                        >
-                          <MoreVertical className="w-4 h-4" />
-                        </button>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setFolderFilter(folder);
-                          setLibraryTab('all');
-                        }}
-                        className="text-left min-w-0 cursor-pointer"
-                      >
-                        <div className="text-xs sm:text-sm font-black text-white truncate">{displayName}</div>
-                        <div className="mt-1 inline-flex items-center px-2 py-0.5 rounded-lg bg-white/15 border border-white/25 text-[10px] font-bold text-amber-100">
-                          {count} {count === 1 ? 'Video' : 'Videos'}
-                        </div>
-                      </button>
-                    </div>
-                  );
-                })}
-              </div>
-            ) : visibleFiles.length === 0 ? (
-              <div className="h-full flex flex-col items-center justify-center text-center text-white/85 gap-3 py-8">
-                <Sparkles className="w-10 h-10 text-amber-200 opacity-85" />
-                <div className="text-sm font-black text-white">
-                  {files.length === 0
-                    ? 'Ready for Your Windows Videos'
-                    : libraryTab === 'favorites'
-                    ? 'No Favorite Videos Yet'
-                    : `No video files matched "${searchQuery}"`}
+            {/* Grid / List View for Video */}
+            {isVideo && (
+              <div className="space-y-1.5">
+                <div className="text-[10.5px] font-extrabold text-amber-200 uppercase tracking-wider">
+                  Layout
                 </div>
-                <div className="text-xs font-medium text-white/80 max-w-md">
-                  Click the glowing <strong>Folder</strong> crystal orb above to browse any directory on your Windows PC directly.
+                <div className="grid grid-cols-2 gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => setViewMode('grid')}
+                    className={`menu-coral-pill h-9 rounded-full text-xs font-black flex items-center justify-center gap-1.5 cursor-pointer ${
+                      viewMode === 'grid' ? 'menu-coral-pill-active text-white' : 'text-white/90'
+                    }`}
+                  >
+                    <Grid2x2 className="w-3.5 h-3.5" />
+                    <span>Grid</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setViewMode('list')}
+                    className={`menu-coral-pill h-9 rounded-full text-xs font-black flex items-center justify-center gap-1.5 cursor-pointer ${
+                      viewMode === 'list' ? 'menu-coral-pill-active text-white' : 'text-white/90'
+                    }`}
+                  >
+                    <List className="w-3.5 h-3.5" />
+                    <span>List</span>
+                  </button>
                 </div>
-              </div>
-            ) : viewMode === 'grid' ? (
-              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5 gap-4">
-                {visibleFiles.map((f) => {
-                  const active = activeFile?.id === f.id;
-                  return (
-                    <button
-                      key={f.id}
-                      type="button"
-                      onClick={() => setActiveId(f.id)}
-                      style={{
-                        background: active
-                          ? 'linear-gradient(135deg, rgba(255,255,255,0.20) 0%, rgba(56,189,248,0.16) 100%)'
-                          : 'rgba(255,255,255,0.06)',
-                        backdropFilter: 'blur(18px) saturate(185%)',
-                      }}
-                      className={`p-3 rounded-[24px] border text-left flex flex-col gap-2.5 cursor-pointer transition-all hover:-translate-y-1 ${
-                        active
-                          ? 'border-white/90 shadow-[0_14px_30px_rgba(0,0,0,0.45)]'
-                          : 'border-white/25 hover:border-white/65'
-                      }`}
-                    >
-                      <div className="w-full aspect-video rounded-2xl bg-slate-950/60 border border-white/25 flex items-center justify-center relative overflow-hidden">
-                        {f.posterUrl ? (
-                          <img
-                            src={f.posterUrl}
-                            alt={f.name}
-                            className="w-full h-full object-cover"
-                          />
-                        ) : (
-                          <FileVideo className="w-9 h-9 text-white/90" />
-                        )}
-                        <span className="absolute inset-0 flex items-center justify-center bg-black/15">
-                          <span className="w-10 h-10 rounded-full bg-white/15 backdrop-blur-md border border-white/60 flex items-center justify-center shadow-lg">
-                            <Play className="w-4 h-4 text-white fill-white ml-0.5" />
-                          </span>
-                        </span>
-                        <span className="absolute top-2 right-2 px-2 py-0.5 rounded-lg bg-slate-950/55 backdrop-blur-md text-[9.5px] font-black text-white border border-white/30">
-                          {f.ext}
-                        </span>
-                      </div>
-                      <div className="min-w-0 px-0.5">
-                        <div className="text-xs font-black text-white truncate">{f.name}</div>
-                        <div className="text-[10.5px] font-semibold text-white/75 truncate">
-                          {f.folder} · {formatBytes(f.size)}
-                        </div>
-                      </div>
-                    </button>
-                  );
-                })}
-              </div>
-            ) : (
-              <div className="space-y-2">
-                {visibleFiles.map((f, idx) => {
-                  const active = activeFile?.id === f.id;
-                  return (
-                    <button
-                      key={f.id}
-                      type="button"
-                      onClick={() => setActiveId(f.id)}
-                      style={{
-                        background: active ? activeTheme.orbActive : 'rgba(255,255,255,0.11)',
-                        backdropFilter: 'blur(16px)',
-                      }}
-                      className={`w-full px-4 py-3 rounded-2xl border flex items-center justify-between gap-3 text-left cursor-pointer transition ${
-                        active
-                          ? 'border-white shadow-lg'
-                          : 'border-white/20 hover:border-white/60 hover:bg-white/20'
-                      }`}
-                    >
-                      <div className="flex items-center gap-3 min-w-0 flex-1">
-                        <span className="text-[11px] font-mono font-bold text-white/70 w-6 text-right shrink-0">
-                          {idx + 1}
-                        </span>
-                        <span className="w-9 h-9 rounded-full bg-white/18 border border-white/35 flex items-center justify-center shrink-0">
-                          {active && isPlaying ? (
-                            <Pause className="w-4 h-4 text-white" />
-                          ) : (
-                            <FileVideo className="w-4 h-4 text-white" />
-                          )}
-                        </span>
-                        <div className="min-w-0 flex-1">
-                          <div className="text-xs sm:text-sm font-black text-white truncate">
-                            {f.name}
-                          </div>
-                          <div className="text-[10.5px] font-semibold text-white/75 truncate">
-                            {f.folder}
-                          </div>
-                        </div>
-                      </div>
-                      <div className="flex items-center gap-2.5 shrink-0 text-[11px] font-mono text-white/85">
-                        <span className="px-2 py-0.5 rounded-lg bg-white/18 border border-white/30 font-black">
-                          {f.ext}
-                        </span>
-                        <span className="w-16 text-right">{formatBytes(f.size)}</span>
-                      </div>
-                    </button>
-                  );
-                })}
               </div>
             )}
+
+            {/* Loaded Folders Filter */}
+            {folders.length > 1 && (
+              <div className="space-y-1.5">
+                <div className="text-[10.5px] font-extrabold text-cyan-200 uppercase tracking-wider">
+                  Folders
+                </div>
+                <div className="flex flex-wrap gap-1.5 max-h-28 overflow-y-auto crystal-scroll">
+                  {folders.map((folder) => (
+                    <button
+                      key={folder}
+                      type="button"
+                      onClick={() => {
+                        setFolderFilter(folder);
+                        setSortMenuOpen(false);
+                      }}
+                      className={`menu-coral-pill h-8 px-3 rounded-full text-[11px] font-black cursor-pointer ${
+                        folderFilter === folder ? 'menu-coral-pill-active text-white' : 'text-white/90'
+                      }`}
+                    >
+                      {folderMeta[folder]?.rename || folder}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {hiddenFolderCount > 0 && (
+              <button
+                type="button"
+                onClick={() => {
+                  setFolderMeta((prev) => {
+                    const next: Record<string, FolderCustomMeta> = {};
+                    for (const [k, v] of Object.entries(prev)) {
+                      next[k] = { ...v, hidden: false };
+                    }
+                    return next;
+                  });
+                  onToast(`Restored ${hiddenFolderCount} hidden folder(s)`);
+                }}
+                className="menu-coral-pill w-full h-9 rounded-full text-xs font-black flex items-center justify-center gap-1.5 cursor-pointer"
+              >
+                <Eye className="w-3.5 h-3.5" />
+                <span>Unhide Folders ({hiddenFolderCount})</span>
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* ==================== BOTTOM-RIGHT CORNER LUXURY MENU & SETTINGS DRAWER (EQ + 60Hz–14kHz / VIDEO PRO CONTROLS) ==================== */}
+      {rightMenuOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Player Menu and Settings"
+          data-testid="media-right-menu-drawer"
+          className="fixed inset-0 z-[80] flex justify-end bg-black/50 backdrop-blur-sm"
+          onClick={() => setRightMenuOpen(false)}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="menu-glass-shell crystal-scroll h-full w-full max-w-[360px] p-4 flex flex-col gap-4 overflow-y-auto overscroll-contain text-white"
+          >
+            {/* Header */}
+            <div className="flex items-center justify-between pb-2.5 border-b border-white/15 shrink-0">
+              <div className="flex items-center gap-2.5">
+                <span className="crystal-orb w-9 h-9 rounded-full flex items-center justify-center">
+                  <LuxuryMenuCommandIcon size={18} />
+                </span>
+                <div>
+                  <div className="text-sm font-black">
+                    {isVideo ? 'Video Player Menu' : 'Audio EQ & Settings'}
+                  </div>
+                  <div className="text-[10.5px] font-semibold text-white/75">
+                    {files.length} local {kind} file{files.length === 1 ? '' : 's'}
+                  </div>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setRightMenuOpen(false)}
+                aria-label="Close player menu"
+                className="crystal-orb w-9 h-9 rounded-full flex items-center justify-center cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {!isVideo ? (
+              /* AUDIO SETTINGS: Flat, Bass Boost, Cinema 3D, Vocal, Party + 60Hz, 230Hz, 910Hz, 3.6kHz, 14kHz + Shuffle/Repeat/Volume */
+              <>
+                <div className="crystal-glass rounded-2xl p-3.5 space-y-3">
+                  <div className="flex items-center gap-1.5 text-[11px] font-extrabold text-amber-200 uppercase tracking-wider">
+                    <Sliders className="w-3.5 h-3.5" />
+                    <span>Equalizer Presets · {eqPreset}</span>
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {(Object.keys(EQ_PRESETS) as EqPresetId[]).map((preset) => (
+                      <button
+                        key={preset}
+                        type="button"
+                        onClick={() => applyEqPreset(preset)}
+                        className={`menu-coral-pill h-8 px-3 rounded-full text-[11px] font-black cursor-pointer ${
+                          eqPreset === preset ? 'menu-coral-pill-active text-white' : 'text-white/90'
+                        }`}
+                      >
+                        {preset}
+                      </button>
+                    ))}
+                  </div>
+
+                  {/* 5-Band Frequency Sliders (60Hz · 230Hz · 910Hz · 3.6kHz · 14kHz) */}
+                  <div className="grid grid-cols-5 gap-1.5 pt-1">
+                    {EQ_LABELS.map((bandLabel, idx) => (
+                      <div
+                        key={bandLabel}
+                        className="rounded-2xl p-2 bg-white/10 border border-white/20 flex flex-col items-center gap-1.5"
+                      >
+                        <span className="text-[9.5px] font-black text-amber-200 tabular-nums">
+                          {eqGains[idx] > 0 ? `+${eqGains[idx]}` : eqGains[idx]}dB
+                        </span>
+                        <input
+                          type="range"
+                          min={-10}
+                          max={12}
+                          step={1}
+                          value={eqGains[idx]}
+                          onChange={(e) => {
+                            const val = Number(e.target.value);
+                            setEqGains((prev) => {
+                              const next = [...prev] as [number, number, number, number, number];
+                              next[idx] = val;
+                              return next;
+                            });
+                          }}
+                          aria-label={`${bandLabel} equalizer band`}
+                          className="w-full accent-amber-300 cursor-pointer"
+                        />
+                        <span className="text-[9px] font-extrabold text-white/85">{bandLabel}</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Audio Modes & Volume */}
+                <div className="crystal-glass rounded-2xl p-3.5 space-y-3">
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setShuffleOn((s) => !s)}
+                      className={`menu-coral-pill h-9 rounded-full text-xs font-black flex items-center justify-center gap-1.5 cursor-pointer ${
+                        shuffleOn ? 'menu-coral-pill-active text-white' : 'text-white/90'
+                      }`}
+                    >
+                      <Shuffle className="w-3.5 h-3.5" />
+                      <span>Shuffle</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setRepeatOne((r) => !r)}
+                      className={`menu-coral-pill h-9 rounded-full text-xs font-black flex items-center justify-center gap-1.5 cursor-pointer ${
+                        repeatOne ? 'menu-coral-pill-active text-white' : 'text-white/90'
+                      }`}
+                    >
+                      <Repeat className="w-3.5 h-3.5" />
+                      <span>Repeat</span>
+                    </button>
+                  </div>
+
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setMuted((m) => !m)}
+                      className="crystal-orb w-8 h-8 rounded-full flex items-center justify-center cursor-pointer shrink-0"
+                    >
+                      {muted || volume === 0 ? (
+                        <VolumeX className="w-3.5 h-3.5 text-rose-300" />
+                      ) : (
+                        <Volume2 className="w-3.5 h-3.5 text-amber-200" />
+                      )}
+                    </button>
+                    <input
+                      type="range"
+                      min={0}
+                      max={100}
+                      value={Math.round((muted ? 0 : volume) * 100)}
+                      onChange={(e) => {
+                        setMuted(false);
+                        setVolume(Number(e.target.value) / 100);
+                      }}
+                      aria-label="Audio volume"
+                      className="flex-1 accent-amber-300 cursor-pointer"
+                    />
+                    <span className="text-[11px] font-mono font-bold w-9 text-right">
+                      {Math.round((muted ? 0 : volume) * 100)}%
+                    </span>
+                  </div>
+                </div>
+              </>
+            ) : (
+              /* VIDEO PRO PLAYBACK CONTROLS INSIDE MENU */
+              <div className="crystal-glass rounded-2xl p-3.5 space-y-2.5">
+                <div className="text-[11px] font-extrabold text-amber-200 uppercase tracking-wider">
+                  Video Playback Controls
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const idx = SPEED_OPTIONS.indexOf(playbackSpeed);
+                      setPlaybackSpeed(SPEED_OPTIONS[(idx + 1) % SPEED_OPTIONS.length]);
+                    }}
+                    className={`menu-coral-pill h-9 rounded-full text-xs font-black flex items-center justify-center gap-1.5 cursor-pointer ${
+                      playbackSpeed !== 1 ? 'menu-coral-pill-active' : ''
+                    }`}
+                  >
+                    <Gauge className="w-3.5 h-3.5" />
+                    <span>Speed {playbackSpeed}x</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const next = brightness >= 130 ? 70 : brightness + 15;
+                      setBrightness(next);
+                      showGestureHud('Brightness', `${next}%`);
+                    }}
+                    className={`menu-coral-pill h-9 rounded-full text-xs font-black flex items-center justify-center gap-1.5 cursor-pointer ${
+                      brightness !== 100 ? 'menu-coral-pill-active' : ''
+                    }`}
+                  >
+                    <Sun className="w-3.5 h-3.5" />
+                    <span>Bright {brightness}%</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setAspectMode((m) => {
+                        const next = m === 'fill' ? 'contain' : m === 'contain' ? 'cover' : 'fill';
+                        onToast(`Ratio · ${next === 'fill' ? 'Stretch' : next === 'cover' ? 'Crop' : 'Fit'}`);
+                        return next;
+                      })
+                    }
+                    className="menu-coral-pill h-9 rounded-full text-xs font-black flex items-center justify-center gap-1.5 cursor-pointer"
+                  >
+                    <Maximize className="w-3.5 h-3.5" />
+                    <span>
+                      {aspectMode === 'fill' ? 'Stretch' : aspectMode === 'cover' ? 'Crop' : 'Fit'}
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      ensureWebAudioChain(videoRef.current);
+                      const idx = BOOST_OPTIONS.indexOf(volumeBoost);
+                      const next = BOOST_OPTIONS[(idx + 1) % BOOST_OPTIONS.length];
+                      setVolumeBoost(next);
+                      onToast(`Audio Boost · ${Math.round(next * 100)}%`);
+                    }}
+                    className={`menu-coral-pill h-9 rounded-full text-xs font-black flex items-center justify-center gap-1.5 cursor-pointer ${
+                      volumeBoost > 1 ? 'menu-coral-pill-active' : ''
+                    }`}
+                  >
+                    <Volume2 className="w-3.5 h-3.5" />
+                    <span>Boost {Math.round(volumeBoost * 100)}%</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleCycleAbLoop}
+                    className={`menu-coral-pill h-9 rounded-full text-xs font-black flex items-center justify-center gap-1.5 cursor-pointer ${
+                      abLoop.a !== null ? 'menu-coral-pill-active' : ''
+                    }`}
+                  >
+                    <Repeat className="w-3.5 h-3.5" />
+                    <span>A-B Loop</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => subInputRef.current?.click()}
+                    className={`menu-coral-pill h-9 rounded-full text-xs font-black flex items-center justify-center gap-1.5 cursor-pointer ${
+                      subtitleUrl ? 'menu-coral-pill-active' : ''
+                    }`}
+                  >
+                    <Subtitles className="w-3.5 h-3.5" />
+                    <span>Subtitles</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleCaptureSnapshot}
+                    className="menu-coral-pill h-9 rounded-full text-xs font-black flex items-center justify-center gap-1.5 cursor-pointer"
+                  >
+                    <Camera className="w-3.5 h-3.5" />
+                    <span>Snapshot</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (videoRef.current && 'requestPictureInPicture' in videoRef.current) {
+                        void videoRef.current.requestPictureInPicture().catch(() => {});
+                      }
+                    }}
+                    className="menu-coral-pill h-9 rounded-full text-xs font-black flex items-center justify-center gap-1.5 cursor-pointer"
+                  >
+                    <PictureInPicture2 className="w-3.5 h-3.5" />
+                    <span>PiP Mode</span>
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {/* Open Local Media */}
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setRightMenuOpen(false);
+                  void handleBrowseWindowsFolder();
+                }}
+                className="menu-coral-pill h-10 rounded-full text-xs font-black flex items-center justify-center gap-1.5 cursor-pointer"
+              >
+                <FolderOpen className="w-3.5 h-3.5 text-amber-200" />
+                <span>Open Folder</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setRightMenuOpen(false);
+                  fileInputRef.current?.click();
+                }}
+                className="menu-coral-pill menu-coral-pill-active h-10 rounded-full text-xs font-black flex items-center justify-center gap-1.5 cursor-pointer"
+              >
+                <Upload className="w-3.5 h-3.5" />
+                <span>Open File</span>
+              </button>
+            </div>
+
+            {/* Footer Home & App Settings */}
+            <div className="mt-auto grid grid-cols-2 gap-2 pt-2 border-t border-white/15">
+              <button
+                type="button"
+                onClick={() => {
+                  setRightMenuOpen(false);
+                  onBackHome();
+                }}
+                className="menu-coral-pill rounded-full px-3 py-2.5 flex items-center justify-center gap-1.5 text-xs font-black cursor-pointer"
+              >
+                <Home className="w-3.5 h-3.5" />
+                <span>Home</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setRightMenuOpen(false);
+                  onOpenSettings();
+                }}
+                className="menu-coral-pill rounded-full px-3 py-2.5 flex items-center justify-center gap-1.5 text-xs font-black cursor-pointer"
+              >
+                <Settings className="w-3.5 h-3.5" />
+                <span>App Settings</span>
+              </button>
+            </div>
           </div>
         </div>
       )}
@@ -1857,7 +1973,7 @@ export const WindowsMediaExplorer: React.FC<WindowsMediaExplorerProps> = ({
       {folderMenuTarget && (
         <div
           onClick={() => setFolderMenuTarget(null)}
-          className="fixed inset-0 z-[210] bg-slate-950/55 backdrop-blur-md flex items-center justify-center p-4"
+          className="fixed inset-0 z-[210] bg-black/50 backdrop-blur-md flex items-center justify-center p-4"
         >
           <div
             onClick={(e) => e.stopPropagation()}
@@ -1873,15 +1989,16 @@ export const WindowsMediaExplorer: React.FC<WindowsMediaExplorerProps> = ({
               <button
                 type="button"
                 onClick={() => setFolderMenuTarget(null)}
-                className="w-7 h-7 rounded-xl bg-white/15 flex items-center justify-center cursor-pointer"
+                className="crystal-orb w-8 h-8 rounded-full flex items-center justify-center cursor-pointer"
               >
                 <X className="w-3.5 h-3.5" />
               </button>
             </div>
 
-            {/* Folder Color Picker Swatches */}
             <div className="space-y-1.5">
-              <div className="text-[10.5px] font-black uppercase text-white/80">Folder Crystal Color</div>
+              <div className="text-[10.5px] font-black uppercase text-white/80">
+                Folder Crystal Color
+              </div>
               <div className="grid grid-cols-4 gap-2">
                 {FOLDER_COLOR_SWATCHES.map((sw) => {
                   const active = (folderMeta[folderMenuTarget]?.colorId || 'sky') === sw.id;
@@ -1904,7 +2021,6 @@ export const WindowsMediaExplorer: React.FC<WindowsMediaExplorerProps> = ({
               </div>
             </div>
 
-            {/* Rename Folder */}
             <div className="flex items-center gap-2">
               <div className="crystal-3d-input rounded-full flex-1 h-9 px-3.5 flex items-center">
                 <input
@@ -1923,14 +2039,13 @@ export const WindowsMediaExplorer: React.FC<WindowsMediaExplorerProps> = ({
                     onToast(`Renamed folder to ${renameDraft.trim()}`);
                   }
                 }}
-                className="crystal-3d-pill crystal-3d-pill-active h-9 px-3.5 rounded-full text-xs font-black text-white flex items-center gap-1 cursor-pointer"
+                className="menu-coral-pill menu-coral-pill-active h-9 px-3.5 rounded-full text-xs font-black text-white flex items-center gap-1 cursor-pointer"
               >
-                <Pencil className="w-3.5 h-3.5 relative z-10" />
-                <span className="relative z-10">Save</span>
+                <Pencil className="w-3.5 h-3.5" />
+                <span>Save</span>
               </button>
             </div>
 
-            {/* Folder Actions: Play · Hide · Remove (Pure Transparent Crystal Glass) */}
             <div className="grid grid-cols-3 gap-2 pt-1">
               <button
                 type="button"
@@ -1940,7 +2055,9 @@ export const WindowsMediaExplorer: React.FC<WindowsMediaExplorerProps> = ({
                   setFolderFilter(folderMenuTarget);
                   setLibraryTab('all');
                   setFolderMenuTarget(null);
-                  onToast(`Playing folder · ${folderMeta[folderMenuTarget]?.rename || folderMenuTarget}`);
+                  onToast(
+                    `Playing folder · ${folderMeta[folderMenuTarget]?.rename || folderMenuTarget}`
+                  );
                 }}
                 className="menu-coral-pill menu-coral-pill-active h-9 rounded-full text-xs font-black flex items-center justify-center gap-1 cursor-pointer"
               >
@@ -1953,7 +2070,7 @@ export const WindowsMediaExplorer: React.FC<WindowsMediaExplorerProps> = ({
                   updateFolderMeta(folderMenuTarget, { hidden: true });
                   if (folderFilter === folderMenuTarget) setFolderFilter('All Folders');
                   setFolderMenuTarget(null);
-                  onToast('Folder hidden (tap Unhide to restore)');
+                  onToast('Folder hidden');
                 }}
                 className="menu-coral-pill h-9 rounded-full text-xs font-black flex items-center justify-center gap-1 cursor-pointer"
               >

@@ -358,6 +358,229 @@ ipcMain.handle('shwett:window-control', async (_event, action) => {
 // Keep everything strictly in-app (never escape to external browser)
 ipcMain.handle('shwett:open-external', async () => false);
 
+// Native Windows Residential-IP Xtream Codes Connector (works in packaged .exe with ZERO localhost server & ZERO cloud IP blocks!)
+ipcMain.handle('shwett:xtream-connect', async (_event, payload) => {
+  const rawServer = typeof payload?.server === 'string' ? payload.server.trim() : '';
+  const username = typeof payload?.username === 'string' ? payload.username.trim() : '';
+  const password = typeof payload?.password === 'string' ? payload.password.trim() : '';
+  const format = payload?.format === 'ts' ? 'ts' : 'm3u8';
+
+  if (!rawServer || !username || !password) {
+    return { ok: false, error: 'Server URL, username, and password are required' };
+  }
+
+  let cleaned = rawServer
+    .replace(/\s+/g, '')
+    .replace(/[?#].*$/, '')
+    .replace(/\/(?:player_api|get|panel_api|portal|xmltv)\.php.*$/i, '')
+    .replace(/\/(?:c|stalker_portal|live|movie|series)\/?$/i, '')
+    .replace(/\/+$/, '');
+  if (!/^https?:\/\//i.test(cleaned)) cleaned = `http://${cleaned}`;
+
+  let parsedBase;
+  try {
+    parsedBase = new URL(cleaned);
+    if (parsedBase.protocol !== 'http:' && parsedBase.protocol !== 'https:') {
+      return { ok: false, error: 'Server URL must use http:// or https://' };
+    }
+    const host = parsedBase.hostname.toLowerCase();
+    if (host === 'localhost' || host === '127.0.0.1' || host === '::1' || host === '169.254.169.254') {
+      return { ok: false, error: 'Blocked host' };
+    }
+  } catch {
+    return { ok: false, error: 'Invalid Xtream Server URL' };
+  }
+
+  const candidates = [cleaned];
+  const pathTrim = parsedBase.pathname.replace(/\/+$/, '');
+  if (parsedBase.protocol === 'http:') {
+    candidates.push(
+      !parsedBase.port || parsedBase.port === '80' || parsedBase.port === '443'
+        ? `https://${parsedBase.hostname}${pathTrim}`
+        : `https://${parsedBase.host}${pathTrim}`
+    );
+  } else {
+    candidates.push(
+      !parsedBase.port || parsedBase.port === '443' || parsedBase.port === '80'
+        ? `http://${parsedBase.hostname}${pathTrim}`
+        : `http://${parsedBase.host}${pathTrim}`
+    );
+  }
+
+  const uas = ['IPTVSmartersPro', DESKTOP_CHROME_UA, 'TiviMate/4.7.0 (Linux; Android 13)', 'VLC/3.0.20 LibVLC/3.0.20'];
+  const parseJsonLoose = (txt) => {
+    const t = String(txt || '').replace(/^\uFEFF+/, '').trim();
+    if (!t) return null;
+    try {
+      return JSON.parse(t);
+    } catch {
+      const i1 = t.indexOf('{');
+      const i2 = t.indexOf('[');
+      const start = i1 === -1 ? i2 : i2 === -1 ? i1 : Math.min(i1, i2);
+      if (start >= 0) {
+        const end = t.lastIndexOf(t[start] === '[' ? ']' : '}');
+        if (end > start) {
+          try {
+            return JSON.parse(t.slice(start, end + 1));
+          } catch {
+            return null;
+          }
+        }
+      }
+      return null;
+    }
+  };
+
+  const fetchWithUa = async (url, preferredUa, timeoutMs = 25000) => {
+    const order = preferredUa ? [preferredUa, ...uas.filter((u) => u !== preferredUa)] : uas;
+    for (const ua of order) {
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+      try {
+        const res = await fetch(url, {
+          signal: ctrl.signal,
+          headers: { 'User-Agent': ua, Accept: 'application/json, text/plain, */*' },
+        });
+        clearTimeout(timer);
+        const text = await res.text();
+        if (res.ok && text.trim()) return { ok: true, text, ua };
+        if (text.includes('user_info')) return { ok: true, text, ua };
+      } catch {
+        clearTimeout(timer);
+      }
+    }
+    return { ok: false, text: '', ua: order[0] };
+  };
+
+  const uEnc = encodeURIComponent(username);
+  const pEnc = encodeURIComponent(password);
+  let activeServer = cleaned;
+  let winUa = uas[0];
+  let auth = null;
+
+  for (const cand of candidates) {
+    const authRes = await fetchWithUa(`${cand}/player_api.php?username=${uEnc}&password=${pEnc}`, undefined, 18000);
+    if (authRes.ok) {
+      const json = parseJsonLoose(authRes.text);
+      if (json && typeof json === 'object') {
+        auth = json;
+        activeServer = cand;
+        winUa = authRes.ua;
+        break;
+      }
+    }
+  }
+
+  if (!auth) {
+    return { ok: false, error: 'Unable to reach Xtream server. Check Server URL/port and internet connection.' };
+  }
+  if (auth.user_info && String(auth.user_info.auth ?? '1') === '0') {
+    return { ok: false, error: 'Invalid Xtream username or password.' };
+  }
+
+  const baseApi = `${activeServer}/player_api.php?username=${uEnc}&password=${pEnc}`;
+  const getJson = async (action, tMs = 45000) => {
+    const r = await fetchWithUa(`${baseApi}&action=${action}`, winUa, tMs);
+    return r.ok ? parseJsonLoose(r.text) : null;
+  };
+
+  const [liveCats, vodCats, serCats, liveRaw, vodRaw, serRaw] = await Promise.all([
+    getJson('get_live_categories', 20000),
+    getJson('get_vod_categories', 20000),
+    getJson('get_series_categories', 20000),
+    getJson('get_live_streams', 45000),
+    getJson('get_vod_streams', 45000),
+    getJson('get_series', 45000),
+  ]);
+
+  const toCatMap = (arr) => {
+    const m = new Map();
+    if (Array.isArray(arr)) {
+      for (const c of arr) {
+        if (c && c.category_id != null && c.category_name) {
+          m.set(String(c.category_id), String(c.category_name).trim());
+        }
+      }
+    }
+    return m;
+  };
+  const liveMap = toCatMap(liveCats);
+  const vodMap = toCatMap(vodCats);
+  const serMap = toCatMap(serCats);
+  const safeLogo = (v) => (typeof v === 'string' && /^https?:\/\//i.test(v.trim()) ? v.trim() : undefined);
+  const ext = format === 'ts' ? 'ts' : 'm3u8';
+
+  const live = Array.isArray(liveRaw)
+    ? liveRaw.slice(0, 6000).map((it, idx) => {
+        const sid = String(it?.stream_id ?? idx + 1).replace(/[^a-zA-Z0-9_-]/g, '');
+        const cid = it?.category_id != null ? String(it.category_id) : '0';
+        return {
+          id: `xt_live_${sid}`,
+          number: Number(it?.num) || idx + 1,
+          name: String(it?.name || `Live ${idx + 1}`).trim(),
+          categoryId: cid,
+          category: liveMap.get(cid) || 'Live TV',
+          logoUrl: safeLogo(it?.stream_icon),
+          streamUrl: `${activeServer}/live/${uEnc}/${pEnc}/${sid}.${ext}`,
+          fallbackUrl:
+            ext === 'ts'
+              ? `${activeServer}/live/${uEnc}/${pEnc}/${sid}.m3u8`
+              : `${activeServer}/live/${uEnc}/${pEnc}/${sid}.ts`,
+        };
+      })
+    : [];
+
+  const movies = Array.isArray(vodRaw)
+    ? vodRaw.slice(0, 3000).map((it, idx) => {
+        const sid = String(it?.stream_id ?? idx + 1).replace(/[^a-zA-Z0-9_-]/g, '');
+        const cid = it?.category_id != null ? String(it.category_id) : '0';
+        const cExt = typeof it?.container_extension === 'string' && /^[a-z0-9]{2,5}$/i.test(it.container_extension) ? it.container_extension : 'mp4';
+        return {
+          id: `xt_vod_${sid}`,
+          number: idx + 1,
+          name: String(it?.name || `Movie ${idx + 1}`).trim(),
+          categoryId: cid,
+          category: vodMap.get(cid) || 'Movies',
+          logoUrl: safeLogo(it?.stream_icon),
+          streamUrl: `${activeServer}/movie/${uEnc}/${pEnc}/${sid}.${cExt}`,
+          fallbackUrl: `${activeServer}/movie/${uEnc}/${pEnc}/${sid}.mp4`,
+          container: cExt,
+        };
+      })
+    : [];
+
+  const series = Array.isArray(serRaw)
+    ? serRaw.slice(0, 2000).map((it, idx) => {
+        const sid = String(it?.series_id ?? idx + 1).replace(/[^a-zA-Z0-9_-]/g, '');
+        const cid = it?.category_id != null ? String(it.category_id) : '0';
+        return {
+          id: `xt_ser_${sid}`,
+          seriesId: sid,
+          number: idx + 1,
+          name: String(it?.name || `Series ${idx + 1}`).trim(),
+          categoryId: cid,
+          category: serMap.get(cid) || 'Series',
+          logoUrl: safeLogo(it?.cover),
+          streamUrl: `${activeServer}/series/${uEnc}/${pEnc}/${sid}.${ext}`,
+        };
+      })
+    : [];
+
+  return {
+    ok: true,
+    accountInfo: {
+      status: String(auth.user_info?.status || 'Active'),
+      expDate: auth.user_info?.exp_date || null,
+      maxConnections: auth.user_info?.max_connections || null,
+      activeCons: auth.user_info?.active_cons || null,
+    },
+    totals: { live: live.length, movies: movies.length, series: series.length },
+    live,
+    movies,
+    series,
+  };
+});
+
 // Enable smooth Windows D3D11 / HEVC hardware GPU video decoding & high-throughput media playback
 app.commandLine.appendSwitch(
   'enable-features',

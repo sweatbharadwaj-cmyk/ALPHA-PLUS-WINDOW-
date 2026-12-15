@@ -30,6 +30,53 @@ export interface ShwettElectronBridge {
   clearCache?: () => Promise<boolean>;
   windowControl: (action: 'minimize' | 'maximize' | 'fullscreen' | 'close') => Promise<boolean>;
   openExternal?: (url: string) => Promise<boolean>;
+  connectXtream?: (payload: {
+    server: string;
+    username: string;
+    password: string;
+    format: 'm3u8' | 'ts';
+  }) => Promise<{
+    ok: boolean;
+    error?: string;
+    accountInfo?: {
+      status: string;
+      expDate: string | null;
+      maxConnections: string | number | null;
+      activeCons: string | number | null;
+    };
+    totals?: { live: number; movies: number; series: number };
+    live?: Array<{
+      id: string;
+      number: number;
+      name: string;
+      categoryId?: string;
+      category: string;
+      logoUrl?: string;
+      streamUrl: string;
+      fallbackUrl?: string;
+    }>;
+    movies?: Array<{
+      id: string;
+      number: number;
+      name: string;
+      categoryId?: string;
+      category: string;
+      logoUrl?: string;
+      streamUrl: string;
+      fallbackUrl?: string;
+      container?: string;
+    }>;
+    series?: Array<{
+      id: string;
+      seriesId?: string;
+      number: number;
+      name: string;
+      categoryId?: string;
+      category: string;
+      logoUrl?: string;
+      streamUrl: string;
+    }>;
+  }>;
 }
 
 /**

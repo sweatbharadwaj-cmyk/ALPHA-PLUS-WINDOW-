@@ -4342,22 +4342,58 @@ async function startServer() {
     | { ok: false; status: number; error: string }
   > => {
     const { rawServer, username, password, format, forceRefresh = false } = params;
-    let normalizedServer = rawServer
-      .replace(/\/player_api\.php.*$/i, '')
-      .replace(/\/get\.php.*$/i, '')
-      .replace(/\/+$/, '');
-    if (!/^https?:\/\//i.test(normalizedServer)) {
-      normalizedServer = `http://${normalizedServer}`;
+
+    // Sanitize common copy-paste artifacts (/player_api.php, /get.php, /portal.php, /xmltv.php, /c, query strings, trailing slashes)
+    const sanitizeServerBase = (input: string): string => {
+      let cleaned = input
+        .trim()
+        .replace(/\s+/g, '')
+        .replace(/[?#].*$/, '')
+        .replace(/\/(?:player_api|get|panel_api|portal|xmltv)\.php.*$/i, '')
+        .replace(/\/(?:c|stalker_portal|live|movie|series)\/?$/i, '')
+        .replace(/\/+$/, '');
+      if (!/^https?:\/\//i.test(cleaned)) {
+        cleaned = `http://${cleaned}`;
+      }
+      return cleaned;
+    };
+
+    const primaryServer = sanitizeServerBase(rawServer);
+    const primaryCheck = await validateRadioUpstreamUrl(primaryServer);
+    if (!primaryCheck.ok) {
+      return { ok: false, status: primaryCheck.status, error: primaryCheck.error };
     }
 
-    const serverCheck = await validateRadioUpstreamUrl(normalizedServer);
-    if (!serverCheck.ok) {
-      return { ok: false, status: serverCheck.status, error: serverCheck.error };
-    }
+    // Build ordered safe protocol candidates (e.g. if user entered https://host:8080 but panel speaks http://, or vice-versa)
+    const buildServerCandidates = (base: string): string[] => {
+      const list: string[] = [base];
+      try {
+        const u = new URL(base);
+        const pathTrimmed = u.pathname.replace(/\/+$/, '');
+        if (u.protocol === 'http:') {
+          if (!u.port || u.port === '80' || u.port === '443') {
+            list.push(`https://${u.hostname}${pathTrimmed}`);
+          } else {
+            list.push(`https://${u.host}${pathTrimmed}`);
+          }
+        } else if (u.protocol === 'https:') {
+          if (!u.port || u.port === '443' || u.port === '80') {
+            list.push(`http://${u.hostname}${pathTrimmed}`);
+          } else {
+            list.push(`http://${u.host}${pathTrimmed}`);
+          }
+        }
+      } catch {
+        // primary already validated
+      }
+      return Array.from(new Set(list));
+    };
+
+    const serverCandidates = buildServerCandidates(primaryServer);
 
     const catalogKey = crypto
       .createHash('sha256')
-      .update(`${normalizedServer}|${username}|${password}|${format}`)
+      .update(`${primaryServer}|${username}|${password}|${format}`)
       .digest('hex')
       .slice(0, 32);
 
@@ -4366,34 +4402,181 @@ async function startServer() {
       return { ok: true, portal: existing };
     }
 
-    const baseApi = `${normalizedServer}/player_api.php?username=${encodeURIComponent(
-      username
-    )}&password=${encodeURIComponent(password)}`;
-
-    const fetchXtreamJson = async (
-      url: string,
-      timeoutMs = 45000,
-      maxBytes = 140 * 1024 * 1024
-    ): Promise<unknown> => {
-      const ctrl = new AbortController();
-      const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+    // Parse Xtream JSON resiliently even when panels emit UTF-8 BOM or PHP warnings before '{' or '['
+    const safeParseXtreamJson = (rawText: string): unknown => {
+      const trimmed = rawText.replace(/^\uFEFF+/, '').trim();
+      if (!trimmed) return null;
       try {
-        const fetched = await fetchRadioUpstreamWithSafeRedirects(
-          url,
-          ctrl.signal,
-          'application/json, text/plain, */*',
-          undefined,
-          SAFE_IPTV_USER_AGENTS.implayer
-        );
-        clearTimeout(timer);
-        if (!fetched.ok || !fetched.response.ok) return null;
-        const text = await readResponseTextCapped(fetched.response, maxBytes);
-        if (!text) return null;
-        return JSON.parse(text);
+        return JSON.parse(trimmed);
       } catch {
-        clearTimeout(timer);
+        const firstObj = trimmed.indexOf('{');
+        const firstArr = trimmed.indexOf('[');
+        const startIdx =
+          firstObj === -1
+            ? firstArr
+            : firstArr === -1
+            ? firstObj
+            : Math.min(firstObj, firstArr);
+        if (startIdx >= 0) {
+          const openCh = trimmed[startIdx];
+          const closeCh = openCh === '[' ? ']' : '}';
+          const endIdx = trimmed.lastIndexOf(closeCh);
+          if (endIdx > startIdx) {
+            try {
+              return JSON.parse(trimmed.slice(startIdx, endIdx + 1));
+            } catch {
+              return null;
+            }
+          }
+        }
         return null;
       }
+    };
+
+    // Dedicated clean API fetcher (NO Shoutcast Icy-MetaData / HTTP/2-hostile Connection headers!)
+    const XTREAM_API_UAS = [
+      SAFE_IPTV_USER_AGENTS.smarters,
+      SAFE_IPTV_USER_AGENTS.chrome,
+      SAFE_IPTV_USER_AGENTS.implayer_pro,
+      'VLC/3.0.20 LibVLC/3.0.20',
+      SAFE_IPTV_USER_AGENTS.implayer,
+    ];
+
+    const fetchXtreamTextClean = async (
+      url: string,
+      timeoutMs: number,
+      maxBytes: number,
+      preferredUa?: string
+    ): Promise<{
+      ok: boolean;
+      status: number;
+      text: string;
+      usedUa: string;
+      finalUrl: string;
+      failureKind?: 'timeout' | 'tls' | 'network' | 'blocked' | 'http';
+    }> => {
+      const uaOrder = preferredUa
+        ? [preferredUa, ...XTREAM_API_UAS.filter((u) => u !== preferredUa)]
+        : XTREAM_API_UAS;
+
+      let lastStatus = 0;
+      let lastFailure: 'timeout' | 'tls' | 'network' | 'blocked' | 'http' = 'network';
+      let lastUrl = url;
+      let lastUa = uaOrder[0];
+
+      for (let uaIdx = 0; uaIdx < uaOrder.length; uaIdx++) {
+        const ua = uaOrder[uaIdx];
+        lastUa = ua;
+        const ctrl = new AbortController();
+        const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+        try {
+          let currentUrl = url;
+          let cookieJar = '';
+          let response: globalThis.Response | null = null;
+
+          for (let hop = 0; hop <= 6; hop++) {
+            const hopCheck = await validateRadioUpstreamUrl(currentUrl);
+            if (!hopCheck.ok) {
+              clearTimeout(timer);
+              return {
+                ok: false,
+                status: hopCheck.status,
+                text: '',
+                usedUa: ua,
+                finalUrl: currentUrl,
+                failureKind: 'blocked',
+              };
+            }
+            const headers: Record<string, string> = {
+              'User-Agent': ua,
+              Accept: 'application/json, text/plain, */*',
+              'Accept-Language': 'en-US,en;q=0.9',
+              ...(cookieJar ? { Cookie: cookieJar } : {}),
+            };
+            response = await fetch(hopCheck.url.toString(), {
+              signal: ctrl.signal,
+              redirect: 'manual',
+              headers,
+            });
+            lastUrl = hopCheck.url.toString();
+
+            const nextCookie = extractSetCookieHeader(response.headers);
+            if (nextCookie) {
+              cookieJar = cookieJar ? `${cookieJar}; ${nextCookie}` : nextCookie;
+            }
+
+            if (response.status >= 300 && response.status < 400) {
+              const loc = response.headers.get('location');
+              try {
+                await response.body?.cancel();
+              } catch {
+                // ignore
+              }
+              if (!loc) break;
+              currentUrl = new URL(loc, hopCheck.url).toString();
+              continue;
+            }
+            break;
+          }
+
+          clearTimeout(timer);
+          if (!response) continue;
+
+          lastStatus = response.status;
+          const text = (await readResponseTextCapped(response, maxBytes)) || '';
+
+          if (response.ok && text.trim().length > 0) {
+            return { ok: true, status: response.status, text, usedUa: ua, finalUrl: lastUrl };
+          }
+
+          // Many Xtream panels return HTTP 401/403/404 with JSON {"user_info":{"auth":0}} for wrong credentials!
+          if (text.includes('user_info')) {
+            return { ok: true, status: response.status, text, usedUa: ua, finalUrl: lastUrl };
+          }
+
+          // Retry with next UA if server rejected this User-Agent (403/406/429/502/503/520-526)
+          if (
+            response.status === 401 ||
+            response.status === 403 ||
+            response.status === 406 ||
+            response.status === 429 ||
+            response.status >= 500
+          ) {
+            lastFailure = response.status === 403 || response.status === 406 ? 'blocked' : 'http';
+            continue;
+          }
+
+          lastFailure = 'http';
+          return { ok: false, status: response.status, text, usedUa: ua, finalUrl: lastUrl, failureKind: 'http' };
+        } catch (err) {
+          clearTimeout(timer);
+          const msg = err instanceof Error ? `${err.name} ${err.message}`.toLowerCase() : '';
+          if (msg.includes('abort') || msg.includes('timeout')) {
+            lastFailure = 'timeout';
+            // Don't burn 5x timeouts on the same dead host/protocol
+            break;
+          }
+          if (msg.includes('ssl') || msg.includes('tls') || msg.includes('cert') || msg.includes('eproto')) {
+            lastFailure = 'tls';
+            // Protocol TLS mismatch -> immediately break to try http:// sibling!
+            break;
+          }
+          lastFailure = 'network';
+          // Immediate connection reset/refused -> break to try sibling protocol
+          if (msg.includes('econnrefused') || msg.includes('enotfound') || msg.includes('ehostunreach')) {
+            break;
+          }
+        }
+      }
+
+      return {
+        ok: false,
+        status: lastStatus,
+        text: '',
+        usedUa: lastUa,
+        finalUrl: lastUrl,
+        failureKind: lastFailure,
+      };
     };
 
     const buildCategoryList = (raw: unknown): { map: Map<string, string>; order: string[] } => {
@@ -4414,7 +4597,7 @@ async function startServer() {
       return { map, order };
     };
 
-    const authPayload = (await fetchXtreamJson(baseApi, 15000, 2 * 1024 * 1024)) as {
+    type XtreamAuthPayload = {
       user_info?: {
         auth?: number | string;
         status?: string;
@@ -4422,11 +4605,166 @@ async function startServer() {
         active_cons?: string | number;
         max_connections?: string | number;
       };
-    } | null;
+      server_info?: {
+        url?: string;
+        port?: string | number;
+        https_port?: string | number;
+        server_protocol?: string;
+      };
+    };
 
-    if (!authPayload) {
-      return { ok: false, status: 502, error: 'Unable to reach Xtream server. Check Server URL and try again.' };
+    let normalizedServer = primaryServer;
+    let winningUa = SAFE_IPTV_USER_AGENTS.smarters;
+    let authPayload: XtreamAuthPayload | null = null;
+    let lastFailureKind: 'timeout' | 'tls' | 'network' | 'blocked' | 'http' = 'network';
+    let lastHttpStatus = 0;
+
+    for (const candidate of serverCandidates) {
+      const candCheck = await validateRadioUpstreamUrl(candidate);
+      if (!candCheck.ok) continue;
+
+      const candidateApi = `${candidate}/player_api.php?username=${encodeURIComponent(
+        username
+      )}&password=${encodeURIComponent(password)}`;
+
+      const authRes = await fetchXtreamTextClean(candidateApi, 20000, 2 * 1024 * 1024);
+      if (authRes.ok) {
+        const parsed = safeParseXtreamJson(authRes.text) as XtreamAuthPayload | null;
+        if (parsed && typeof parsed === 'object') {
+          authPayload = parsed;
+          normalizedServer = candidate;
+          winningUa = authRes.usedUa;
+          // If server redirected player_api.php to another valid host/protocol, preserve that working origin!
+          try {
+            const finalU = new URL(authRes.finalUrl);
+            if (/\/player_api\.php$/i.test(finalU.pathname)) {
+              const redirectedBase = `${finalU.protocol}//${finalU.host}${finalU.pathname.replace(/\/player_api\.php$/i, '')}`.replace(/\/+$/, '');
+              const redirCheck = await validateRadioUpstreamUrl(redirectedBase);
+              if (redirCheck.ok) {
+                normalizedServer = redirectedBase;
+              }
+            }
+          } catch {
+            // keep candidate
+          }
+          break;
+        }
+      }
+      lastFailureKind = authRes.failureKind || lastFailureKind;
+      if (authRes.status) lastHttpStatus = authRes.status;
     }
+
+    // Fallback: Some IPTV providers disable player_api.php but allow /get.php M3U playlist with the same credentials!
+    if (!authPayload) {
+      const extFallback = format === 'ts' ? 'ts' : 'm3u8';
+      for (const candidate of serverCandidates) {
+        const candCheck = await validateRadioUpstreamUrl(candidate);
+        if (!candCheck.ok) continue;
+        const m3uUrl = `${candidate}/get.php?username=${encodeURIComponent(
+          username
+        )}&password=${encodeURIComponent(password)}&type=m3u_plus&output=${extFallback}`;
+        const m3uRes = await fetchXtreamTextClean(m3uUrl, 22000, 35 * 1024 * 1024);
+        if (m3uRes.ok && /#EXTINF:/i.test(m3uRes.text)) {
+          const lines = m3uRes.text.split(/\r?\n/);
+          const liveFallback: CachedXtreamItem[] = [];
+          const moviesFallback: CachedXtreamItem[] = [];
+          const seriesFallback: CachedXtreamItem[] = [];
+          const liveCatMap = new Map<string, string>();
+          const vodCatMap = new Map<string, string>();
+          const serCatMap = new Map<string, string>();
+          const liveCatOrder: string[] = [];
+          const vodCatOrder: string[] = [];
+          const serCatOrder: string[] = [];
+
+          let curName = '';
+          let curGroup = 'Live TV';
+          let curLogo: string | undefined;
+
+          for (let i = 0; i < lines.length; i++) {
+            const line = lines[i].trim();
+            if (!line) continue;
+            if (line.startsWith('#EXTINF')) {
+              const grpMatch = line.match(/group-title="([^"]*)"/i);
+              const logoMatch = line.match(/tvg-logo="([^"]*)"/i);
+              const commaIdx = line.lastIndexOf(',');
+              curGroup = (grpMatch?.[1] || 'Live TV').trim() || 'Live TV';
+              const logoRaw = logoMatch?.[1]?.trim();
+              curLogo = logoRaw && /^https?:\/\//i.test(logoRaw) ? logoRaw : undefined;
+              curName = (commaIdx >= 0 ? line.slice(commaIdx + 1) : '').trim() || `Channel ${i + 1}`;
+            } else if (/^https?:\/\//i.test(line)) {
+              const isMovie = /\/movie\//i.test(line);
+              const isSeries = /\/series\//i.test(line);
+              const catId = curGroup.toLowerCase().replace(/[^a-z0-9]+/g, '_').slice(0, 40) || 'general';
+              const targetItem: CachedXtreamItem = {
+                id: `xt_m3u_${isMovie ? 'vod' : isSeries ? 'ser' : 'live'}_${i}`,
+                number: (isMovie ? moviesFallback.length : isSeries ? seriesFallback.length : liveFallback.length) + 1,
+                name: curName || `Stream ${i}`,
+                nameLower: (curName || `Stream ${i}`).toLowerCase(),
+                categoryId: catId,
+                category: curGroup,
+                categoryLower: curGroup.toLowerCase(),
+                logoUrl: curLogo,
+                streamUrl: line,
+                mediaKind: isMovie ? 'movie' : isSeries ? 'series' : 'live',
+              };
+              if (isMovie) {
+                if (!vodCatMap.has(catId)) { vodCatMap.set(catId, curGroup); vodCatOrder.push(catId); }
+                moviesFallback.push(targetItem);
+              } else if (isSeries) {
+                if (!serCatMap.has(catId)) { serCatMap.set(catId, curGroup); serCatOrder.push(catId); }
+                seriesFallback.push(targetItem);
+              } else {
+                if (!liveCatMap.has(catId)) { liveCatMap.set(catId, curGroup); liveCatOrder.push(catId); }
+                liveFallback.push(targetItem);
+              }
+              curName = '';
+              curLogo = undefined;
+            }
+          }
+
+          if (liveFallback.length + moviesFallback.length + seriesFallback.length > 0) {
+            const countCats = (items: CachedXtreamItem[], order: string[], map: Map<string, string>) => {
+              const cMap = new Map<string, number>();
+              for (const it of items) cMap.set(it.categoryId, (cMap.get(it.categoryId) || 0) + 1);
+              return order
+                .filter((id) => (cMap.get(id) || 0) > 0)
+                .map((id) => ({ id, name: map.get(id) || id, count: cMap.get(id) || 0 }));
+            };
+            const portal: CachedXtreamPortal = {
+              key: catalogKey,
+              createdAt: Date.now(),
+              accountInfo: { status: 'Active', expDate: null, maxConnections: null, activeCons: null },
+              live: liveFallback,
+              movies: moviesFallback,
+              series: seriesFallback,
+              categories: {
+                live: countCats(liveFallback, liveCatOrder, liveCatMap),
+                movies: countCats(moviesFallback, vodCatOrder, vodCatMap),
+                series: countCats(seriesFallback, serCatOrder, serCatMap),
+              },
+            };
+            if (xtreamCatalogCache.size >= MAX_CACHED_XTREAM_PORTALS) {
+              const oldestKey = xtreamCatalogCache.keys().next().value;
+              if (oldestKey) xtreamCatalogCache.delete(oldestKey);
+            }
+            xtreamCatalogCache.set(catalogKey, portal);
+            return { ok: true, portal };
+          }
+        }
+      }
+
+      const diagnostic =
+        lastFailureKind === 'timeout'
+          ? 'Xtream server timed out. Check Server URL/port or your provider may block cloud IPs (try M3U or Windows desktop app).'
+          : lastFailureKind === 'blocked' || lastHttpStatus === 403
+          ? 'Xtream server blocked this cloud request (HTTP 403). Your IPTV provider may restrict cloud server IPs — try on the Windows desktop app or import your M3U file.'
+          : lastHttpStatus === 404
+          ? 'Xtream API endpoint (/player_api.php) returned 404. Verify your Server URL (e.g. http://host:port).'
+          : 'Unable to reach Xtream server. Check Server URL/port (http:// vs https://) and try again.';
+
+      return { ok: false, status: 502, error: diagnostic };
+    }
+
     if (authPayload.user_info && String(authPayload.user_info.auth ?? '1') === '0') {
       return { ok: false, status: 401, error: 'Invalid Xtream username or password.' };
     }
@@ -4439,14 +4777,28 @@ async function startServer() {
       };
     }
 
+    const baseApi = `${normalizedServer}/player_api.php?username=${encodeURIComponent(
+      username
+    )}&password=${encodeURIComponent(password)}`;
+
+    const fetchXtreamJson = async (
+      url: string,
+      timeoutMs = 45000,
+      maxBytes = 140 * 1024 * 1024
+    ): Promise<unknown> => {
+      const res = await fetchXtreamTextClean(url, timeoutMs, maxBytes, winningUa);
+      if (!res.ok) return null;
+      return safeParseXtreamJson(res.text);
+    };
+
     // Fetch ALL Live, ALL Movies (VOD, 66K+ / 30MB+), and ALL Series (18K+) in parallel with generous 140MB caps!
     const [liveCatsRaw, vodCatsRaw, seriesCatsRaw, liveRaw, vodRaw, seriesRaw] = await Promise.all([
-      fetchXtreamJson(`${baseApi}&action=get_live_categories`, 18000, 8 * 1024 * 1024),
-      fetchXtreamJson(`${baseApi}&action=get_vod_categories`, 18000, 8 * 1024 * 1024),
-      fetchXtreamJson(`${baseApi}&action=get_series_categories`, 18000, 8 * 1024 * 1024),
-      fetchXtreamJson(`${baseApi}&action=get_live_streams`, 45000, 140 * 1024 * 1024),
-      fetchXtreamJson(`${baseApi}&action=get_vod_streams`, 45000, 140 * 1024 * 1024),
-      fetchXtreamJson(`${baseApi}&action=get_series`, 45000, 140 * 1024 * 1024),
+      fetchXtreamJson(`${baseApi}&action=get_live_categories`, 22000, 8 * 1024 * 1024),
+      fetchXtreamJson(`${baseApi}&action=get_vod_categories`, 22000, 8 * 1024 * 1024),
+      fetchXtreamJson(`${baseApi}&action=get_series_categories`, 22000, 8 * 1024 * 1024),
+      fetchXtreamJson(`${baseApi}&action=get_live_streams`, 50000, 140 * 1024 * 1024),
+      fetchXtreamJson(`${baseApi}&action=get_vod_streams`, 50000, 140 * 1024 * 1024),
+      fetchXtreamJson(`${baseApi}&action=get_series`, 50000, 140 * 1024 * 1024),
     ]);
 
     const liveCatMeta = buildCategoryList(liveCatsRaw);

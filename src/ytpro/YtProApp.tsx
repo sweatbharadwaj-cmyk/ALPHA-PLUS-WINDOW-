@@ -15,7 +15,6 @@ import {
   Laugh,
   Loader2,
   Mic,
-  Monitor,
   Music,
   Newspaper,
   Pause,
@@ -23,8 +22,6 @@ import {
   Radio,
   RefreshCw,
   Rocket,
-  Search,
-  Settings,
   SkipForward,
   Smartphone,
   Sparkles,
@@ -682,12 +679,27 @@ export default function YtProApp({
     }
   }, [showAppToast]);
 
-  // Brief 2.8s launch peek for Butterfly Bottom 3D Crystal Dock, then strictly scroll / bottom-edge reveal
+  const dockHoveredRef = useRef(false);
+
+  const scheduleDockHide = useCallback((delayMs = 2400) => {
+    if (scrollHideTimerRef.current) window.clearTimeout(scrollHideTimerRef.current);
+    scrollHideTimerRef.current = window.setTimeout(() => {
+      if (!dockHoveredRef.current) {
+        setNavVisible(false);
+      }
+    }, delayMs);
+  }, []);
+
+  // Brief 2.4s launch peek on feed (never during video watch), then strictly scroll / bottom-edge reveal
   useEffect(() => {
+    if (activeView === 'watch' && !videoMinimized) {
+      setNavVisible(false);
+      return;
+    }
     setNavVisible(true);
     const introTimer = window.setTimeout(() => {
-      setNavVisible(false);
-    }, 2800);
+      if (!dockHoveredRef.current) setNavVisible(false);
+    }, 2400);
     return () => window.clearTimeout(introTimer);
   }, []);
 
@@ -697,25 +709,20 @@ export default function YtProApp({
       setNavVisible(false);
       return;
     }
-    if (inActiveWatch && window.scrollY < 140) {
+    // Immediately tuck away when entering video playback so the player stays unobstructed
+    if (inActiveWatch) {
       setNavVisible(false);
     }
 
     const revealTemporarily = () => {
-      if (activeView === 'watch' && !videoMinimized && window.scrollY < 140) {
-        setNavVisible(false);
-        return;
-      }
+      if (isVideoFullscreen) return;
       setNavVisible(true);
-      if (scrollHideTimerRef.current) window.clearTimeout(scrollHideTimerRef.current);
-      scrollHideTimerRef.current = window.setTimeout(() => {
-        setNavVisible(false);
-      }, 2400);
+      scheduleDockHide(2400);
     };
 
     const handlePointerMove = (e: PointerEvent) => {
-      if (activeView === 'watch' && !videoMinimized && window.scrollY < 140) return;
-      if (e.pointerType === 'mouse' && window.innerHeight - e.clientY < 110) {
+      if (isVideoFullscreen) return;
+      if (e.pointerType === 'mouse' && window.innerHeight - e.clientY < 96) {
         revealTemporarily();
       }
     };
@@ -731,7 +738,7 @@ export default function YtProApp({
       window.removeEventListener('pointermove', handlePointerMove);
       if (scrollHideTimerRef.current) window.clearTimeout(scrollHideTimerRef.current);
     };
-  }, [isVideoFullscreen, activeView, videoMinimized]);
+  }, [isVideoFullscreen, activeView, videoMinimized, scheduleDockHide]);
 
   const affinityQueryKey = useMemo(
     () => getTopAffinityQueries(interestProfile, 4).join('|'),
@@ -2310,8 +2317,8 @@ export default function YtProApp({
         </div>
       )}
 
-      {/* NON-STICKY ULTRA-CLEAN HEADER — SCROLLS AWAY CLEANLY SO PREMIUM+ NEVER OVERLAPS VIDEOS OR UP NEXT! */}
-      {!isVideoFullscreen && !(activeView === 'watch' && !videoMinimized) && (
+      {/* NON-STICKY ULTRA-CLEAN HEADER — PURE BRAND LOGO ONLY (ALL ACTIONS LIVE IN U SETTINGS & SCROLL DOCK) */}
+      {!isVideoFullscreen && activeView !== 'radio' && !(activeView === 'watch' && !videoMinimized) && (
         <header className="relative z-20 pt-safe pb-1 px-3 sm:px-5 landscape:px-5 flex items-center justify-between gap-3 w-full max-w-[1680px] mx-auto">
           <button
             type="button"
@@ -2330,148 +2337,12 @@ export default function YtProApp({
             <BrandLogo />
           </button>
 
-          <div className="flex items-center gap-2">
-            {!isOnline && (
-              <span className="inline-flex items-center gap-1 text-[11px] font-extrabold text-amber-900">
-                <WifiOff className="w-3.5 h-3.5" />
-                <span>Offline</span>
-              </span>
-            )}
-
-            {/* Visible Real Google Sign-In / Signed-In Account Round Crystal Orb */}
-            {activeView !== 'radio' &&
-              (account ? (
-                <button
-                  type="button"
-                  data-testid="yttv-google-signin-btn"
-                  onClick={() => openHub('account')}
-                  aria-label={`Account: ${account.name}`}
-                  className="w-9 h-9 rounded-full crystal-orb-active text-[#0F172A] flex items-center justify-center cursor-pointer shrink-0 active:scale-95 overflow-hidden"
-                  title={`Signed in as ${account.name} (${account.email})`}
-                >
-                  {account.photoURL ? (
-                    <img
-                      src={account.photoURL}
-                      alt={account.name}
-                      referrerPolicy="no-referrer"
-                      className="w-7 h-7 rounded-full object-cover border border-white/90"
-                    />
-                  ) : (
-                    <span className="w-7 h-7 rounded-full bg-amber-600 text-white flex items-center justify-center text-xs font-black">
-                      {account.name.slice(0, 1).toUpperCase()}
-                    </span>
-                  )}
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  data-testid="yttv-google-signin-btn"
-                  onClick={handleSignInGoogle}
-                  disabled={authLoading}
-                  aria-label="Sign in with Google"
-                  className="w-9 h-9 rounded-full crystal-orb text-[#0F172A] flex items-center justify-center cursor-pointer shrink-0 active:scale-95 disabled:opacity-60"
-                  title="Sign in with your real Google / YouTube account"
-                >
-                  {authLoading ? (
-                    <Loader2 className="w-4 h-4 animate-spin text-amber-700" />
-                  ) : (
-                    <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
-                      <path
-                        fill="#4285F4"
-                        d="M23.49 12.27c0-.79-.07-1.54-.2-2.27H12v4.3h6.45a5.52 5.52 0 0 1-2.4 3.62v3h3.88c2.27-2.09 3.56-5.17 3.56-8.65z"
-                      />
-                      <path
-                        fill="#34A853"
-                        d="M12 24c3.24 0 5.95-1.07 7.93-2.91l-3.88-3c-1.07.72-2.45 1.15-4.05 1.15-3.12 0-5.76-2.11-6.7-4.94H1.3v3.09A12 12 0 0 0 12 24z"
-                      />
-                      <path
-                        fill="#FBBC05"
-                        d="M5.3 14.3a7.18 7.18 0 0 1 0-4.6V6.61H1.3a12 12 0 0 0 0 10.78l4-3.09z"
-                      />
-                      <path
-                        fill="#EA4335"
-                        d="M12 4.76c1.76 0 3.34.61 4.58 1.8l3.44-3.44C17.95 1.19 15.24 0 12 0A12 12 0 0 0 1.3 6.61l4 3.09c.94-2.83 3.58-4.94 6.7-4.94z"
-                      />
-                    </svg>
-                  )}
-                </button>
-              ))}
-
-            {/* Quick 360° Round Crystal Orbs: YouTube Feed · YT Music · Official Web App · Google Sign-In · Home */}
-            <button
-              type="button"
-              data-testid="yttv-tab-youtube"
-              onClick={() => {
-                if (activeVideo && activeView === 'watch') setVideoMinimized(true);
-                setActiveView('home');
-                setSelectedCategory('For You');
-              }}
-              aria-label="YouTube For You"
-              title="YouTube · For You"
-              className={`w-9 h-9 rounded-full flex items-center justify-center cursor-pointer shrink-0 active:scale-95 transition ${
-                activeView === 'home'
-                  ? 'crystal-orb-active text-white'
-                  : 'crystal-orb text-white/90'
-              }`}
-            >
-              <Play className="w-4 h-4 fill-current" />
-            </button>
-
-            <button
-              type="button"
-              data-testid="yttv-tab-music"
-              onClick={() => {
-                if (activeVideo && activeView === 'watch') setVideoMinimized(true);
-                setActiveView('music');
-              }}
-              aria-label="YouTube Music"
-              title="YouTube Music"
-              className={`w-9 h-9 rounded-full flex items-center justify-center cursor-pointer shrink-0 active:scale-95 transition ${
-                activeView === 'music'
-                  ? 'crystal-orb-active text-white'
-                  : 'crystal-orb text-white/90'
-              }`}
-            >
-              <Music className="w-4 h-4" />
-            </button>
-
-            <button
-              type="button"
-              data-testid="yttv-open-native-web"
-              onClick={() => setNativeWebApp(activeView === 'music' ? 'ytmusic' : 'youtube')}
-              aria-label="Open Official YouTube Web App Inside"
-              title="Open Official YouTube / YT Music Web App Inside"
-              className="crystal-orb w-9 h-9 rounded-full flex items-center justify-center text-white/90 cursor-pointer shrink-0 active:scale-95"
-            >
-              <Monitor className="w-4 h-4" />
-            </button>
-
-            {onOpenSettings && (
-              <button
-                type="button"
-                data-testid="yttv-settings-orb"
-                onClick={onOpenSettings}
-                aria-label="Open Crystal Theme & Settings"
-                title="Crystal Theme & Settings"
-                className="crystal-orb w-9 h-9 rounded-full flex items-center justify-center text-white cursor-pointer shrink-0 active:scale-95"
-              >
-                <Settings className="w-4 h-4" />
-              </button>
-            )}
-
-            {onBackHome && (
-              <button
-                type="button"
-                data-testid="yttv-home-btn"
-                onClick={onBackHome}
-                aria-label="Back to S.TV+ Home"
-                title="Back to S.TV+ Home"
-                className="crystal-orb w-9 h-9 rounded-full flex items-center justify-center text-white cursor-pointer shrink-0"
-              >
-                <Home className="w-4 h-4" />
-              </button>
-            )}
-          </div>
+          {!isOnline && (
+            <span className="inline-flex items-center gap-1 text-[11px] font-extrabold text-amber-200">
+              <WifiOff className="w-3.5 h-3.5" />
+              <span>Offline</span>
+            </span>
+          )}
         </header>
       )}
 
@@ -3105,17 +2976,32 @@ export default function YtProApp({
           </div>
         )}
 
-      {/* FLUSH BOTTOM ULTRA-POLISHED 3D CRYSTAL DOCK + TRANSLUCENT SEARCH BAR */}
-      {!isVideoFullscreen && !(activeView === 'watch' && !videoMinimized) && (
+      {/* SCROLL-ONLY AUTO-HIDING 4-BUTTON FLOATING CRYSTAL DOCK (YouTube · YT Music · Home · You)
+          Hidden automatically while watching videos or idle; glides up only on scroll/swipe/bottom-edge! */}
+      {!isVideoFullscreen && activeView !== 'radio' && (
         <nav
           data-testid="yttv-bottom-crystal-dock"
-          className="fixed bottom-1.5 sm:bottom-2 left-1/2 -translate-x-1/2 z-30 max-w-[calc(100vw-16px)] transition-all duration-300"
-          aria-label="YouTube Crystal Dock"
+          aria-label="YouTube Floating Navigation Wheel"
+          aria-hidden={!navVisible}
+          onPointerEnter={() => {
+            dockHoveredRef.current = true;
+            if (scrollHideTimerRef.current) window.clearTimeout(scrollHideTimerRef.current);
+          }}
+          onPointerLeave={() => {
+            dockHoveredRef.current = false;
+            scheduleDockHide(1800);
+          }}
+          className={`fixed bottom-3 sm:bottom-4 left-1/2 -translate-x-1/2 z-[65] transition-all duration-300 ease-out ${
+            navVisible
+              ? 'opacity-100 translate-y-0 scale-100 pointer-events-auto'
+              : 'opacity-0 translate-y-14 scale-90 pointer-events-none'
+          }`}
         >
-          <div className="yt-flush-dock rounded-full px-2 sm:px-2.5 py-1.5 flex items-center gap-1.5 sm:gap-2">
-            {/* 1. Home (YouTube) */}
+          <div className="yt-flush-dock rounded-full px-3 sm:px-3.5 py-2 flex items-center gap-2.5 sm:gap-3.5 shadow-[0_18px_42px_-12px_rgba(0,0,0,0.72)] border border-amber-200/35">
+            {/* 1. YouTube */}
             <button
               type="button"
+              data-testid="yttv-dock-youtube"
               onClick={() => {
                 if (activeVideo && activeView === 'watch') setVideoMinimized(true);
                 if (activeView === 'home' && videoSearchQuery) {
@@ -3127,129 +3013,97 @@ export default function YtProApp({
                 setActiveView('home');
                 window.scrollTo({ top: 0, behavior: 'smooth' });
               }}
-              aria-label="Home"
-              title="Home · YouTube"
-              className={`w-10 h-10 sm:w-11 sm:h-11 rounded-full flex items-center justify-center cursor-pointer shrink-0 ${
-                activeView === 'home' || activeView === 'watch'
-                  ? 'crystal-orb-active text-white'
-                  : 'crystal-orb text-white/90'
-              }`}
+              aria-label="YouTube"
+              title="YouTube Feed"
+              className="group flex flex-col items-center gap-0.5 cursor-pointer shrink-0 focus:outline-none"
             >
-              <Home className="w-[18px] h-[18px] sm:w-5 sm:h-5" />
+              <span
+                className={`w-11 h-11 sm:w-12 sm:h-12 rounded-full flex items-center justify-center transition-transform active:scale-95 ${
+                  activeView === 'home' || activeView === 'watch'
+                    ? 'crystal-orb-active text-white ring-1 ring-amber-200/60'
+                    : 'crystal-orb text-white/90'
+                }`}
+              >
+                <Play className="w-5 h-5 fill-current text-rose-400" />
+              </span>
+              <span className="text-[9.5px] font-extrabold tracking-wide text-white/95 drop-shadow-[0_1px_4px_rgba(0,0,0,0.85)]">
+                YouTube
+              </span>
             </button>
 
             {/* 2. YT Music */}
             <button
               type="button"
+              data-testid="yttv-dock-music"
               onClick={() => {
                 if (activeVideo && activeView === 'watch') setVideoMinimized(true);
                 setActiveView('music');
                 window.scrollTo({ top: 0, behavior: 'smooth' });
               }}
               aria-label="YT Music"
-              title="YT Music · Kuku FM · Spotify · JioSaavn · Gaana"
-              className={`w-10 h-10 sm:w-11 sm:h-11 rounded-full flex items-center justify-center cursor-pointer shrink-0 ${
-                activeView === 'music'
-                  ? 'crystal-orb-active text-white'
-                  : 'crystal-orb text-white/90'
-              }`}
+              title="YouTube Music"
+              className="group flex flex-col items-center gap-0.5 cursor-pointer shrink-0 focus:outline-none"
             >
-              <Music className="w-[18px] h-[18px] sm:w-5 sm:h-5" />
-            </button>
-
-            {/* 3. Live Radio FM */}
-            <button
-              type="button"
-              onClick={() => {
-                if (activeVideo && activeView === 'watch') setVideoMinimized(true);
-                setActiveView('radio');
-                window.scrollTo({ top: 0, behavior: 'smooth' });
-              }}
-              aria-label="Radio FM"
-              title="Live Indian & Global Radio FM"
-              className={`w-10 h-10 sm:w-11 sm:h-11 rounded-full flex items-center justify-center cursor-pointer shrink-0 ${
-                activeView === 'radio'
-                  ? 'crystal-orb-active text-white'
-                  : 'crystal-orb text-white/90'
-              }`}
-            >
-              <Radio
-                className={`w-[18px] h-[18px] sm:w-5 sm:h-5 ${
-                  radioPlayer.isPlaying ? 'text-rose-400' : ''
+              <span
+                className={`w-11 h-11 sm:w-12 sm:h-12 rounded-full flex items-center justify-center transition-transform active:scale-95 ${
+                  activeView === 'music'
+                    ? 'crystal-orb-active text-white ring-1 ring-amber-200/60'
+                    : 'crystal-orb text-white/90'
                 }`}
-              />
-            </button>
-
-            {/* 4. Translucent Pure Clear Crystal Search Bar Pill */}
-            <button
-              type="button"
-              data-testid="yttv-dock-search-bar"
-              onClick={handleOpenSearch}
-              aria-label="Search YouTube, Music & Radio"
-              title="Search YouTube, Music & Radio"
-              className={`h-10 sm:h-11 px-3.5 sm:px-4 rounded-full flex items-center gap-2 cursor-pointer transition-all shrink-0 ${
-                searchOpen
-                  ? 'polish-3d-pill-active text-white'
-                  : 'polish-3d-pill text-white/95'
-              }`}
-            >
-              <Search className="w-4 h-4 shrink-0" />
-              <span className="text-xs font-extrabold tracking-wide whitespace-nowrap max-w-[110px] sm:max-w-[190px] truncate">
-                {videoSearchQuery || musicSearchQuery || radioSearchQuery || 'Search YouTube…'}
+              >
+                <Music className="w-5 h-5" />
+              </span>
+              <span className="text-[9.5px] font-extrabold tracking-wide text-white/95 drop-shadow-[0_1px_4px_rgba(0,0,0,0.85)]">
+                YT Music
               </span>
             </button>
 
-            {/* 5. Refresh */}
+            {/* 3. Home (App Main Home Wheel — accessible even while watching a video!) */}
             <button
               type="button"
+              data-testid="yttv-dock-home"
               onClick={() => {
-                if (activeView === 'music') {
-                  void handleRefreshMusic();
-                } else if (activeView === 'radio') {
-                  setRadioSubFilter('All');
-                  showAppToast('Verified Radio stations ready');
+                if (onBackHome) {
+                  onBackHome();
                 } else {
                   if (activeVideo && activeView === 'watch') setVideoMinimized(true);
                   setActiveView('home');
-                  void handleRefreshHome();
+                  window.scrollTo({ top: 0, behavior: 'smooth' });
                 }
-                window.scrollTo({ top: 0, behavior: 'smooth' });
               }}
-              disabled={
-                activeView === 'music'
-                  ? loadingMusic || refreshingMusic
-                  : activeView === 'radio'
-                    ? loadingRadio
-                    : loadingHome || refreshingHome
-              }
-              aria-label="Refresh feed"
-              title="Refresh fresh content"
-              className={`w-10 h-10 sm:w-11 sm:h-11 rounded-full flex items-center justify-center cursor-pointer shrink-0 disabled:opacity-60 ${
-                (activeView === 'music' ? refreshingMusic : activeView === 'radio' ? loadingRadio : refreshingHome)
-                  ? 'crystal-orb-active text-white'
-                  : 'crystal-orb text-white/90'
-              }`}
+              aria-label="Back to Home"
+              title="Go to Home"
+              className="group flex flex-col items-center gap-0.5 cursor-pointer shrink-0 focus:outline-none"
             >
-              <RefreshCw
-                className={`w-[18px] h-[18px] sm:w-5 sm:h-5 ${
-                  (activeView === 'music' ? refreshingMusic : activeView === 'radio' ? loadingRadio : refreshingHome)
-                    ? 'animate-spin'
-                    : ''
-                }`}
-              />
+              <span className="w-11 h-11 sm:w-12 sm:h-12 rounded-full crystal-orb text-white flex items-center justify-center transition-transform active:scale-95 ring-1 ring-amber-200/45">
+                <Home className="w-5 h-5 text-amber-200" />
+              </span>
+              <span className="text-[9.5px] font-extrabold tracking-wide text-amber-100 drop-shadow-[0_1px_4px_rgba(0,0,0,0.85)]">
+                Home
+              </span>
             </button>
 
-            {/* 6. You & Account (U / Google Avatar) */}
+            {/* 4. You (U / Google Account & Settings) */}
             <button
               type="button"
+              data-testid="yttv-dock-you"
               onClick={() => openHub('account')}
               aria-label="You and Settings"
-              title="Google Account, Queue & Settings"
-              className={`w-10 h-10 sm:w-11 sm:h-11 rounded-full flex items-center justify-center font-display font-extrabold text-sm overflow-hidden cursor-pointer shrink-0 ${
-                youDrawerOpen ? 'crystal-orb-active text-white' : 'crystal-orb text-white'
-              }`}
+              title="You · Google Account, Queue & Settings"
+              className="group flex flex-col items-center gap-0.5 cursor-pointer shrink-0 focus:outline-none"
             >
-              {renderUserAvatarContent('w-7 h-7 sm:w-8 sm:h-8')}
+              <span
+                className={`w-11 h-11 sm:w-12 sm:h-12 rounded-full flex items-center justify-center font-display font-extrabold text-sm overflow-hidden transition-transform active:scale-95 ${
+                  youDrawerOpen
+                    ? 'crystal-orb-active text-white ring-1 ring-amber-200/60'
+                    : 'crystal-orb text-white'
+                }`}
+              >
+                {renderUserAvatarContent('w-8 h-8')}
+              </span>
+              <span className="text-[9.5px] font-extrabold tracking-wide text-white/95 drop-shadow-[0_1px_4px_rgba(0,0,0,0.85)]">
+                You
+              </span>
             </button>
           </div>
         </nav>
@@ -3271,11 +3125,37 @@ export default function YtProApp({
         onClose={() => setSearchOpen(false)}
       />
 
-      {/* Clean Crystal Glass U Control Hub with Real Google Sign-In, Cloud Sync, Queue, My Algorithm, History & Install App */}
+      {/* Clean Crystal Glass U Control Hub with Quick Controls, Real Google Sign-In, Cloud Sync, Queue, My Algorithm, History & Install App */}
       <YouSettingsDrawer
         open={youDrawerOpen}
         initialTab={youDrawerTab}
         onClose={() => setYouDrawerOpen(false)}
+        activeView={activeView}
+        onOpenSearch={handleOpenSearch}
+        onOpenYouTube={() => {
+          if (activeVideo && activeView === 'watch') setVideoMinimized(true);
+          setActiveView('home');
+          setSelectedCategory('For You');
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        }}
+        onOpenMusic={() => {
+          if (activeVideo && activeView === 'watch') setVideoMinimized(true);
+          setActiveView('music');
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        }}
+        onOpenNativeWeb={() => setNativeWebApp(activeView === 'music' ? 'ytmusic' : 'youtube')}
+        onOpenAppSettings={onOpenSettings}
+        onRefreshFeed={() => {
+          if (activeView === 'music') {
+            void handleRefreshMusic();
+          } else {
+            if (activeVideo && activeView === 'watch') setVideoMinimized(true);
+            setActiveView('home');
+            void handleRefreshHome();
+          }
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        }}
+        onBackHome={onBackHome}
         account={account}
         googleAccessToken={googleAccessToken}
         youtubeSubs={youtubeSubs}

@@ -1649,7 +1649,7 @@ export const CrystalSettingsDrawer: React.FC<CrystalSettingsDrawerProps> = ({
                     ))}
                   </div>
 
-                  <div className="grid grid-cols-4 sm:grid-cols-6 gap-2 max-h-[240px] overflow-y-auto crystal-scroll pr-1">
+                  <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 gap-2 max-h-[280px] overflow-y-auto crystal-scroll pr-1">
                     {matched561.slice(0, drawerThemeLimit).map((th) => {
                       const active = th.id === activeCrystalTheme.id;
                       return (
@@ -1660,22 +1660,39 @@ export const CrystalSettingsDrawer: React.FC<CrystalSettingsDrawerProps> = ({
                             onSelectAppTheme?.(th.id);
                             onToast(`${th.code} · ${th.name}`);
                           }}
-                          className="flex flex-col items-center gap-1 text-center cursor-pointer"
+                          style={{
+                            background: th.swatch,
+                            boxShadow: active
+                              ? `0 0 0 2px #fff, 0 10px 20px -6px rgba(0,0,0,0.55), 0 0 18px ${th.accentGlow}`
+                              : '0 6px 14px -4px rgba(0,0,0,0.42), inset 0 1.5px 3px rgba(255,255,255,0.72)',
+                          }}
+                          className={`group relative aspect-square rounded-2xl overflow-hidden flex flex-col justify-between p-1.5 text-left cursor-pointer transition-transform duration-150 hover:scale-[1.04] active:scale-95 border-2 ${
+                            active ? 'border-white scale-[1.03]' : 'border-white/60 hover:border-white'
+                          }`}
                         >
                           <span
+                            aria-hidden="true"
+                            className="pointer-events-none absolute inset-x-1 top-1 h-[40%] rounded-xl"
                             style={{
-                              background: th.swatch,
-                              boxShadow: active
-                                ? `0 0 0 2px #fff, 0 0 14px ${th.accentGlow}`
-                                : '0 4px 10px rgba(58,12,86,0.35)',
+                              background:
+                                'linear-gradient(180deg, rgba(255,255,255,0.52) 0%, rgba(255,255,255,0.10) 55%, rgba(255,255,255,0) 100%)',
                             }}
-                            className="w-9 h-9 rounded-full border border-white/60 flex items-center justify-center text-[8.5px] font-mono font-black text-white"
-                          >
-                            {active ? <Check className="w-3.5 h-3.5" /> : th.code}
-                          </span>
-                          <span className="text-[8.5px] font-bold text-white/90 line-clamp-1 w-full">
-                            {th.name}
-                          </span>
+                          />
+                          <div className="relative z-10 flex items-center justify-between gap-1 w-full">
+                            <span className="px-1.5 py-0.5 rounded-md bg-black/35 backdrop-blur-sm border border-white/35 text-[8.5px] font-mono font-black text-white">
+                              {th.code}
+                            </span>
+                            {active && (
+                              <span className="w-4 h-4 rounded-full bg-white text-slate-900 flex items-center justify-center shadow">
+                                <Check className="w-2.5 h-2.5 stroke-[3]" />
+                              </span>
+                            )}
+                          </div>
+                          <div className="relative z-10 rounded-lg bg-black/42 backdrop-blur-md border border-white/20 px-1.5 py-0.5">
+                            <div className="text-[9px] font-extrabold leading-tight text-white line-clamp-2 drop-shadow">
+                              {th.name}
+                            </div>
+                          </div>
                         </button>
                       );
                     })}

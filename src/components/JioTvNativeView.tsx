@@ -1,6 +1,5 @@
 import React, { useMemo, useState } from 'react';
 import {
-  ChevronLeft,
   Home,
   RefreshCw,
   Settings,
@@ -12,6 +11,7 @@ import { OFFICIAL_JIOTV_WEB_APP, isNativeWindowsDesktop } from '../utils/windows
 import { CrystalOrbButton } from './CrystalOrbButton';
 import { CosmicStarfield } from './CosmicStarfield';
 import { DESKTOP_CHROME_UA } from './InAppNativeBrowserStage';
+import { MacWindowCornerControls } from './MacWindowCornerControls';
 
 interface JioTvNativeViewProps {
   activeTheme?: CrystalTheme500;
@@ -44,6 +44,11 @@ export const JioTvNativeView: React.FC<JioTvNativeViewProps> = ({
         data-testid="jiotv-native-webview-root"
         className="relative w-full h-full flex flex-col overflow-hidden bg-[#481232] text-white select-none"
       >
+        <MacWindowCornerControls
+          onBack={onBackHome}
+          position="top-left"
+          testId="jiotv-mac-corner-pill"
+        />
         <div className="flex-1 min-h-0 relative">
           {React.createElement('webview', {
             key: `jiotv_official_${reloadNonce}`,
@@ -96,18 +101,15 @@ export const JioTvNativeView: React.FC<JioTvNativeViewProps> = ({
       style={{ background: activeTheme.background }}
     >
       <CosmicStarfield intensity={0.85} />
+      <MacWindowCornerControls
+        onBack={onBackHome}
+        position="top-left"
+        testId="jiotv-mac-corner-pill"
+      />
 
       {/* Minimal Pure Clear Glass Header */}
-      <header className="relative z-20 shrink-0 px-4 sm:px-6 py-3 flex items-center justify-between gap-3">
-        <CrystalOrbButton
-          icon={<ChevronLeft className="w-4 h-4" />}
-          label="Home"
-          size="sm"
-          theme={activeTheme}
-          onClick={onBackHome}
-          ariaLabel="Back to Home"
-          testId="jiotv-home-btn"
-        />
+      <header className="relative z-20 shrink-0 pl-40 sm:pl-48 pr-4 sm:pr-6 py-3 flex items-center justify-between gap-3">
+        <div className="w-8 shrink-0" />
 
         <div className="text-center">
           <h1

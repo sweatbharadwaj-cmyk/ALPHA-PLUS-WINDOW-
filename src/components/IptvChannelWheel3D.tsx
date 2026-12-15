@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { ChevronLeft, ChevronRight, Play, Tv } from 'lucide-react';
+import { Play, Tv } from 'lucide-react';
 import type { TvChannel } from '../data/stvCatalog';
 import {
   clamp,
@@ -449,6 +449,8 @@ export const IptvChannelWheel3D: React.FC<IptvChannelWheel3DProps> = ({
 
   // ==================== VERTICAL 3D VIRTUALIZED 2-ROW CONSTANT DRUM STATE ====================
   const verticalRef = useRef<HTMLDivElement | null>(null);
+  const pipeTrackRef = useRef<HTMLDivElement | null>(null);
+  const pipeDraggingRef = useRef(false);
   const [vertBox, setVertBox] = useState({ w: 1024, h: 640 });
   const [scrollTop, setScrollTop] = useState(0);
   const scrollRafRef = useRef<number | null>(null);
@@ -875,22 +877,80 @@ export const IptvChannelWheel3D: React.FC<IptvChannelWheel3DProps> = ({
           {currentDisplayIdx} / {displayTotal}
         </div>
 
-        {/* Sleek Right-Edge Vertical Rainbow Scrollbar Thumb matching Attachment 1 */}
-        {totalScrollHeight > vertBox.h + 24 && (
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute top-3 bottom-3 right-1 sm:right-1.5 z-30 w-[6px] rounded-full bg-white/15"
-          >
+        {/* Interactive Clickable & Draggable Right-Edge Vertical Rainbow Scrollbar Pipeline */}
+        {totalScrollHeight > vertBox.h + 24 && (() => {
+          const jumpToClientY = (clientY: number) => {
+            const track = pipeTrackRef.current;
+            const scroller = verticalRef.current;
+            if (!track || !scroller) return;
+            const rect = track.getBoundingClientRect();
+            const ratio = clamp((clientY - rect.top) / Math.max(1, rect.height), 0, 1);
+            const nextTop = Math.round(ratio * maxScroll);
+            scroller.scrollTop = nextTop;
+            setScrollTop(nextTop);
+            if (ratio >= 0.88) {
+              onReachEnd?.();
+            }
+          };
+
+          const thumbHeight = 52;
+          const trackTravel = Math.max(0, vertBox.h - 24 - thumbHeight);
+
+          return (
             <div
-              className="w-full h-11 rounded-full shadow-[0_0_10px_rgba(255,255,255,0.65)] transition-transform duration-75"
-              style={{
-                background:
-                  'linear-gradient(180deg, #f43f5e 0%, #f59e0b 26%, #10b981 54%, #38bdf8 78%, #a855f7 100%)',
-                transform: `translateY(${Math.round(scrollProgress * Math.max(0, vertBox.h - 72))}px)`,
+              ref={pipeTrackRef}
+              role="scrollbar"
+              aria-label="Scroll channels"
+              aria-orientation="vertical"
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={Math.round(scrollProgress * 100)}
+              data-testid="iptv-vertical-scrollbar-pipe"
+              onPointerDown={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                pipeDraggingRef.current = true;
+                try {
+                  e.currentTarget.setPointerCapture(e.pointerId);
+                } catch {
+                  // ignore
+                }
+                jumpToClientY(e.clientY);
               }}
-            />
-          </div>
-        )}
+              onPointerMove={(e) => {
+                if (!pipeDraggingRef.current) return;
+                e.preventDefault();
+                jumpToClientY(e.clientY);
+              }}
+              onPointerUp={(e) => {
+                if (!pipeDraggingRef.current) return;
+                pipeDraggingRef.current = false;
+                try {
+                  e.currentTarget.releasePointerCapture(e.pointerId);
+                } catch {
+                  // ignore
+                }
+              }}
+              onPointerCancel={() => {
+                pipeDraggingRef.current = false;
+              }}
+              title="Click or drag scrollbar to jump channels"
+              className="group/pipe absolute top-3 bottom-3 right-0 z-40 w-6 flex justify-center cursor-pointer touch-none select-none"
+            >
+              <div className="relative h-full w-[7px] group-hover/pipe:w-[10px] rounded-full bg-white/20 group-hover/pipe:bg-white/30 border border-white/25 transition-all duration-150 overflow-hidden shadow-[inset_0_1px_4px_rgba(0,0,0,0.45)]">
+                <div
+                  className="w-full rounded-full shadow-[0_0_12px_rgba(255,255,255,0.75)] transition-transform duration-75"
+                  style={{
+                    height: `${thumbHeight}px`,
+                    background:
+                      'linear-gradient(180deg, #f43f5e 0%, #f59e0b 26%, #10b981 54%, #38bdf8 78%, #a855f7 100%)',
+                    transform: `translateY(${Math.round(scrollProgress * trackTravel)}px)`,
+                  }}
+                />
+              </div>
+            </div>
+          );
+        })()}
       </div>
     );
   }
@@ -1276,46 +1336,6 @@ export const IptvChannelWheel3D: React.FC<IptvChannelWheel3DProps> = ({
           );
         })}
       </div>
-
-      {/* Desktop Mouse Left / Right Navigation Orbs flush at Left & Right Corners */}
-      {!portrait && (
-        <>
-          <div
-            style={{ top: `calc(50% + ${wheelOffsetY}px)` }}
-            className="absolute left-2 sm:left-3 -translate-y-1/2 z-[260]"
-          >
-            <button
-              type="button"
-              onPointerDown={(e) => e.stopPropagation()}
-              onClick={(e) => {
-                e.stopPropagation();
-                stepWheel(-1);
-              }}
-              aria-label="Previous channel"
-              className="w-11 h-11 rounded-full crystal-orb text-white/95 hover:text-white hover:scale-105 active:scale-95 transition-transform flex items-center justify-center cursor-pointer"
-            >
-              <ChevronLeft className="w-5 h-5" />
-            </button>
-          </div>
-          <div
-            style={{ top: `calc(50% + ${wheelOffsetY}px)` }}
-            className="absolute right-2 sm:right-3 -translate-y-1/2 z-[260]"
-          >
-            <button
-              type="button"
-              onPointerDown={(e) => e.stopPropagation()}
-              onClick={(e) => {
-                e.stopPropagation();
-                stepWheel(1);
-              }}
-              aria-label="Next channel"
-              className="w-11 h-11 rounded-full crystal-orb text-white/95 hover:text-white hover:scale-105 active:scale-95 transition-transform flex items-center justify-center cursor-pointer"
-            >
-              <ChevronRight className="w-5 h-5" />
-            </button>
-          </div>
-        </>
-      )}
     </div>
   );
 };

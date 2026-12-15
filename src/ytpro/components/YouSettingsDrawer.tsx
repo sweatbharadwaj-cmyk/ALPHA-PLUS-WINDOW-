@@ -8,13 +8,18 @@ import {
   Download,
   GlobeLock,
   History,
+  Home,
   ListVideo,
   Loader2,
   LogOut,
+  Monitor,
   Music,
   Play,
   Plus,
+  RefreshCw,
   RotateCcw,
+  Search,
+  Settings,
   ShieldCheck,
   SlidersHorizontal,
   Smartphone,
@@ -86,6 +91,14 @@ interface YouSettingsDrawerProps {
   onRemoveQueueItem: (id: string) => void;
   onClearQueue: () => void;
   initialTab?: HubTab;
+  activeView?: 'home' | 'watch' | 'music' | 'radio';
+  onOpenSearch?: () => void;
+  onOpenYouTube?: () => void;
+  onOpenMusic?: () => void;
+  onOpenNativeWeb?: () => void;
+  onOpenAppSettings?: () => void;
+  onRefreshFeed?: () => void;
+  onBackHome?: () => void;
 }
 
 export type HubTab = 'account' | 'queue' | 'algorithm' | 'history' | 'dns';
@@ -145,6 +158,14 @@ export function YouSettingsDrawer({
   onRemoveQueueItem,
   onClearQueue,
   initialTab = 'account',
+  activeView = 'home',
+  onOpenSearch,
+  onOpenYouTube,
+  onOpenMusic,
+  onOpenNativeWeb,
+  onOpenAppSettings,
+  onRefreshFeed,
+  onBackHome,
 }: YouSettingsDrawerProps) {
   const [tab, setTab] = useState<HubTab>(initialTab);
   const [customTopicInput, setCustomTopicInput] = useState('');
@@ -272,6 +293,157 @@ export function YouSettingsDrawer({
         <div className="flex-1 overflow-y-auto overscroll-contain touch-pan-y p-5 sm:p-6 space-y-5">
           {tab === 'account' && (
             <>
+              {/* Quick Controls & App Navigation (moved cleanly out of top header into U Settings) */}
+              {(onOpenSearch ||
+                onOpenYouTube ||
+                onOpenMusic ||
+                onOpenNativeWeb ||
+                onOpenAppSettings ||
+                onRefreshFeed ||
+                onBackHome) && (
+                <section className="crystal-glass rounded-2xl p-4 sm:p-5 space-y-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 text-sm font-bold text-[#0F172A]">
+                      <SlidersHorizontal className="w-4 h-4 text-amber-600" />
+                      <span>Quick Controls &amp; Navigation</span>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-4 sm:grid-cols-7 gap-2.5 pt-0.5">
+                    {onOpenSearch && (
+                      <button
+                        type="button"
+                        data-testid="yttv-u-search"
+                        onClick={() => {
+                          onClose();
+                          onOpenSearch();
+                        }}
+                        className="flex flex-col items-center gap-1.5 cursor-pointer group"
+                      >
+                        <span className="w-11 h-11 rounded-full crystal-orb text-white flex items-center justify-center transition-transform active:scale-95">
+                          <Search className="w-4 h-4" />
+                        </span>
+                        <span className="text-[10px] font-extrabold text-[#0F172A]">Search</span>
+                      </button>
+                    )}
+
+                    {onOpenYouTube && (
+                      <button
+                        type="button"
+                        data-testid="yttv-tab-youtube"
+                        onClick={() => {
+                          onClose();
+                          onOpenYouTube();
+                        }}
+                        className="flex flex-col items-center gap-1.5 cursor-pointer group"
+                      >
+                        <span
+                          className={`w-11 h-11 rounded-full flex items-center justify-center transition-transform active:scale-95 ${
+                            activeView === 'home' || activeView === 'watch'
+                              ? 'crystal-orb-active text-white'
+                              : 'crystal-orb text-white'
+                          }`}
+                        >
+                          <Play className="w-4 h-4 fill-current" />
+                        </span>
+                        <span className="text-[10px] font-extrabold text-[#0F172A]">YouTube</span>
+                      </button>
+                    )}
+
+                    {onOpenMusic && (
+                      <button
+                        type="button"
+                        data-testid="yttv-tab-music"
+                        onClick={() => {
+                          onClose();
+                          onOpenMusic();
+                        }}
+                        className="flex flex-col items-center gap-1.5 cursor-pointer group"
+                      >
+                        <span
+                          className={`w-11 h-11 rounded-full flex items-center justify-center transition-transform active:scale-95 ${
+                            activeView === 'music'
+                              ? 'crystal-orb-active text-white'
+                              : 'crystal-orb text-white'
+                          }`}
+                        >
+                          <Music className="w-4 h-4" />
+                        </span>
+                        <span className="text-[10px] font-extrabold text-[#0F172A]">YT Music</span>
+                      </button>
+                    )}
+
+                    {onOpenNativeWeb && (
+                      <button
+                        type="button"
+                        data-testid="yttv-open-native-web"
+                        onClick={() => {
+                          onClose();
+                          onOpenNativeWeb();
+                        }}
+                        className="flex flex-col items-center gap-1.5 cursor-pointer group"
+                      >
+                        <span className="w-11 h-11 rounded-full crystal-orb text-white flex items-center justify-center transition-transform active:scale-95">
+                          <Monitor className="w-4 h-4" />
+                        </span>
+                        <span className="text-[10px] font-extrabold text-[#0F172A]">Web App</span>
+                      </button>
+                    )}
+
+                    {onOpenAppSettings && (
+                      <button
+                        type="button"
+                        data-testid="yttv-settings-orb"
+                        onClick={() => {
+                          onClose();
+                          onOpenAppSettings();
+                        }}
+                        className="flex flex-col items-center gap-1.5 cursor-pointer group"
+                      >
+                        <span className="w-11 h-11 rounded-full crystal-orb text-white flex items-center justify-center transition-transform active:scale-95">
+                          <Settings className="w-4 h-4" />
+                        </span>
+                        <span className="text-[10px] font-extrabold text-[#0F172A]">Themes</span>
+                      </button>
+                    )}
+
+                    {onRefreshFeed && (
+                      <button
+                        type="button"
+                        data-testid="yttv-u-refresh"
+                        onClick={() => {
+                          onClose();
+                          onRefreshFeed();
+                        }}
+                        className="flex flex-col items-center gap-1.5 cursor-pointer group"
+                      >
+                        <span className="w-11 h-11 rounded-full crystal-orb text-white flex items-center justify-center transition-transform active:scale-95">
+                          <RefreshCw className="w-4 h-4" />
+                        </span>
+                        <span className="text-[10px] font-extrabold text-[#0F172A]">Refresh</span>
+                      </button>
+                    )}
+
+                    {onBackHome && (
+                      <button
+                        type="button"
+                        data-testid="yttv-home-btn"
+                        onClick={() => {
+                          onClose();
+                          onBackHome();
+                        }}
+                        className="flex flex-col items-center gap-1.5 cursor-pointer group"
+                      >
+                        <span className="w-11 h-11 rounded-full crystal-orb text-white flex items-center justify-center transition-transform active:scale-95">
+                          <Home className="w-4 h-4" />
+                        </span>
+                        <span className="text-[10px] font-extrabold text-[#0F172A]">Home</span>
+                      </button>
+                    )}
+                  </div>
+                </section>
+              )}
+
               {/* Real Google Sign-In & Optional Guest Mode Card */}
               <section className="crystal-glass rounded-2xl p-4 sm:p-5 space-y-3.5">
                 <div className="flex items-center justify-between gap-3">

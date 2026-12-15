@@ -1,5 +1,4 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { HomeTile } from '../data/stvCatalog';
 import { BrandMark } from './BrandMarks';
 import { computeWheelMetrics, computeWheelSlot, type HomeWheelStyle } from '../utils/wheelGeometry';
@@ -576,50 +575,6 @@ export const HomeWheel3D: React.FC<HomeWheel3DProps> = ({
           );
         })}
       </div>
-
-      {/* Desktop Windows Mouse Left / Right Navigation Arrows */}
-      {!portrait && !disabled && (
-        <>
-          <div
-            style={{ top: `calc(50% + ${wheelOffsetY}px)` }}
-            className="absolute left-3 sm:left-5 -translate-y-1/2 z-[160]"
-          >
-            <button
-              type="button"
-              data-testid="home-wheel-prev"
-              onPointerDown={(e) => e.stopPropagation()}
-              onClick={(e) => {
-                e.stopPropagation();
-                stepWheel(-1);
-              }}
-              aria-label="Previous mode"
-              title="Previous (Left Arrow)"
-              className="w-11 h-11 rounded-full crystal-orb text-white/95 hover:text-white flex items-center justify-center cursor-pointer active:scale-95"
-            >
-              <ChevronLeft className="w-5 h-5" />
-            </button>
-          </div>
-          <div
-            style={{ top: `calc(50% + ${wheelOffsetY}px)` }}
-            className="absolute right-3 sm:right-5 -translate-y-1/2 z-[160]"
-          >
-            <button
-              type="button"
-              data-testid="home-wheel-next"
-              onPointerDown={(e) => e.stopPropagation()}
-              onClick={(e) => {
-                e.stopPropagation();
-                stepWheel(1);
-              }}
-              aria-label="Next mode"
-              title="Next (Right Arrow)"
-              className="w-11 h-11 rounded-full crystal-orb text-white/95 hover:text-white flex items-center justify-center cursor-pointer active:scale-95"
-            >
-              <ChevronRight className="w-5 h-5" />
-            </button>
-          </div>
-        </>
-      )}
 
       {/* Fixed-Width 100% Pure Transparent Water-Drop Crystal Hexagonal Mode Pill */}
       <div
