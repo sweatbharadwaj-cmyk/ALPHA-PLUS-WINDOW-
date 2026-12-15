@@ -85,10 +85,14 @@ export function handleFirestoreError(
 export async function testConnection() {
   try {
     await getDocFromServer(doc(db, 'test', 'connection'));
-  } catch {
-    // Guest Mode works offline/without Firestore probe
+  } catch (error) {
+    if (error instanceof Error && error.message.includes('the client is offline')) {
+      console.error('Please check your Firebase configuration.');
+    }
   }
 }
+
+void testConnection();
 
 export interface RealGoogleSignInOutcome {
   uid: string;

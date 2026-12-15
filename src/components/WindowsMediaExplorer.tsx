@@ -3,16 +3,23 @@ import {
   Camera,
   ChevronLeft,
   Disc3,
+  Eye,
+  EyeOff,
   FileAudio,
   FileVideo,
+  Folder,
   FolderOpen,
   Gauge,
   Grid2x2,
+  Heart,
   List,
   Maximize,
   Maximize2,
+  MoreVertical,
   Music,
+  Palette,
   Pause,
+  Pencil,
   PictureInPicture2,
   Play,
   Repeat,
@@ -25,6 +32,7 @@ import {
   Sparkles,
   Subtitles,
   Sun,
+  Trash2,
   Upload,
   Volume2,
   VolumeX,
@@ -75,6 +83,24 @@ const EQ_PRESETS: Record<EqPresetId, [number, number, number, number, number]> =
 const EQ_FREQS = [60, 230, 910, 3600, 14000];
 const EQ_LABELS = ['60Hz', '230Hz', '910Hz', '3.6kHz', '14kHz'];
 
+const FOLDER_META_STORAGE_KEY = 'alpha_plus_folder_meta_v1';
+const FOLDER_COLOR_SWATCHES = [
+  { id: 'sky', label: 'Crystal Sky', bg: 'linear-gradient(135deg, #38bdf8, #0284c7)', border: '#7dd3fc' },
+  { id: 'violet', label: 'Amethyst', bg: 'linear-gradient(135deg, #c084fc, #7e22ce)', border: '#d8b4fe' },
+  { id: 'rose', label: 'Rose Ruby', bg: 'linear-gradient(135deg, #fb7185, #be123c)', border: '#fda4af' },
+  { id: 'amber', label: 'Champagne Gold', bg: 'linear-gradient(135deg, #fde047, #d97706)', border: '#fef08a' },
+  { id: 'emerald', label: 'Jade Emerald', bg: 'linear-gradient(135deg, #34d399, #047857)', border: '#6ee7b7' },
+  { id: 'cyan', label: 'Aqua Ice', bg: 'linear-gradient(135deg, #22d3ee, #0e7490)', border: '#67e8f9' },
+  { id: 'fuchsia', label: 'Neon Orchid', bg: 'linear-gradient(135deg, #e879f9, #a21caf)', border: '#f0abfc' },
+  { id: 'slate', label: 'Obsidian', bg: 'linear-gradient(135deg, #64748b, #1e293b)', border: '#cbd5e1' },
+] as const;
+
+interface FolderCustomMeta {
+  rename?: string;
+  colorId?: string;
+  hidden?: boolean;
+}
+
 export const WindowsMediaExplorer: React.FC<WindowsMediaExplorerProps> = ({
   kind,
   accent,
@@ -88,6 +114,18 @@ export const WindowsMediaExplorer: React.FC<WindowsMediaExplorerProps> = ({
   const [activeId, setActiveId] = useState<string | null>(null);
   const [scanning, setScanning] = useState(false);
   const [folderFilter, setFolderFilter] = useState('All Folders');
+  const [libraryTab, setLibraryTab] = useState<'folders' | 'all' | 'favorites'>('all');
+  const [favoriteIds, setFavoriteIds] = useState<Set<string>>(() => new Set());
+  const [folderMeta, setFolderMeta] = useState<Record<string, FolderCustomMeta>>(() => {
+    try {
+      const raw = localStorage.getItem(FOLDER_META_STORAGE_KEY);
+      return raw ? JSON.parse(raw) : {};
+    } catch {
+      return {};
+    }
+  });
+  const [folderMenuTarget, setFolderMenuTarget] = useState<string | null>(null);
+  const [renameDraft, setRenameDraft] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
   const [sortBy, setSortBy] = useState<'recent' | 'name' | 'size'>('recent');
   const [viewMode, setViewMode] = useState<'list' | 'grid'>(isVideo ? 'grid' : 'list');
@@ -100,7 +138,8 @@ export const WindowsMediaExplorer: React.FC<WindowsMediaExplorerProps> = ({
   const userTriggeredAudioRef = useRef(false);
   const [isPlaying, setIsPlaying] = useState(false);
   const [playbackSpeed, setPlaybackSpeed] = useState(1);
-  const [aspectMode, setAspectMode] = useState<'contain' | 'cover' | 'fill'>('contain');
+  // Default to Stretch ('fill') edge-to-edge without cropping per Alpha + blueprint
+  const [aspectMode, setAspectMode] = useState<'contain' | 'cover' | 'fill'>('fill');
   const [brightness, setBrightness] = useState(100);
   const [volumeBoost, setVolumeBoost] = useState<number>(1);
   const [muted, setMuted] = useState(false);
@@ -515,11 +554,50 @@ export const WindowsMediaExplorer: React.FC<WindowsMediaExplorerProps> = ({
     }
   };
 
+  useEffect(() => {
+    try {
+      localStorage.setItem(FOLDER_META_STORAGE_KEY, JSON.stringify(folderMeta));
+    } catch {
+      // ignore
+    }
+  }, [folderMeta]);
+
+  const updateFolderMeta = useCallback((folderKey: string, patch: Partial<FolderCustomMeta>) => {
+    setFolderMeta((prev) => ({
+      ...prev,
+      [folderKey]: { ...(prev[folderKey] || {}), ...patch },
+    }));
+  }, []);
+
   const folders = useMemo(() => extractUniqueFolders(files), [files]);
-  const visibleFiles = useMemo(
-    () => filterWindowsMedia(files, folderFilter, searchQuery, sortBy),
-    [files, folderFilter, searchQuery, sortBy]
+  const folderSummaries = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const f of files) {
+      counts.set(f.folder, (counts.get(f.folder) || 0) + 1);
+    }
+    return Array.from(counts.entries())
+      .map(([folder, count]) => ({
+        folder,
+        count,
+        meta: folderMeta[folder] || {},
+      }))
+      .filter((entry) => !entry.meta.hidden);
+  }, [files, folderMeta]);
+
+  const hiddenFolderCount = useMemo(
+    () => Object.values(folderMeta).filter((m) => m.hidden).length,
+    [folderMeta]
   );
+
+  const visibleFiles = useMemo(() => {
+    const base = filterWindowsMedia(files, folderFilter, searchQuery, sortBy).filter(
+      (f) => !folderMeta[f.folder]?.hidden
+    );
+    if (libraryTab === 'favorites') {
+      return base.filter((f) => favoriteIds.has(f.id));
+    }
+    return base;
+  }, [files, folderFilter, searchQuery, sortBy, folderMeta, libraryTab, favoriteIds]);
 
   const activeFile = useMemo(
     () =>
@@ -1399,19 +1477,21 @@ export const WindowsMediaExplorer: React.FC<WindowsMediaExplorerProps> = ({
                     <CrystalOrbButton
                       icon={<Maximize className="w-4 h-4" />}
                       label={
-                        aspectMode === 'contain'
-                          ? 'Fit'
+                        aspectMode === 'fill'
+                          ? 'Stretch'
                           : aspectMode === 'cover'
                           ? 'Crop'
-                          : 'Fill'
+                          : 'Fit'
                       }
                       size="sm"
-                      active={aspectMode !== 'contain'}
+                      active={aspectMode === 'fill'}
                       theme={activeTheme}
                       onClick={() =>
-                        setAspectMode((m) =>
-                          m === 'contain' ? 'cover' : m === 'cover' ? 'fill' : 'contain'
-                        )
+                        setAspectMode((m) => {
+                          const next = m === 'fill' ? 'contain' : m === 'contain' ? 'cover' : 'fill';
+                          onToast(`Video Ratio · ${next === 'fill' ? 'Stretch' : next === 'cover' ? 'Crop' : 'Fit'}`);
+                          return next;
+                        })
                       }
                       ariaLabel="Cycle aspect ratio"
                     />
@@ -1542,6 +1622,51 @@ export const WindowsMediaExplorer: React.FC<WindowsMediaExplorerProps> = ({
             )}
           </div>
 
+          {/* Single-Row Square-Rounded Crystal Tab Bar (Folders · All Videos · Favorites) */}
+          <div className="shrink-0 px-4 sm:px-5 pt-2.5 flex flex-wrap items-center justify-between gap-2 bg-white/6">
+            <div className="flex items-center gap-1.5">
+              {(
+                [
+                  { id: 'folders', label: `Folders (${folderSummaries.length})` },
+                  { id: 'all', label: `All Videos (${files.length})` },
+                  { id: 'favorites', label: `Favorites (${favoriteIds.size})` },
+                ] as const
+              ).map((t) => (
+                <button
+                  key={t.id}
+                  type="button"
+                  onClick={() => setLibraryTab(t.id)}
+                  className={`px-3 py-1.5 rounded-xl text-[11px] font-black border transition cursor-pointer ${
+                    libraryTab === t.id
+                      ? 'bg-white/28 border-white text-white shadow'
+                      : 'bg-white/10 border-white/25 text-white/80 hover:bg-white/18'
+                  }`}
+                >
+                  {t.label}
+                </button>
+              ))}
+              {hiddenFolderCount > 0 && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setFolderMeta((prev) => {
+                      const next: Record<string, FolderCustomMeta> = {};
+                      for (const [k, v] of Object.entries(prev)) {
+                        next[k] = { ...v, hidden: false };
+                      }
+                      return next;
+                    });
+                    onToast(`Restored ${hiddenFolderCount} hidden folder(s)`);
+                  }}
+                  className="px-2.5 py-1.5 rounded-xl text-[10.5px] font-bold border border-amber-200/50 bg-amber-500/20 text-amber-100 flex items-center gap-1 cursor-pointer"
+                >
+                  <Eye className="w-3 h-3" />
+                  <span>Unhide ({hiddenFolderCount})</span>
+                </button>
+              )}
+            </div>
+          </div>
+
           {/* Search + Sort + Folder Filter Bar */}
           <div className="shrink-0 px-4 sm:px-5 py-2.5 border-b border-white/20 flex flex-wrap items-center justify-between gap-3 bg-white/8 backdrop-blur-lg">
             <div className="relative flex-1 min-w-[180px] max-w-sm">
@@ -1570,7 +1695,7 @@ export const WindowsMediaExplorer: React.FC<WindowsMediaExplorerProps> = ({
                   {folders.map((folder) => (
                     <CrystalHexGem
                       key={folder}
-                      label={folder}
+                      label={folderMeta[folder]?.rename || folder}
                       active={folderFilter === folder}
                       theme={activeTheme}
                       onClick={() => setFolderFilter(folder)}
@@ -1607,14 +1732,68 @@ export const WindowsMediaExplorer: React.FC<WindowsMediaExplorerProps> = ({
             </div>
           </div>
 
-          {/* Video Library Grid / List */}
+          {/* Video Library Grid / List OR macOS-Style Crystal Folder Cards */}
           <div className="flex-1 min-h-0 overflow-y-auto crystal-scroll p-4 sm:p-5">
-            {visibleFiles.length === 0 ? (
+            {libraryTab === 'folders' ? (
+              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5 gap-4">
+                {folderSummaries.map(({ folder, count, meta }) => {
+                  const swatch =
+                    FOLDER_COLOR_SWATCHES.find((s) => s.id === meta.colorId) || FOLDER_COLOR_SWATCHES[0];
+                  const displayName = meta.rename || folder;
+                  return (
+                    <div
+                      key={folder}
+                      className="relative rounded-[24px] border border-white/35 bg-white/10 backdrop-blur-xl p-3.5 flex flex-col gap-3 hover:border-white/75 transition"
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setFolderFilter(folder);
+                            setLibraryTab('all');
+                          }}
+                          className="w-14 h-12 rounded-2xl flex items-center justify-center border shadow-lg cursor-pointer"
+                          style={{ background: swatch.bg, borderColor: swatch.border }}
+                        >
+                          <Folder className="w-6 h-6 text-white drop-shadow" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setFolderMenuTarget(folder);
+                            setRenameDraft(displayName);
+                          }}
+                          aria-label={`Folder options for ${displayName}`}
+                          className="w-8 h-8 rounded-xl bg-white/12 hover:bg-white/25 border border-white/30 flex items-center justify-center text-white cursor-pointer"
+                        >
+                          <MoreVertical className="w-4 h-4" />
+                        </button>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setFolderFilter(folder);
+                          setLibraryTab('all');
+                        }}
+                        className="text-left min-w-0 cursor-pointer"
+                      >
+                        <div className="text-xs sm:text-sm font-black text-white truncate">{displayName}</div>
+                        <div className="mt-1 inline-flex items-center px-2 py-0.5 rounded-lg bg-white/15 border border-white/25 text-[10px] font-bold text-amber-100">
+                          {count} {count === 1 ? 'Video' : 'Videos'}
+                        </div>
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+            ) : visibleFiles.length === 0 ? (
               <div className="h-full flex flex-col items-center justify-center text-center text-white/85 gap-3 py-8">
                 <Sparkles className="w-10 h-10 text-amber-200 opacity-85" />
                 <div className="text-sm font-black text-white">
                   {files.length === 0
                     ? 'Ready for Your Windows Videos'
+                    : libraryTab === 'favorites'
+                    ? 'No Favorite Videos Yet'
                     : `No video files matched "${searchQuery}"`}
                 </div>
                 <div className="text-xs font-medium text-white/80 max-w-md">
@@ -1721,6 +1900,129 @@ export const WindowsMediaExplorer: React.FC<WindowsMediaExplorerProps> = ({
                 })}
               </div>
             )}
+          </div>
+        </div>
+      )}
+
+      {/* ==================== CRYSTAL FOLDER ACTION MENU & COLOR PICKER MODAL ==================== */}
+      {folderMenuTarget && (
+        <div
+          onClick={() => setFolderMenuTarget(null)}
+          className="fixed inset-0 z-[210] bg-slate-950/55 backdrop-blur-md flex items-center justify-center p-4"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="menu-glass-shell w-full max-w-[400px] rounded-[26px] p-4 text-white space-y-3"
+          >
+            <div className="flex items-center justify-between gap-2 pb-2 border-b border-white/20">
+              <div className="flex items-center gap-2 min-w-0">
+                <Palette className="w-4 h-4 text-amber-300 shrink-0" />
+                <span className="text-sm font-black truncate">
+                  {folderMeta[folderMenuTarget]?.rename || folderMenuTarget}
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setFolderMenuTarget(null)}
+                className="w-7 h-7 rounded-xl bg-white/15 flex items-center justify-center cursor-pointer"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </div>
+
+            {/* Folder Color Picker Swatches */}
+            <div className="space-y-1.5">
+              <div className="text-[10.5px] font-black uppercase text-white/80">Folder Crystal Color</div>
+              <div className="grid grid-cols-4 gap-2">
+                {FOLDER_COLOR_SWATCHES.map((sw) => {
+                  const active = (folderMeta[folderMenuTarget]?.colorId || 'sky') === sw.id;
+                  return (
+                    <button
+                      key={sw.id}
+                      type="button"
+                      onClick={() => {
+                        updateFolderMeta(folderMenuTarget, { colorId: sw.id });
+                        onToast(`Folder Color · ${sw.label}`);
+                      }}
+                      className={`h-9 rounded-xl border-2 cursor-pointer transition ${
+                        active ? 'border-white scale-105 shadow-lg' : 'border-white/35 opacity-85'
+                      }`}
+                      style={{ background: sw.bg }}
+                      title={sw.label}
+                    />
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Rename Folder */}
+            <div className="flex items-center gap-2">
+              <input
+                type="text"
+                value={renameDraft}
+                onChange={(e) => setRenameDraft(e.target.value)}
+                placeholder="Custom folder name…"
+                className="flex-1 h-9 px-3 rounded-xl bg-white/15 border border-white/40 text-xs font-bold text-white focus:outline-none"
+              />
+              <button
+                type="button"
+                onClick={() => {
+                  if (renameDraft.trim()) {
+                    updateFolderMeta(folderMenuTarget, { rename: renameDraft.trim() });
+                    onToast(`Renamed folder to ${renameDraft.trim()}`);
+                  }
+                }}
+                className="h-9 px-3 rounded-xl bg-white/20 hover:bg-white/30 border border-white/50 text-xs font-black flex items-center gap-1 cursor-pointer"
+              >
+                <Pencil className="w-3.5 h-3.5" />
+                <span>Save</span>
+              </button>
+            </div>
+
+            {/* Folder Actions: Play · Hide · Delete */}
+            <div className="grid grid-cols-3 gap-2 pt-1">
+              <button
+                type="button"
+                onClick={() => {
+                  const first = files.find((f) => f.folder === folderMenuTarget);
+                  if (first) setActiveId(first.id);
+                  setFolderFilter(folderMenuTarget);
+                  setLibraryTab('all');
+                  setFolderMenuTarget(null);
+                  onToast(`Playing folder · ${folderMeta[folderMenuTarget]?.rename || folderMenuTarget}`);
+                }}
+                className="h-9 rounded-xl bg-emerald-500/35 border border-emerald-200/60 text-xs font-black flex items-center justify-center gap-1 cursor-pointer"
+              >
+                <Play className="w-3.5 h-3.5" />
+                <span>Play</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  updateFolderMeta(folderMenuTarget, { hidden: true });
+                  if (folderFilter === folderMenuTarget) setFolderFilter('All Folders');
+                  setFolderMenuTarget(null);
+                  onToast('Folder hidden (tap Unhide to restore)');
+                }}
+                className="h-9 rounded-xl bg-amber-500/30 border border-amber-200/60 text-xs font-black flex items-center justify-center gap-1 cursor-pointer"
+              >
+                <EyeOff className="w-3.5 h-3.5" />
+                <span>Hide</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setFiles((prev) => prev.filter((f) => f.folder !== folderMenuTarget));
+                  if (folderFilter === folderMenuTarget) setFolderFilter('All Folders');
+                  setFolderMenuTarget(null);
+                  onToast('Removed folder from library list');
+                }}
+                className="h-9 rounded-xl bg-rose-500/35 border border-rose-200/60 text-xs font-black flex items-center justify-center gap-1 cursor-pointer"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+                <span>Remove</span>
+              </button>
+            </div>
           </div>
         </div>
       )}

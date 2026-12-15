@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Pause, Play, SkipBack, SkipForward } from 'lucide-react';
+import { Music2, Pause, Play, SkipBack, SkipForward } from 'lucide-react';
 import {
   AppMode,
   GLASS_THEMES,
@@ -27,6 +27,7 @@ import YtProApp from './ytpro/YtProApp';
 import { setBackgroundKeepAlive, syncLockScreenMediaSession } from './utils/mediaSession';
 import { sharedFastAudioEngine } from './utils/fastAudioEngine';
 import { clampVolumePercent, pickNextHealthyStation } from './utils/radioCatalogLogic';
+import { IMPLAYER_RATIOS } from './utils/iptvLogic';
 import { fetchLiveGithubIptvChannels, parseGithubM3u } from './services/githubIptvRadio';
 import {
   GoogleAccountProfile,
@@ -36,8 +37,10 @@ import {
 } from './services/googleYouTubeAuth';
 import {
   APP_THEME_500_STORAGE_KEY,
-  DEFAULT_CRYSTAL_THEME_500,
-  getCrystalTheme500ById,
+  DEFAULT_CRYSTAL_THEME_561,
+  clampGlassOpacity,
+  getCrystalTheme561ById,
+  resolveFontScaleFactor,
 } from './utils/themeCatalog';
 
 const STORAGE_KEY = 'stv_plus_crystal_prefs_v4';
@@ -68,6 +71,10 @@ const DEFAULT_EXTENDED: ExtendedSettings = {
   subtitleSize: 'Medium',
   parentalPin: '1234',
   githubM3uAutoSync: true,
+  homeWheelStyle: 'golden3d',
+  glassOpacity: 35,
+  fontScale: 'M',
+  iptvQuality: 'Auto (Best)',
 };
 
 const DEFAULT_PREFS: SavedPrefs = {
@@ -82,7 +89,7 @@ const DEFAULT_PREFS: SavedPrefs = {
     showMusicMini: true,
   },
   decoder: 'iMPlayer HW+ (Ultra-Fast Dual Core)',
-  aspectRatio: 'Fit',
+  aspectRatio: 'Stretch',
   parentalLocked: true,
   extended: DEFAULT_EXTENDED,
 };
@@ -172,13 +179,13 @@ export function App() {
   const [prefs, setPrefs] = useState<SavedPrefs>(loadPrefs);
   const [appTheme500Id, setAppTheme500Id] = useState<string>(() => {
     try {
-      return localStorage.getItem(APP_THEME_500_STORAGE_KEY) || DEFAULT_CRYSTAL_THEME_500.id;
+      return localStorage.getItem(APP_THEME_500_STORAGE_KEY) || DEFAULT_CRYSTAL_THEME_561.id;
     } catch {
-      return DEFAULT_CRYSTAL_THEME_500.id;
+      return DEFAULT_CRYSTAL_THEME_561.id;
     }
   });
   const activeCrystalTheme = useMemo(
-    () => getCrystalTheme500ById(appTheme500Id),
+    () => getCrystalTheme561ById(appTheme500Id),
     [appTheme500Id]
   );
 
@@ -189,6 +196,15 @@ export function App() {
       // ignore storage errors
     }
   }, [appTheme500Id]);
+
+  // Apply live 0%-100% Drawer/Glass Opacity & S/M/B Global Font Scale to :root
+  useEffect(() => {
+    const root = document.documentElement;
+    const opacityFraction = clampGlassOpacity(prefs.extended.glassOpacity ?? 35) / 100;
+    const fontScaleFactor = resolveFontScaleFactor(prefs.extended.fontScale ?? 'M');
+    root.style.setProperty('--alpha-glass-opacity', opacityFraction.toFixed(3));
+    root.style.setProperty('--alpha-font-scale', fontScaleFactor.toFixed(3));
+  }, [prefs.extended.glassOpacity, prefs.extended.fontScale]);
 
   const [mode, setMode] = useState<AppMode>(() => {
     if (typeof window !== 'undefined') {
@@ -665,8 +681,9 @@ export function App() {
   const isCompact = winSize.h < 560 || winSize.w < 960;
 
   const cycleAspect = () => {
-    const list = ['Fit', 'Fill', 'Stretch', '16:9', '4:3'];
-    const next = list[(list.indexOf(prefs.aspectRatio) + 1) % list.length];
+    const list: readonly string[] = IMPLAYER_RATIOS;
+    const idx = list.indexOf(prefs.aspectRatio);
+    const next = list[(idx < 0 ? 0 : idx + 1) % list.length];
     setPrefs((p) => ({ ...p, aspectRatio: next }));
     showToast(`Aspect Ratio: ${next}`);
   };
@@ -724,6 +741,7 @@ export function App() {
               onWeatherModeChange={(idx) =>
                 setPrefs((p) => ({ ...p, extended: { ...p.extended, weatherMode: idx } }))
               }
+              onOpenSettings={() => setSettingsOpen(true)}
               onToast={showToast}
             />
           )}
@@ -736,6 +754,7 @@ export function App() {
             compact={isCompact}
             portrait={isPortrait}
             disabled={settingsOpen}
+            wheelStyle={prefs.extended.homeWheelStyle || 'golden3d'}
           />
 
           <div
@@ -855,6 +874,24 @@ export function App() {
                 >
                   <SkipForward className="w-3.5 h-3.5 fill-white" />
                 </button>
+
+                {/* 4th Corner Orb: Direct Radio+ Shortcut Orb */}
+                <button
+                  type="button"
+                  data-testid="home-radio-shortcut-btn"
+                  onClick={() => handleNavigateMode('RADIO')}
+                  aria-label="Open Radio+ Hub"
+                  title="Open Radio+ & Live Music Audio"
+                  style={{
+                    background:
+                      'linear-gradient(155deg, rgba(244,114,182,0.28) 0%, rgba(168,85,247,0.16) 54%, rgba(6,10,28,0.34) 100%)',
+                    borderColor: 'rgba(255, 255, 255, 0.80)',
+                    boxShadow: `0 8px 18px -5px rgba(0,0,0,0.48), 0 0 14px -3px rgba(244,114,182,0.75), inset 0 1px 2px rgba(255,255,255,0.88)`,
+                  }}
+                  className="crystal-orb w-9 h-9 rounded-full flex items-center justify-center text-white active:scale-90 cursor-pointer"
+                >
+                  <Music2 className="w-4 h-4 text-pink-100 drop-shadow" />
+                </button>
               </div>
             ) : (
               <div />
@@ -883,6 +920,7 @@ export function App() {
                 onWeatherModeChange={(idx) =>
                   setPrefs((p) => ({ ...p, extended: { ...p.extended, weatherMode: idx } }))
                 }
+                onOpenSettings={() => setSettingsOpen(true)}
                 onToast={showToast}
               />
             ) : null
@@ -944,6 +982,7 @@ export function App() {
                 onWeatherModeChange={(idx) =>
                   setPrefs((p) => ({ ...p, extended: { ...p.extended, weatherMode: idx } }))
                 }
+                onOpenSettings={() => setSettingsOpen(true)}
                 onToast={showToast}
               />
             ) : null
@@ -1056,8 +1095,8 @@ export function App() {
         onImportCustomM3u={handleImportCustomM3u}
         onResetDefaults={() => {
           setPrefs(DEFAULT_PREFS);
-          setAppTheme500Id(DEFAULT_CRYSTAL_THEME_500.id);
-          showToast('All settings restored to Crystal Violet Rose defaults');
+          setAppTheme500Id(DEFAULT_CRYSTAL_THEME_561.id);
+          showToast('All settings restored to Alpha + Crystal defaults');
         }}
         googleUser={googleUser}
         googleToken={googleToken}

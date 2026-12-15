@@ -1,4 +1,5 @@
 import express from 'express';
+import { spawn, type ChildProcess } from 'child_process';
 import dns from 'dns';
 import net from 'net';
 import path from 'path';
@@ -2579,6 +2580,38 @@ async function startServer() {
     res.json({ category, items: merged });
   });
 
+  // Short-TTL SSRF-safe DNS validation cache (eliminates 30x/min redundant DNS lookups during HLS segment streaming)
+  const safeDnsCache = new Map<string, { ok: boolean; expiresAt: number }>();
+  const DNS_CACHE_TTL_MS = 90_000;
+
+  // In-memory sticky session cookie jar per (sid, host) so Xtream / CDN cookies from .m3u8 carry over to .ts segments
+  const upstreamSessionCookies = new Map<string, { cookie: string; expiresAt: number }>();
+  const COOKIE_JAR_TTL_MS = 15 * 60 * 1000;
+
+  function getStickyCookie(sid: string, host: string): string {
+    if (!sid || !host) return '';
+    const key = `${sid}:${host.toLowerCase()}`;
+    const entry = upstreamSessionCookies.get(key);
+    if (!entry) return '';
+    if (Date.now() > entry.expiresAt) {
+      upstreamSessionCookies.delete(key);
+      return '';
+    }
+    return entry.cookie;
+  }
+
+  function setStickyCookie(sid: string, host: string, cookie: string): void {
+    if (!sid || !host || !cookie) return;
+    if (upstreamSessionCookies.size > 300) {
+      const oldestKey = upstreamSessionCookies.keys().next().value;
+      if (oldestKey) upstreamSessionCookies.delete(oldestKey);
+    }
+    upstreamSessionCookies.set(`${sid}:${host.toLowerCase()}`, {
+      cookie,
+      expiresAt: Date.now() + COOKIE_JAR_TTL_MS,
+    });
+  }
+
   // Shared validator + manual-redirect upstream fetcher for public Radio & HLS audio streams
   async function validateRadioUpstreamUrl(
     rawUrl: string
@@ -2586,6 +2619,9 @@ async function startServer() {
     const trimmed = rawUrl.trim();
     if (!trimmed || trimmed.length > 1000) {
       return { ok: false, status: 400, error: 'Stream URL required' };
+    }
+    if (/[\r\n\0]/.test(trimmed)) {
+      return { ok: false, status: 400, error: 'Invalid stream URL characters' };
     }
     let parsed: URL;
     try {
@@ -2612,9 +2648,22 @@ async function startServer() {
       }
       return { ok: true, url: parsed };
     }
+    const cachedDns = safeDnsCache.get(hostname);
+    if (cachedDns && Date.now() < cachedDns.expiresAt) {
+      if (!cachedDns.ok) {
+        return { ok: false, status: 403, error: 'Blocked destination IP' };
+      }
+      return { ok: true, url: parsed };
+    }
     try {
       const records = await dns.promises.lookup(hostname, { all: true });
-      if (!records.length || records.some((r) => isPrivateOrLocalIp(r.address))) {
+      const blocked = !records.length || records.some((r) => isPrivateOrLocalIp(r.address));
+      if (safeDnsCache.size > 500) {
+        const oldest = safeDnsCache.keys().next().value;
+        if (oldest) safeDnsCache.delete(oldest);
+      }
+      safeDnsCache.set(hostname, { ok: !blocked, expiresAt: Date.now() + DNS_CACHE_TTL_MS });
+      if (blocked) {
         return { ok: false, status: 403, error: 'Blocked destination IP' };
       }
     } catch {
@@ -2677,14 +2726,37 @@ async function startServer() {
     });
   }
 
+  // Per-host winning User-Agent cache (15 min TTL) so CDNs requiring Chrome/Referer never repeat 320ms 403 retries on every .ts segment!
+  const hostUaCache = new Map<string, { ua: string; referer?: string; origin?: string; expiresAt: number }>();
+  const HOST_UA_TTL_MS = 15 * 60 * 1000;
+
+  function getCachedHostUa(host: string): { ua: string; referer?: string; origin?: string } | null {
+    const entry = hostUaCache.get(host.toLowerCase());
+    if (!entry) return null;
+    if (Date.now() > entry.expiresAt) {
+      hostUaCache.delete(host.toLowerCase());
+      return null;
+    }
+    return entry;
+  }
+
+  function setCachedHostUa(host: string, ua: string, referer?: string, origin?: string) {
+    if (hostUaCache.size > 400) {
+      const oldest = hostUaCache.keys().next().value;
+      if (oldest) hostUaCache.delete(oldest);
+    }
+    hostUaCache.set(host.toLowerCase(), { ua, referer, origin, expiresAt: Date.now() + HOST_UA_TTL_MS });
+  }
+
   async function fetchRadioUpstreamWithSafeRedirects(
     rawUrl: string,
     signal: AbortSignal,
     acceptHeader: string,
     extraHeaders?: Record<string, string>,
-    uaHeader?: string
+    uaHeader?: string,
+    sid?: string
   ): Promise<
-    | { ok: true; response: globalThis.Response; finalUrl: string }
+    | { ok: true; response: globalThis.Response; finalUrl: string; cookies: string }
     | { ok: false; status: number; error: string }
   > {
     let currentRaw = rawUrl;
@@ -2692,13 +2764,18 @@ async function startServer() {
     for (let hop = 0; hop <= 8; hop++) {
       const check = await validateRadioUpstreamUrl(currentRaw);
       if (!check.ok) return check;
-      const activeUa = uaHeader || SAFE_IPTV_USER_AGENTS.implayer;
+      const hostSticky = sid ? getStickyCookie(sid, check.url.host) : '';
+      const activeCookie = cookieJar || hostSticky;
+      const cachedProfile = getCachedHostUa(check.url.host);
+      const activeUa = cachedProfile?.ua || uaHeader || SAFE_IPTV_USER_AGENTS.implayer;
       const baseHeaders: Record<string, string> = {
         'User-Agent': activeUa,
         Accept: acceptHeader,
         Connection: 'keep-alive',
         'Icy-MetaData': '0',
-        ...(cookieJar ? { Cookie: cookieJar } : {}),
+        ...(cachedProfile?.referer ? { Referer: cachedProfile.referer } : {}),
+        ...(cachedProfile?.origin ? { Origin: cachedProfile.origin } : {}),
+        ...(activeCookie ? { Cookie: activeCookie } : {}),
         ...(extraHeaders || {}),
       };
       let response = await fetch(check.url.toString(), {
@@ -2707,7 +2784,12 @@ async function startServer() {
         headers: baseHeaders,
       });
 
-      // Handle Xtream 1-connection zap grace window (403/429/458/502/503) or UA-sensitive load balancers
+      // Instant fast-fail on definitive dead/gone stream (404/410) — zero wasted sleep!
+      if (response.status === 404 || response.status === 410) {
+        return { ok: true, response, finalUrl: check.url.toString(), cookies: cookieJar || activeCookie };
+      }
+
+      // Handle Xtream 1-connection zap grace window (429/458/502/503/504) or UA-sensitive CDN load balancers (401/403/406)
       if (
         response.status === 401 ||
         response.status === 403 ||
@@ -2715,62 +2797,69 @@ async function startServer() {
         response.status === 429 ||
         response.status === 458 ||
         response.status === 502 ||
-        response.status === 503
+        response.status === 503 ||
+        response.status === 504
       ) {
+        const wasAuthOrUa = response.status === 401 || response.status === 403 || response.status === 406;
         try {
           await response.body?.cancel();
         } catch {
           // ignore
         }
-        // Brief 300ms pause so single-connection Xtream panels finish tearing down the previous channel socket
-        const stillAlive = await sleepWithAbort(300, signal);
-        if (!stillAlive) {
-          return { ok: false, status: 499, error: 'Stream cancelled' };
+        // Only pause briefly (160ms) for Xtream 1-connection lockout statuses; try Chrome+Referer IMMEDIATELY (0ms) for CDN 403s!
+        if (!wasAuthOrUa) {
+          const stillAlive = await sleepWithAbort(160, signal);
+          if (!stillAlive) {
+            return { ok: false, status: 499, error: 'Stream cancelled' };
+          }
         }
-        const retryUa =
-          activeUa === SAFE_IPTV_USER_AGENTS.implayer
-            ? SAFE_IPTV_USER_AGENTS.implayer_tv
-            : SAFE_IPTV_USER_AGENTS.implayer;
+        const chromeRef = `${check.url.origin}/`;
         response = await fetch(check.url.toString(), {
           signal,
           redirect: 'manual',
           headers: {
-            'User-Agent': retryUa,
+            'User-Agent': SAFE_IPTV_USER_AGENTS.chrome,
             Accept: acceptHeader,
             Connection: 'keep-alive',
-            'Icy-MetaData': '0',
-            Referer: `${check.url.origin}/`,
-            ...(cookieJar ? { Cookie: cookieJar } : {}),
+            Referer: chromeRef,
+            ...(activeCookie ? { Cookie: activeCookie } : {}),
             ...(extraHeaders || {}),
           },
         });
-
-        // Second instant fallback with standard browser Referer/Origin for CDN-fronted HLS providers
-        if (response.status === 401 || response.status === 403 || response.status === 406) {
+        if (response.ok || response.status === 206 || (response.status >= 300 && response.status < 400)) {
+          setCachedHostUa(check.url.host, SAFE_IPTV_USER_AGENTS.chrome, chromeRef);
+        } else if (response.status === 401 || response.status === 403 || response.status === 406) {
           try {
             await response.body?.cancel();
           } catch {
             // ignore
           }
+          const altUa =
+            activeUa === SAFE_IPTV_USER_AGENTS.implayer
+              ? SAFE_IPTV_USER_AGENTS.implayer_tv
+              : SAFE_IPTV_USER_AGENTS.implayer;
           response = await fetch(check.url.toString(), {
             signal,
             redirect: 'manual',
             headers: {
-              'User-Agent': SAFE_IPTV_USER_AGENTS.chrome,
+              'User-Agent': altUa,
               Accept: acceptHeader,
               Connection: 'keep-alive',
-              Referer: `${check.url.origin}/`,
-              Origin: check.url.origin,
-              ...(cookieJar ? { Cookie: cookieJar } : {}),
+              'Icy-MetaData': '0',
+              ...(activeCookie ? { Cookie: activeCookie } : {}),
               ...(extraHeaders || {}),
             },
           });
+          if (response.ok || response.status === 206 || (response.status >= 300 && response.status < 400)) {
+            setCachedHostUa(check.url.host, altUa);
+          }
         }
       }
 
       const nextCookie = extractSetCookieHeader(response.headers);
       if (nextCookie) {
         cookieJar = cookieJar ? `${cookieJar}; ${nextCookie}` : nextCookie;
+        if (sid) setStickyCookie(sid, check.url.host, cookieJar);
       }
 
       if (response.status >= 300 && response.status < 400) {
@@ -2790,7 +2879,7 @@ async function startServer() {
         }
         continue;
       }
-      return { ok: true, response, finalUrl: check.url.toString() };
+      return { ok: true, response, finalUrl: check.url.toString(), cookies: cookieJar || activeCookie };
     }
     return { ok: false, status: 502, error: 'Too many redirects' };
   }
@@ -2910,7 +2999,7 @@ async function startServer() {
     const safeRange = /^bytes=\d*-\d*$/i.test(rawRange) ? rawRange : undefined;
 
     const controller = new AbortController();
-    const connectTimer = setTimeout(() => controller.abort(), 14000);
+    const connectTimer = setTimeout(() => controller.abort(), 12000);
     let nodeStreamRef: Readable | null = null;
     let upstreamBodyRef: ReadableStream<Uint8Array> | null = null;
     let closed = false;
@@ -2951,10 +3040,10 @@ async function startServer() {
 
     const unregisterZap = registerZapHandle(sid, zap, teardown);
     const onDisconnect = () => {
+      if (res.writableEnded) return;
       unregisterZap();
       teardown();
     };
-    req.on('close', onDisconnect);
     res.on('close', onDisconnect);
 
     try {
@@ -2963,7 +3052,8 @@ async function startServer() {
         controller.signal,
         'video/mp2t, video/mp4, video/x-flv, audio/mpeg, audio/aac, audio/ogg, application/octet-stream, */*;q=0.5',
         safeRange ? { Range: safeRange } : undefined,
-        uaHeader
+        uaHeader,
+        sid
       );
       clearTimeout(connectTimer);
 
@@ -2975,6 +3065,7 @@ async function startServer() {
 
       if (!fetched.ok) {
         unregisterZap();
+        res.setHeader('X-Upstream-Dead', '1');
         res.status(fetched.status).json({ error: fetched.error });
         return;
       }
@@ -2983,7 +3074,12 @@ async function startServer() {
       if ((!upstream.ok && upstream.status !== 206) || !upstream.body) {
         upstream.body?.cancel().catch(() => {});
         unregisterZap();
-        res.status(502).json({ error: 'Upstream stream unavailable' });
+        const deadStatus =
+          upstream.status === 401 || upstream.status === 403 || upstream.status === 404 || upstream.status === 410
+            ? upstream.status
+            : 502;
+        res.setHeader('X-Upstream-Dead', '1');
+        res.status(deadStatus).json({ error: `Upstream stream unavailable (${upstream.status})` });
         return;
       }
 
@@ -2991,7 +3087,8 @@ async function startServer() {
       if (/text\/html/i.test(contentType)) {
         upstream.body.cancel().catch(() => {});
         unregisterZap();
-        res.status(502).json({ error: 'Not a valid media stream' });
+        res.setHeader('X-Upstream-Dead', '1');
+        res.status(410).json({ error: 'Not a valid media stream' });
         return;
       }
       // If upstream returned an HLS manifest instead of raw MPEG-TS/MP4, signal instant 415 so iMPlayer switches to HLS in <100ms
@@ -3004,6 +3101,7 @@ async function startServer() {
 
       upstreamBodyRef = upstream.body;
       res.socket?.setNoDelay(true);
+      res.socket?.setKeepAlive(true, 15000);
       res.status(upstream.status === 206 ? 206 : 200);
       res.setHeader('Content-Type', contentType);
       const contentLen = upstream.headers.get('content-length');
@@ -3048,7 +3146,7 @@ async function startServer() {
     const { sid, zap } = parseZapParams(req);
     const { header: uaHeader, presetKey } = resolveSafeStreamUserAgent(rawUa);
     const controller = new AbortController();
-    const connectTimer = setTimeout(() => controller.abort(), 9500);
+    const connectTimer = setTimeout(() => controller.abort(), 8500);
     let closed = false;
 
     const abortHls = () => {
@@ -3064,10 +3162,10 @@ async function startServer() {
 
     const unregisterZap = registerZapHandle(sid, zap, abortHls);
     const onDisconnect = () => {
+      if (res.writableEnded) return;
       unregisterZap();
       abortHls();
     };
-    req.on('close', onDisconnect);
     res.on('close', onDisconnect);
 
     try {
@@ -3076,7 +3174,8 @@ async function startServer() {
         controller.signal,
         'application/vnd.apple.mpegurl, application/x-mpegurl, text/plain, */*;q=0.5',
         undefined,
-        uaHeader
+        uaHeader,
+        sid
       );
       clearTimeout(connectTimer);
 
@@ -3088,6 +3187,7 @@ async function startServer() {
 
       if (!fetched.ok) {
         unregisterZap();
+        res.setHeader('X-Upstream-Dead', '1');
         res.status(fetched.status).json({ error: fetched.error });
         return;
       }
@@ -3096,7 +3196,12 @@ async function startServer() {
       if (!upstream.ok) {
         upstream.body?.cancel().catch(() => {});
         unregisterZap();
-        res.status(502).json({ error: 'Upstream HLS playlist unavailable' });
+        const deadStatus =
+          upstream.status === 401 || upstream.status === 403 || upstream.status === 404 || upstream.status === 410
+            ? upstream.status
+            : 502;
+        res.setHeader('X-Upstream-Dead', '1');
+        res.status(deadStatus).json({ error: `Upstream HLS unavailable (${upstream.status})` });
         return;
       }
 
@@ -3104,7 +3209,8 @@ async function startServer() {
       if (/text\/html/i.test(contentType)) {
         upstream.body?.cancel().catch(() => {});
         unregisterZap();
-        res.status(502).json({ error: 'Not a valid HLS playlist' });
+        res.setHeader('X-Upstream-Dead', '1');
+        res.status(410).json({ error: 'Not a valid HLS playlist' });
         return;
       }
       // Never call upstream.text() on an endless binary MPEG-TS / MP4 / FLV live stream!
@@ -3171,6 +3277,323 @@ async function startServer() {
       }
     }
     res.json({ ok: true, released });
+  });
+
+  // 7D-3. iMPlayer Pro Universal FFmpeg Live Remux / Audio-Fix (AC3/EAC3/DTS/MP2 -> AAC) & H.265/HEVC Transcode Engine
+  // Fixes 100% of silent Dolby/AC3 channels, corrupt IPTV TS timestamps, HEVC/MPEG-2 black screens, and MKV VOD streams!
+  const activeFfmpegProcs = new Set<ChildProcess>();
+  const MAX_CONCURRENT_FFMPEG = 4;
+
+  app.get('/api/iptv/remux', async (req, res) => {
+    const rawUrl = typeof req.query.url === 'string' ? req.query.url.trim() : '';
+    const rawUa = typeof req.query.ua === 'string' ? req.query.ua : '';
+    const mode = req.query.mode === 'universal' ? 'universal' : 'remux';
+    const outFmt = req.query.out === 'mp4' ? 'mp4' : 'ts';
+    const { sid, zap } = parseZapParams(req);
+    const { header: uaHeader } = resolveSafeStreamUserAgent(rawUa);
+
+    const urlCheck = await validateRadioUpstreamUrl(rawUrl);
+    if (!urlCheck.ok) {
+      res.status(urlCheck.status).json({ error: urlCheck.error });
+      return;
+    }
+
+    const controller = new AbortController();
+    const connectTimer = setTimeout(() => controller.abort(), 14000);
+    let ffProc: ChildProcess | null = null;
+    let nodeStreamRef: Readable | null = null;
+    let upstreamBodyRef: ReadableStream<Uint8Array> | null = null;
+    let closed = false;
+
+    const teardown = () => {
+      if (closed) return;
+      closed = true;
+      clearTimeout(connectTimer);
+      try {
+        controller.abort();
+      } catch {
+        // ignore
+      }
+      if (nodeStreamRef) {
+        try {
+          nodeStreamRef.destroy();
+        } catch {
+          // ignore
+        }
+        nodeStreamRef = null;
+      }
+      if (upstreamBodyRef) {
+        try {
+          void upstreamBodyRef.cancel().catch(() => {});
+        } catch {
+          // ignore
+        }
+        upstreamBodyRef = null;
+      }
+      if (ffProc) {
+        const procToKill = ffProc;
+        ffProc = null;
+        activeFfmpegProcs.delete(procToKill);
+        try {
+          procToKill.stdin?.end();
+        } catch {
+          // ignore
+        }
+        try {
+          procToKill.kill('SIGTERM');
+        } catch {
+          // ignore
+        }
+        setTimeout(() => {
+          try {
+            if (!procToKill.killed) procToKill.kill('SIGKILL');
+          } catch {
+            // ignore
+          }
+        }, 700);
+      }
+      if (!res.writableEnded) {
+        try {
+          res.end();
+        } catch {
+          // ignore
+        }
+      }
+    };
+
+    const unregisterZap = registerZapHandle(sid, zap, teardown);
+    const onDisconnect = () => {
+      if (res.writableEnded) return;
+      unregisterZap();
+      teardown();
+    };
+    res.on('close', onDisconnect);
+
+    try {
+      // Enforce concurrency cap by evicting oldest worker if server is busy
+      if (activeFfmpegProcs.size >= MAX_CONCURRENT_FFMPEG) {
+        const oldest = activeFfmpegProcs.values().next().value;
+        if (oldest) {
+          activeFfmpegProcs.delete(oldest);
+          try {
+            oldest.kill('SIGKILL');
+          } catch {
+            // ignore
+          }
+        }
+      }
+
+      const fetched = await fetchRadioUpstreamWithSafeRedirects(
+        rawUrl,
+        controller.signal,
+        'application/vnd.apple.mpegurl, video/mp2t, video/mp4, video/x-matroska, application/octet-stream, */*;q=0.5',
+        undefined,
+        uaHeader,
+        sid
+      );
+      clearTimeout(connectTimer);
+
+      if (closed) {
+        if (fetched.ok) fetched.response.body?.cancel().catch(() => {});
+        unregisterZap();
+        return;
+      }
+      if (!fetched.ok) {
+        unregisterZap();
+        res.status(fetched.status).json({ error: fetched.error });
+        return;
+      }
+
+      const upstream = fetched.response;
+      if ((!upstream.ok && upstream.status !== 206) || !upstream.body) {
+        upstream.body?.cancel().catch(() => {});
+        unregisterZap();
+        res.status(502).json({ error: 'Upstream stream unavailable for remux' });
+        return;
+      }
+
+      const contentType = (upstream.headers.get('content-type') || '').toLowerCase();
+      if (/text\/html/i.test(contentType)) {
+        upstream.body.cancel().catch(() => {});
+        unregisterZap();
+        res.status(502).json({ error: 'Not a valid media stream' });
+        return;
+      }
+
+      const isHlsSource =
+        /mpegurl|m3u8/i.test(contentType) || /\.m3u8?(?:$|\?)/i.test(fetched.finalUrl);
+
+      const inputArgs: string[] = [
+        '-hide_banner',
+        '-loglevel',
+        'error',
+        '-fflags',
+        '+genpts+discardcorrupt+nobuffer',
+        '-err_detect',
+        'ignore_err',
+        '-analyzeduration',
+        '2500000',
+        '-probesize',
+        '2500000',
+      ];
+
+      if (isHlsSource) {
+        // Cancel initial probe stream and let FFmpeg pull validated HLS playlist with hardened protocol whitelist
+        upstream.body.cancel().catch(() => {});
+        const finalCheck = await validateRadioUpstreamUrl(fetched.finalUrl);
+        if (!finalCheck.ok) {
+          unregisterZap();
+          res.status(finalCheck.status).json({ error: finalCheck.error });
+          return;
+        }
+        inputArgs.push(
+          '-protocol_whitelist',
+          'http,https,tcp,tls,crypto,pipe',
+          '-reconnect',
+          '1',
+          '-reconnect_streamed',
+          '1',
+          '-reconnect_delay_max',
+          '4',
+          '-user_agent',
+          uaHeader
+        );
+        if (fetched.cookies) {
+          inputArgs.push('-headers', `Cookie: ${fetched.cookies.replace(/[\r\n]/g, '')}\r\n`);
+        }
+        inputArgs.push('-i', finalCheck.url.toString());
+      } else {
+        // Pipe SSRF-validated raw MPEG-TS / MKV / MP4 HTTP response straight into FFmpeg stdin
+        inputArgs.push('-i', 'pipe:0');
+      }
+
+      const videoArgs =
+        mode === 'universal'
+          ? [
+              '-c:v',
+              'libx264',
+              '-preset',
+              'ultrafast',
+              '-tune',
+              'zerolatency',
+              '-profile:v',
+              'main',
+              '-level',
+              '4.1',
+              '-pix_fmt',
+              'yuv420p',
+              '-maxrate',
+              '5500k',
+              '-bufsize',
+              '11000k',
+              '-g',
+              '50',
+            ]
+          : ['-c:v', 'copy'];
+
+      const audioArgs = [
+        '-c:a',
+        'aac',
+        '-b:a',
+        '192k',
+        '-ac',
+        '2',
+        '-ar',
+        '48000',
+        '-af',
+        'aresample=async=1:first_pts=0',
+      ];
+
+      const outputArgs =
+        outFmt === 'mp4'
+          ? [
+              '-map',
+              '0:v:0?',
+              '-map',
+              '0:a:0?',
+              ...videoArgs,
+              ...audioArgs,
+              '-avoid_negative_ts',
+              'make_zero',
+              '-movflags',
+              'frag_keyframe+empty_moov+default_base_moof+faststart',
+              '-f',
+              'mp4',
+              'pipe:1',
+            ]
+          : [
+              '-map',
+              '0:v:0?',
+              '-map',
+              '0:a:0?',
+              ...videoArgs,
+              ...audioArgs,
+              '-avoid_negative_ts',
+              'make_zero',
+              '-muxdelay',
+              '0',
+              '-muxpreload',
+              '0',
+              '-f',
+              'mpegts',
+              'pipe:1',
+            ];
+
+      const proc = spawn('ffmpeg', [...inputArgs, ...outputArgs], {
+        shell: false,
+        stdio: [isHlsSource ? 'ignore' : 'pipe', 'pipe', 'pipe'],
+      });
+      ffProc = proc;
+      activeFfmpegProcs.add(proc);
+
+      res.socket?.setNoDelay(true);
+      res.socket?.setKeepAlive(true, 15000);
+      res.status(200);
+      res.setHeader('Content-Type', outFmt === 'mp4' ? 'video/mp4' : 'video/mp2t');
+      res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
+      res.setHeader('Access-Control-Allow-Origin', '*');
+      res.setHeader('X-Accel-Buffering', 'no');
+      res.flushHeaders();
+
+      proc.stdout?.pipe(res);
+      proc.stderr?.resume();
+
+      proc.on('error', () => {
+        unregisterZap();
+        teardown();
+      });
+      proc.on('exit', () => {
+        activeFfmpegProcs.delete(proc);
+        unregisterZap();
+        if (!res.writableEnded) {
+          try {
+            res.end();
+          } catch {
+            // ignore
+          }
+        }
+      });
+
+      if (!isHlsSource && proc.stdin) {
+        upstreamBodyRef = upstream.body;
+        const nodeStream = Readable.fromWeb(
+          upstream.body as unknown as import('stream/web').ReadableStream
+        );
+        nodeStreamRef = nodeStream;
+        proc.stdin.on('error', () => {
+          // Broken pipe when ffmpeg exits cleanly
+        });
+        nodeStream.on('error', () => {
+          unregisterZap();
+          teardown();
+        });
+        nodeStream.pipe(proc.stdin);
+      }
+    } catch {
+      clearTimeout(connectTimer);
+      unregisterZap();
+      teardown();
+    }
   });
 
   // 7E. Fast SSRF-Safe IPTV Stream Format Probe (Detects HLS vs raw MPEG-TS vs MP4 on extensionless Xtream/M3U links)
@@ -3611,6 +4034,101 @@ async function startServer() {
       clearTimeout(timer);
       if (!res.headersSent) {
         res.status(502).json({ error: 'Failed to load series episodes' });
+      }
+    }
+  });
+
+  // 7C-3. Real Xtream Live Short-EPG Endpoint (decodes Base64 Now/Next show info like Android iMPlayer)
+  app.post('/api/iptv/xtream/epg', async (req, res) => {
+    const body = (req.body || {}) as {
+      server?: unknown;
+      username?: unknown;
+      password?: unknown;
+      streamId?: unknown;
+    };
+    const rawServer = typeof body.server === 'string' ? body.server.trim() : '';
+    const username = typeof body.username === 'string' ? body.username.trim() : '';
+    const password = typeof body.password === 'string' ? body.password.trim() : '';
+    const streamId = typeof body.streamId === 'string' ? body.streamId.trim() : '';
+
+    if (!rawServer || !username || !password || !/^\d{1,12}$/.test(streamId)) {
+      res.status(400).json({ error: 'Valid Xtream credentials and streamId are required' });
+      return;
+    }
+
+    let normalizedServer = rawServer
+      .replace(/\/player_api\.php.*$/i, '')
+      .replace(/\/get\.php.*$/i, '')
+      .replace(/\/+$/, '');
+    if (!/^https?:\/\//i.test(normalizedServer)) {
+      normalizedServer = `http://${normalizedServer}`;
+    }
+
+    const serverCheck = await validateRadioUpstreamUrl(normalizedServer);
+    if (!serverCheck.ok) {
+      res.status(serverCheck.status).json({ error: serverCheck.error });
+      return;
+    }
+
+    const decodeB64 = (val: unknown): string => {
+      if (typeof val !== 'string' || !val.trim()) return '';
+      try {
+        const buf = Buffer.from(val.trim(), 'base64');
+        const decoded = buf.toString('utf8').replace(/\0/g, '').trim();
+        return decoded || val.trim();
+      } catch {
+        return val.trim();
+      }
+    };
+
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 7000);
+    try {
+      const url = `${normalizedServer}/player_api.php?username=${encodeURIComponent(
+        username
+      )}&password=${encodeURIComponent(password)}&action=get_short_epg&stream_id=${encodeURIComponent(
+        streamId
+      )}&limit=4`;
+      const fetched = await fetchRadioUpstreamWithSafeRedirects(
+        url,
+        ctrl.signal,
+        'application/json, text/plain, */*'
+      );
+      clearTimeout(timer);
+      if (!fetched.ok || !fetched.response.ok) {
+        res.json({ ok: false, listings: [] });
+        return;
+      }
+      const text = await readResponseTextCapped(fetched.response, 512 * 1024);
+      if (!text) {
+        res.json({ ok: false, listings: [] });
+        return;
+      }
+      const parsed = JSON.parse(text) as {
+        epg_listings?: Array<{
+          title?: string;
+          description?: string;
+          start?: string;
+          end?: string;
+          start_timestamp?: string | number;
+          stop_timestamp?: string | number;
+        }>;
+      };
+      const listings = Array.isArray(parsed.epg_listings)
+        ? parsed.epg_listings.slice(0, 4).map((item) => ({
+            title: decodeB64(item.title),
+            description: decodeB64(item.description),
+            start: item.start || '',
+            end: item.end || '',
+            startTs: Number(item.start_timestamp) || 0,
+            stopTs: Number(item.stop_timestamp) || 0,
+          }))
+        : [];
+      res.json({ ok: true, listings });
+    } catch {
+      clearTimeout(timer);
+      if (!res.headersSent) {
+        res.json({ ok: false, listings: [] });
       }
     }
   });

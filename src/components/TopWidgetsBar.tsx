@@ -1,6 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { Calendar, CloudSun, RefreshCw, Trophy, X } from 'lucide-react';
 import { INDIAN_FESTIVALS, SPORTS_AND_NEWS } from '../data/stvCatalog';
 import { CrystalStarGlints } from './CrystalStarGlints';
+import { getNativeWindowsBridge } from '../utils/windowsNativeBridge';
 import {
   classifyLiveWeather,
   extractDistrictLabel,
@@ -26,7 +28,20 @@ export interface TopWidgetsBarProps {
   prefs: WidgetPrefs;
   weatherMode?: number;
   onWeatherModeChange?: (idx: number) => void;
+  onOpenSettings?: () => void;
   onToast: (msg: string) => void;
+}
+
+interface DailyForecastItem {
+  date: string;
+  hi: number;
+  lo: number;
+  code: number;
+}
+
+interface HourlyForecastItem {
+  time: string;
+  temp: number;
 }
 
 interface LiveWeatherState {
@@ -35,12 +50,18 @@ interface LiveWeatherState {
   feelsLike: number | null;
   hi: number | null;
   lo: number | null;
+  yestHi: number | null;
+  yestLo: number | null;
+  tomHi: number | null;
+  tomLo: number | null;
   humidity: number | null;
   wind: number | null;
   isDay?: number;
   kind: WeatherKind;
   label: string;
   isLiveApi: boolean;
+  daily: DailyForecastItem[];
+  hourly: HourlyForecastItem[];
 }
 
 interface TelemetryDialSpec {
@@ -1359,6 +1380,7 @@ const BroadcastStudioEmblem: React.FC<{ kind: 'CRICKET' | 'FOOTBALL' | 'NEWS'; s
 export const TopWidgetsBar: React.FC<TopWidgetsBarProps> = ({
   portrait,
   prefs,
+  onOpenSettings,
   onToast,
 }) => {
   const barRef = useRef<HTMLDivElement | null>(null);
@@ -1379,12 +1401,18 @@ export const TopWidgetsBar: React.FC<TopWidgetsBarProps> = ({
     feelsLike: null,
     hi: null,
     lo: null,
+    yestHi: null,
+    yestLo: null,
+    tomHi: null,
+    tomLo: null,
     humidity: null,
     wind: null,
     isDay: undefined,
     kind: 'rain',
     label: 'SYNCING LIVE WEATHER',
     isLiveApi: false,
+    daily: [],
+    hourly: [],
   }));
 
   // Live telemetry values (Real browser downlink converted to MB/s + live RAM/CPU)
@@ -1400,6 +1428,7 @@ export const TopWidgetsBar: React.FC<TopWidgetsBarProps> = ({
     return 4.6;
   });
   const [cleaningRam, setCleaningRam] = useState(false);
+  const [activeWidgetModal, setActiveWidgetModal] = useState<'festivals' | 'sports' | 'weather' | null>(null);
 
   // Fetch genuine live weather for Jiribam, Manipur (24.8074°N, 93.1235°E) via Open-Meteo
   // (including real-time rain, showers, precipitation, wind gusts & convective CAPE for lightning detection).
@@ -1436,7 +1465,7 @@ export const TopWidgetsBar: React.FC<TopWidgetsBarProps> = ({
           fetch(
             `https://api.open-meteo.com/v1/forecast?latitude=${lat.toFixed(4)}&longitude=${lon.toFixed(
               4
-            )}&current=temperature_2m,apparent_temperature,relative_humidity_2m,precipitation,rain,showers,weather_code,cloud_cover,wind_speed_10m,wind_gusts_10m,is_day&hourly=cape&daily=temperature_2m_max,temperature_2m_min&timezone=auto&forecast_days=1`
+            )}&current=temperature_2m,apparent_temperature,relative_humidity_2m,precipitation,rain,showers,weather_code,cloud_cover,wind_speed_10m,wind_gusts_10m,is_day&hourly=temperature_2m,cape&daily=temperature_2m_max,temperature_2m_min,weather_code&timezone=auto&past_days=1&forecast_days=7`
           ),
           lookupDistrict ? resolveDistrictName(lat, lon, fallbackCity) : Promise.resolve(fallbackCity),
         ]);
@@ -1450,6 +1479,7 @@ export const TopWidgetsBar: React.FC<TopWidgetsBarProps> = ({
         // Read current-hour convective CAPE (J/kg) for accurate lightning potential alongside rain
         const curTimePrefix = String(data.current.time || '').slice(0, 13);
         const hourlyTimes: string[] = Array.isArray(data.hourly?.time) ? data.hourly.time : [];
+        const hourlyTemps: number[] = Array.isArray(data.hourly?.temperature_2m) ? data.hourly.temperature_2m : [];
         const hourlyCape: number[] = Array.isArray(data.hourly?.cape) ? data.hourly.cape : [];
         const hourIdx = hourlyTimes.findIndex((t) => String(t).startsWith(curTimePrefix));
         const currentCape = hourIdx >= 0 ? Number(hourlyCape[hourIdx] ?? 0) : 0;
@@ -1468,20 +1498,49 @@ export const TopWidgetsBar: React.FC<TopWidgetsBarProps> = ({
           phase
         );
 
+        const dailyDates: string[] = Array.isArray(data.daily?.time) ? data.daily.time : [];
+        const dailyMax: number[] = Array.isArray(data.daily?.temperature_2m_max) ? data.daily.temperature_2m_max : [];
+        const dailyMin: number[] = Array.isArray(data.daily?.temperature_2m_min) ? data.daily.temperature_2m_min : [];
+        const dailyCode: number[] = Array.isArray(data.daily?.weather_code) ? data.daily.weather_code : [];
+
+        // With past_days=1, index 0 = Yesterday, index 1 = Today, index 2 = Tomorrow
+        const todayIdx = dailyDates.length > 1 ? 1 : 0;
+        const yestIdx = dailyDates.length > 1 ? 0 : -1;
+        const tomIdx = dailyDates.length > 2 ? 2 : -1;
+
+        const dailyForecast: DailyForecastItem[] = dailyDates.slice(todayIdx, todayIdx + 7).map((dt, k) => ({
+          date: dt,
+          hi: Math.round(Number(dailyMax[todayIdx + k] ?? data.current.temperature_2m ?? 0)),
+          lo: Math.round(Number(dailyMin[todayIdx + k] ?? data.current.temperature_2m ?? 0)),
+          code: Number(dailyCode[todayIdx + k] ?? 0),
+        }));
+
+        const startHr = Math.max(0, hourIdx >= 0 ? hourIdx : 0);
+        const hourlyForecast: HourlyForecastItem[] = hourlyTimes.slice(startHr, startHr + 12).map((tm, k) => ({
+          time: String(tm).slice(11, 16) || `${k}:00`,
+          temp: Math.round(Number(hourlyTemps[startHr + k] ?? data.current.temperature_2m ?? 0)),
+        }));
+
         setLiveWeather({
           city: districtLabel.toUpperCase(),
           temp: Math.round(Number(data.current.temperature_2m ?? 0)),
           feelsLike: Math.round(
             Number(data.current.apparent_temperature ?? data.current.temperature_2m ?? 0)
           ),
-          hi: Math.round(Number(data.daily?.temperature_2m_max?.[0] ?? data.current.temperature_2m ?? 0)),
-          lo: Math.round(Number(data.daily?.temperature_2m_min?.[0] ?? data.current.temperature_2m ?? 0)),
+          hi: Math.round(Number(dailyMax[todayIdx] ?? data.current.temperature_2m ?? 0)),
+          lo: Math.round(Number(dailyMin[todayIdx] ?? data.current.temperature_2m ?? 0)),
+          yestHi: yestIdx >= 0 ? Math.round(Number(dailyMax[yestIdx] ?? 0)) : null,
+          yestLo: yestIdx >= 0 ? Math.round(Number(dailyMin[yestIdx] ?? 0)) : null,
+          tomHi: tomIdx >= 0 ? Math.round(Number(dailyMax[tomIdx] ?? 0)) : null,
+          tomLo: tomIdx >= 0 ? Math.round(Number(dailyMin[tomIdx] ?? 0)) : null,
           humidity: Math.round(Number(data.current.relative_humidity_2m ?? 0)),
           wind: Math.round(Number(data.current.wind_speed_10m ?? 0)),
           isDay: isDayVal,
           kind: classified.kind,
           label: classified.label.toUpperCase(),
           isLiveApi: true,
+          daily: dailyForecast,
+          hourly: hourlyForecast,
         });
       } catch {
         // Keep last live reading if offline
@@ -1548,9 +1607,31 @@ export const TopWidgetsBar: React.FC<TopWidgetsBarProps> = ({
   }, []);
 
   useEffect(() => {
+    let alive = true;
+    const pollNativeStats = async () => {
+      const bridge = getNativeWindowsBridge();
+      if (!bridge?.getSystemStats) return;
+      try {
+        const st = await bridge.getSystemStats();
+        if (!alive || !st) return;
+        if (typeof st.ramPct === 'number') setRamPct(Math.max(4, Math.min(98, Math.round(st.ramPct))));
+        if (typeof st.ramTotalGb === 'number' && typeof st.ramUsedGb === 'number') {
+          setRamFreeGb(Number(Math.max(0.2, st.ramTotalGb - st.ramUsedGb).toFixed(1)));
+        }
+        const optCpu = (st as { cpuPct?: number }).cpuPct;
+        if (typeof optCpu === 'number') setCpuPct(Math.max(2, Math.min(99, Math.round(optCpu))));
+      } catch {
+        // ignore bridge error
+      }
+    };
+    void pollNativeStats();
     const t = setInterval(() => {
       setNow(new Date());
-      setCpuPct((c) => Math.max(8, Math.min(72, c + Math.round((Math.random() - 0.5) * 5))));
+      if (getNativeWindowsBridge()?.getSystemStats) {
+        void pollNativeStats();
+      } else {
+        setCpuPct((c) => Math.max(8, Math.min(72, c + Math.round((Math.random() - 0.5) * 5))));
+      }
       // Real Network Speed in MB/s (reads browser Network Information downlink when available + smooth live drift)
       const conn = (navigator as Navigator & { connection?: { downlink?: number } }).connection;
       const baseMb = conn?.downlink && conn.downlink > 0 ? Math.max(1.2, conn.downlink / 8) : 5.4;
@@ -1560,7 +1641,10 @@ export const TopWidgetsBar: React.FC<TopWidgetsBarProps> = ({
         return Number(Math.max(0.6, Math.min(14.8, prev + delta)).toFixed(1));
       });
     }, 1000);
-    return () => clearInterval(t);
+    return () => {
+      alive = false;
+      clearInterval(t);
+    };
   }, []);
 
   useEffect(() => {
@@ -1710,7 +1794,8 @@ export const TopWidgetsBar: React.FC<TopWidgetsBarProps> = ({
   const festCard = prefs.showFest && (
     <button
       type="button"
-      onClick={() => setFestOffset((o) => (o + 1) % INDIAN_FESTIVALS.length)}
+      data-testid="top-festivals-widget"
+      onClick={() => setActiveWidgetModal('festivals')}
       style={{
         height: activeBarH,
         borderRadius: pillRadius,
@@ -1762,14 +1847,14 @@ export const TopWidgetsBar: React.FC<TopWidgetsBarProps> = ({
       <div className="relative z-10 flex items-center justify-between gap-1 shrink-0 pt-0.5">
         <span
           className={`${
-            isUltraTight ? 'text-[9.5px]' : isTight ? 'text-[10.8px]' : 'text-[12px]'
-          } font-semibold tracking-[0.02em] leading-none truncate text-amber-100`}
+            isUltraTight ? 'text-[9px]' : isTight ? 'text-[10px]' : 'text-[11px]'
+          } font-extrabold uppercase tracking-[0.06em] leading-none truncate text-amber-100`}
           style={{
-            fontFamily: 'var(--font-sans)',
+            fontFamily: 'var(--font-display)',
             textShadow,
           }}
         >
-          त्योहार · भारत
+          FESTIVALS
         </span>
         <SculptedDiya3D size={isUltraTight ? 15 : isTight ? 18 : 21} />
       </div>
@@ -1824,7 +1909,8 @@ export const TopWidgetsBar: React.FC<TopWidgetsBarProps> = ({
   const sportsCard = prefs.showSports && (
     <button
       type="button"
-      onClick={() => setSportIdx((i) => (i + 1) % SPORTS_AND_NEWS.length)}
+      data-testid="top-sports-widget"
+      onClick={() => setActiveWidgetModal('sports')}
       style={{
         height: activeBarH,
         borderRadius: pillRadius,
@@ -1852,18 +1938,41 @@ export const TopWidgetsBar: React.FC<TopWidgetsBarProps> = ({
         }}
       />
       <CrystalStarGlints variant="pill" accent="#34d399" accent2="#2dd4bf" />
-      {/* Clean Broadcast Sports & News Header */}
+      {/* Clean Broadcast Sports & News Header: [LIVE/FINAL] | League + Index */}
       <div className="relative z-10 flex items-center justify-between gap-1 shrink-0 min-w-0">
-        <div className="flex items-center gap-1.5 min-w-0">
+        <div className="flex items-center gap-1 min-w-0">
+          {(() => {
+            const isLive =
+              sportItem.kind !== 'news' &&
+              !/final|won|result|ft\b/i.test(`${sportItem.league} ${sportItem.note}`);
+            const tag = sportItem.kind === 'news' ? 'NEWS' : isLive ? 'LIVE' : 'FINAL';
+            return (
+              <span
+                className={`px-1 py-[1px] rounded text-[7.5px] font-black uppercase tracking-wider shrink-0 ${
+                  tag === 'LIVE'
+                    ? 'bg-rose-500/80 text-white'
+                    : tag === 'NEWS'
+                    ? 'bg-sky-500/70 text-white'
+                    : 'bg-emerald-500/50 text-emerald-50'
+                }`}
+              >
+                {tag}
+              </span>
+            );
+          })()}
+          <span className="text-white/45 text-[9px] leading-none shrink-0">|</span>
           <span
             className={`${
-              isUltraTight ? 'text-[8.4px]' : 'text-[9.8px]'
-            } font-semibold text-emerald-200 tracking-[0.06em] truncate leading-none`}
+              isUltraTight ? 'text-[8.2px]' : 'text-[9.5px]'
+            } font-semibold text-emerald-200 tracking-[0.04em] truncate leading-none`}
             style={{ textShadow, fontFamily: 'var(--font-sans)' }}
           >
             {sportItem.league}
           </span>
         </div>
+        <span className="text-[8px] font-mono font-bold text-white/75 shrink-0 tabular-nums">
+          {sportIdx + 1}/{SPORTS_AND_NEWS.length}
+        </span>
       </div>
 
       {/* 3D Broadcast Scoreboard + Cleanly Separated Right-Side Floating Cricket/Football Emblem */}
@@ -1931,8 +2040,12 @@ export const TopWidgetsBar: React.FC<TopWidgetsBarProps> = ({
     <button
       type="button"
       data-testid="top-clock-widget"
-      aria-label={`Analog Clock ${hh12}:${mm} ${ampm}, ${dayShort} ${dateShort}`}
-      onClick={() => onToast(`${hh12}:${mm} ${ampm} · ${dayShort}, ${dateShort}`)}
+      aria-label={`Analog Clock ${hh12}:${mm} ${ampm}, ${dayShort} ${dateShort} — Click for App Settings`}
+      title="Open Alpha + Settings"
+      onClick={() => {
+        if (onOpenSettings) onOpenSettings();
+        else onToast(`${hh12}:${mm} ${ampm} · ${dayShort}, ${dateShort}`);
+      }}
       style={{
         width: watchSlotW,
         height: activeBarH,
@@ -1972,15 +2085,8 @@ export const TopWidgetsBar: React.FC<TopWidgetsBarProps> = ({
     <button
       type="button"
       data-testid="live-weather-card"
-      onClick={() => {
-        setWeatherSyncNonce((n) => n + 1);
-        onToast(
-          liveWeather.isLiveApi
-            ? `REFRESHING LIVE WEATHER · ${liveWeather.city}`
-            : 'SYNCING LIVE WEATHER · JIRIBAM, MANIPUR'
-        );
-      }}
-      title="Tap to refresh real-time weather"
+      onClick={() => setActiveWidgetModal('weather')}
+      title="Tap for 7-Day & Hourly Forecast"
       style={{
         height: activeBarH,
         borderRadius: pillRadius,
@@ -2057,12 +2163,14 @@ export const TopWidgetsBar: React.FC<TopWidgetsBarProps> = ({
       {activeBarH >= 80 && (
         <div
           className={`${
-            isUltraTight ? 'text-[7.2px]' : 'text-[8.4px]'
+            isUltraTight ? 'text-[7.2px]' : 'text-[8.3px]'
           } relative z-10 font-medium tracking-[0.02em] text-white/90 truncate tabular-nums leading-none border-t border-white/15 pt-[2.5px]`}
           style={{ textShadow, fontFamily: 'var(--font-sans)' }}
         >
-          {liveWeather.isLiveApi && liveWeather.hi !== null && liveWeather.lo !== null
-            ? `H:${liveWeather.hi}° L:${liveWeather.lo}° · RH ${liveWeather.humidity ?? '--'}% · ${liveWeather.wind ?? '--'} km/h`
+          {liveWeather.isLiveApi && liveWeather.yestHi !== null && liveWeather.tomHi !== null
+            ? `Yest ${liveWeather.yestLo}°-${liveWeather.yestHi}° · Tom ${liveWeather.tomLo}°-${liveWeather.tomHi}°`
+            : liveWeather.isLiveApi && liveWeather.hi !== null && liveWeather.lo !== null
+            ? `H:${liveWeather.hi}° L:${liveWeather.lo}° · RH ${liveWeather.humidity ?? '--'}%`
             : 'Detecting live weather...'}
         </div>
       )}
@@ -2231,6 +2339,212 @@ export const TopWidgetsBar: React.FC<TopWidgetsBarProps> = ({
           {watchCard}
           {weatherCard}
           {statsCard}
+        </div>
+      )}
+
+      {/* ==================== INTERACTIVE TOP-WIDGET CRYSTAL MODALS ==================== */}
+      {activeWidgetModal && (
+        <div
+          data-testid={`widget-modal-${activeWidgetModal}`}
+          onClick={() => setActiveWidgetModal(null)}
+          className="fixed inset-0 z-[220] bg-slate-950/55 backdrop-blur-md flex items-center justify-center p-4"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="menu-glass-shell w-full max-w-[540px] max-h-[82dvh] rounded-[28px] p-4 sm:p-5 text-white flex flex-col gap-3 overflow-hidden"
+          >
+            {/* Modal Header */}
+            <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-white/20 shrink-0">
+              <div className="flex items-center gap-2 min-w-0">
+                {activeWidgetModal === 'festivals' && <Calendar className="w-4 h-4 text-amber-300 shrink-0" />}
+                {activeWidgetModal === 'sports' && <Trophy className="w-4 h-4 text-emerald-300 shrink-0" />}
+                {activeWidgetModal === 'weather' && <CloudSun className="w-4 h-4 text-sky-300 shrink-0" />}
+                <h3 className="text-sm sm:text-base font-black tracking-wide truncate" style={{ fontFamily: 'var(--font-display)' }}>
+                  {activeWidgetModal === 'festivals' && 'Indian Festivals & Calendar Explorer'}
+                  {activeWidgetModal === 'sports' && 'Live Sports & Breaking News Reader'}
+                  {activeWidgetModal === 'weather' && `7-Day & Hourly Forecast · ${liveWeather.city}`}
+                </h3>
+              </div>
+              <div className="flex items-center gap-1.5 shrink-0">
+                {activeWidgetModal === 'weather' && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setWeatherSyncNonce((n) => n + 1);
+                      onToast(`Refreshing live weather · ${liveWeather.city}`);
+                    }}
+                    className="h-8 px-2.5 rounded-xl bg-white/15 hover:bg-white/25 border border-white/40 text-[11px] font-bold flex items-center gap-1 cursor-pointer"
+                  >
+                    <RefreshCw className="w-3.5 h-3.5" />
+                    <span>Refresh</span>
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setActiveWidgetModal(null)}
+                  aria-label="Close widget modal"
+                  className="w-8 h-8 rounded-xl bg-white/15 hover:bg-white/25 border border-white/40 flex items-center justify-center cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+
+            {/* Modal Body */}
+            <div className="flex-1 min-h-0 overflow-y-auto crystal-scroll space-y-2.5 pr-1">
+              {activeWidgetModal === 'festivals' && (
+                <>
+                  <div className="rounded-2xl border border-amber-200/35 bg-amber-500/15 px-3.5 py-2.5 flex items-center justify-between text-xs font-bold">
+                    <span>Today · {dayShort}, {dateShort}</span>
+                    <span className="text-amber-200">{INDIAN_FESTIVALS.length} Festivals Listed</span>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    {INDIAN_FESTIVALS.map((fest, i) => (
+                      <div
+                        key={`${fest.name}-${i}`}
+                        className="rounded-xl border border-white/25 bg-white/10 px-3 py-2.5 flex items-center justify-between gap-2"
+                      >
+                        <div className="min-w-0">
+                          <div className="text-xs font-extrabold text-white truncate">{fest.name}</div>
+                          <div className="text-[10.5px] font-semibold text-white/75">{fest.date}</div>
+                        </div>
+                        <span className="px-2 py-0.5 rounded-lg bg-amber-400/25 border border-amber-200/50 text-[10px] font-black text-amber-100 shrink-0">
+                          {fest.daysLeft}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </>
+              )}
+
+              {activeWidgetModal === 'sports' && (
+                <div className="space-y-2">
+                  {SPORTS_AND_NEWS.map((item, idx) => (
+                    <button
+                      key={`${item.league}-${idx}`}
+                      type="button"
+                      onClick={() => setSportIdx(idx)}
+                      className={`w-full text-left rounded-2xl border p-3 transition cursor-pointer ${
+                        idx === sportIdx
+                          ? 'bg-emerald-500/25 border-emerald-200/80 shadow-lg'
+                          : 'bg-white/8 border-white/20 hover:bg-white/14'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-2 mb-1.5">
+                        <div className="flex items-center gap-1.5 min-w-0">
+                          {(() => {
+                            const isLive =
+                              item.kind !== 'news' &&
+                              !/final|won|result|ft\b/i.test(`${item.league} ${item.note}`);
+                            const tag = item.kind === 'news' ? 'NEWS' : isLive ? 'LIVE' : 'FINAL';
+                            return (
+                              <span
+                                className={`px-1.5 py-0.5 rounded text-[9px] font-black uppercase ${
+                                  tag === 'LIVE'
+                                    ? 'bg-rose-500/85 text-white'
+                                    : tag === 'NEWS'
+                                    ? 'bg-sky-500/75 text-white'
+                                    : 'bg-emerald-500/50 text-emerald-50'
+                                }`}
+                              >
+                                {tag}
+                              </span>
+                            );
+                          })()}
+                          <span className="text-white/40">|</span>
+                          <span className="text-xs font-black text-emerald-200 truncate">{item.league}</span>
+                        </div>
+                        <span className="text-[10px] font-mono text-white/70">
+                          {idx + 1}/{SPORTS_AND_NEWS.length}
+                        </span>
+                      </div>
+                      {item.headline ? (
+                        <div className="text-xs font-bold text-white leading-snug">{item.headline}</div>
+                      ) : (
+                        <>
+                          <div className="flex items-center justify-between text-xs font-bold text-white">
+                            <span>{item.teamA}</span>
+                            <span className="text-amber-200 font-mono">{item.scoreA}</span>
+                          </div>
+                          <div className="flex items-center justify-between text-xs font-bold text-white/85 mt-0.5">
+                            <span>{item.teamB}</span>
+                            <span className="text-emerald-200 font-mono">{item.scoreB}</span>
+                          </div>
+                        </>
+                      )}
+                      <div className="mt-1.5 pt-1.5 border-t border-white/15 text-[11px] font-semibold text-white/85">
+                        {item.note}
+                      </div>
+                    </button>
+                  ))}
+                </div>
+              )}
+
+              {activeWidgetModal === 'weather' && (
+                <div className="space-y-3">
+                  <div className="rounded-2xl border border-white/30 bg-white/10 p-3.5 flex items-center justify-between gap-3">
+                    <div>
+                      <div className="text-[10.5px] font-black uppercase text-amber-200">{liveWeather.city}</div>
+                      <div className="text-3xl font-black tabular-nums">{displayTemp !== null ? `${displayTemp}°C` : '--°C'}</div>
+                      <div className="text-xs font-semibold text-white/85">{displayWeatherLabel}</div>
+                    </div>
+                    <div className="text-right text-[11px] font-semibold text-white/85 space-y-0.5 tabular-nums">
+                      <div>Feels {liveWeather.feelsLike ?? '--'}°C · RH {liveWeather.humidity ?? '--'}%</div>
+                      <div>Wind {liveWeather.wind ?? '--'} km/h</div>
+                      {liveWeather.yestHi !== null && (
+                        <div className="text-sky-200">Yesterday: {liveWeather.yestLo}° – {liveWeather.yestHi}°C</div>
+                      )}
+                      {liveWeather.tomHi !== null && (
+                        <div className="text-amber-200">Tomorrow: {liveWeather.tomLo}° – {liveWeather.tomHi}°C</div>
+                      )}
+                    </div>
+                  </div>
+
+                  {liveWeather.hourly.length > 0 && (
+                    <div className="space-y-1.5">
+                      <div className="text-[10.5px] font-black uppercase tracking-wider text-white/80">
+                        Next 12 Hours
+                      </div>
+                      <div className="flex items-center gap-1.5 overflow-x-auto pb-1 crystal-scroll">
+                        {liveWeather.hourly.map((hr, idx) => (
+                          <div
+                            key={`${hr.time}-${idx}`}
+                            className="shrink-0 w-14 rounded-xl border border-white/25 bg-white/10 py-2 text-center"
+                          >
+                            <div className="text-[10px] font-bold text-white/75 tabular-nums">{hr.time}</div>
+                            <div className="text-xs font-black text-white mt-0.5 tabular-nums">{hr.temp}°</div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {liveWeather.daily.length > 0 && (
+                    <div className="space-y-1.5">
+                      <div className="text-[10.5px] font-black uppercase tracking-wider text-white/80">
+                        7-Day Outlook
+                      </div>
+                      <div className="space-y-1.5">
+                        {liveWeather.daily.map((d, idx) => (
+                          <div
+                            key={d.date}
+                            className="rounded-xl border border-white/20 bg-white/8 px-3 py-2 flex items-center justify-between text-xs font-bold"
+                          >
+                            <span className="text-white/90">
+                              {idx === 0 ? 'Today' : idx === 1 ? 'Tomorrow' : d.date}
+                            </span>
+                            <span className="font-mono tabular-nums text-amber-200">
+                              {d.lo}°C / {d.hi}°C
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          </div>
         </div>
       )}
     </div>

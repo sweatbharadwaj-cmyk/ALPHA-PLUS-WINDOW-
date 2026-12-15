@@ -11,8 +11,10 @@
     "preview": "vite preview",
     "clean": "rm -rf dist server.js release",
     "lint": "tsc --noEmit",
+    "test": "tsx --test src/data/messageCatalog.test.ts src/utils/*.test.ts src/ytpro/lib/googleAuthAndFeed.test.ts",
     "desktop:run": "vite build && npx electron .",
-    "desktop:build": "vite build && npx electron-builder --win --config electron-builder.json"
+    "desktop:build": "vite build && npx electron-builder --win --config electron-builder.json",
+    "dist:win": "vite build && npx electron-builder --win --config electron-builder.json"
   },
   "dependencies": {
     "@google/genai": "^2.4.0",
@@ -31,14 +33,16 @@
     "vite": "^8.3.0"
   },
   "devDependencies": {
+    "@firebase/eslint-plugin-security-rules": "^0.0.2",
+    "@types/express": "^4.17.21",
     "@types/node": "^22.14.0",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
     "autoprefixer": "^10.4.21",
     "esbuild": "^0.25.0",
+    "eslint": "^10.17.0",
     "tailwindcss": "^4.3.3",
     "tsx": "^4.21.0",
-    "typescript": "^7.0.2",
-    "@types/express": "^4.17.21"
+    "typescript": "^7.0.2"
   }
 }

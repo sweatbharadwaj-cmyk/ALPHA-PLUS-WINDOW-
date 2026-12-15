@@ -113,6 +113,7 @@ const XTREAM_STORAGE_KEY = 'stv_iptv_xtream_accounts_v1';
 const CUSTOM_CH_STORAGE_KEY = 'stv_iptv_custom_channels_v1';
 const FAV_STORAGE_KEY = 'stv_iptv_favorites_v1';
 const RECENT_STORAGE_KEY = 'stv_iptv_recents_v1';
+const DEAD_CH_STORAGE_KEY = 'stv_iptv_dead_channels_v2';
 
 const ACCENT_PALETTE = ['#f472b6', '#c084fc', '#fb7185', '#38bdf8', '#fde047', '#34d399'];
 
@@ -249,7 +250,7 @@ export const LiveTvModeView: React.FC<LiveTvModeViewProps> = ({
   onToast,
 }) => {
   const [browseOrientation, setBrowseOrientation] = useState<IptvBrowseOrientation>('vertical');
-  const [showWheelOverlay, setShowWheelOverlay] = useState(false);
+  const [showWheelOverlay, setShowWheelOverlay] = useState(true);
   const [section, setSection] = useState<IptvBrowseSection>('LIVE');
   const [categoryFilter, setCategoryFilter] = useState<string>('ALL');
   const [searchOpen, setSearchOpen] = useState(false);
@@ -289,6 +290,9 @@ export const LiveTvModeView: React.FC<LiveTvModeViewProps> = ({
   const [customChannels, setCustomChannels] = useState<TvChannel[]>(() =>
     safeLoadJson<TvChannel[]>(CUSTOM_CH_STORAGE_KEY, [])
   );
+  const [deadChannelIds, setDeadChannelIds] = useState<string[]>(() =>
+    safeLoadJson<string[]>(DEAD_CH_STORAGE_KEY, [])
+  );
 
   // Xtream Codes + M3U Login state (inside Settings Hub -> IPTV ID tab)
   const [loginTab, setLoginTab] = useState<'xtream' | 'm3u'>('xtream');
@@ -325,6 +329,14 @@ export const LiveTvModeView: React.FC<LiveTvModeViewProps> = ({
       // ignore quota
     }
   }, [recents]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(DEAD_CH_STORAGE_KEY, JSON.stringify(deadChannelIds.slice(0, 400)));
+    } catch {
+      // ignore quota
+    }
+  }, [deadChannelIds]);
 
   useEffect(() => {
     try {
@@ -559,19 +571,28 @@ export const LiveTvModeView: React.FC<LiveTvModeViewProps> = ({
     return map;
   }, [orderedCategories]);
 
-  const filteredChannels = useMemo(
-    () =>
-      filterIptvChannels({
-        allChannels: baseChannels,
-        section,
-        query,
-        favorites,
-        recents,
-        categoryFilter,
-        parentalLocked,
-      }),
-    [baseChannels, section, query, favorites, recents, categoryFilter, parentalLocked]
-  );
+  const deadChannelSet = useMemo(() => new Set(deadChannelIds), [deadChannelIds]);
+
+  const filteredChannels = useMemo(() => {
+    const list = filterIptvChannels({
+      allChannels: baseChannels,
+      section,
+      query,
+      favorites,
+      recents,
+      categoryFilter,
+      parentalLocked,
+    });
+    if (section === 'RECENT' || deadChannelSet.size === 0) return list;
+    // Dead-Last Auto-Sort: working fast streams stay first; broken/offline links demote cleanly to bottom
+    const liveList: TvChannel[] = [];
+    const deadList: TvChannel[] = [];
+    for (const ch of list) {
+      if (deadChannelSet.has(ch.id)) deadList.push(ch);
+      else liveList.push(ch);
+    }
+    return deadList.length > 0 ? [...liveList, ...deadList] : list;
+  }, [baseChannels, section, query, favorites, recents, categoryFilter, parentalLocked, deadChannelSet]);
 
   const filtered500Themes = useMemo(
     () => filterCrystalThemes500(themeFamily, themeSearch),
@@ -583,6 +604,12 @@ export const LiveTvModeView: React.FC<LiveTvModeViewProps> = ({
   const [multiViewOpen, setMultiViewOpen] = useState(false);
   const [secondaryChannelId, setSecondaryChannelId] = useState<string | null>(null);
   const [playingEpisodeOverride, setPlayingEpisodeOverride] = useState<TvChannel | null>(null);
+  const [liveEpg, setLiveEpg] = useState<{
+    channelId: string;
+    nowPlaying: string;
+    nextUp: string;
+    progress: number;
+  } | null>(null);
 
   const activeChannel = useMemo(() => {
     if (playingEpisodeOverride && playingEpisodeOverride.id === activeChannelId) {
@@ -595,6 +622,66 @@ export const LiveTvModeView: React.FC<LiveTvModeViewProps> = ({
       null
     );
   }, [playingEpisodeOverride, filteredChannels, sectionChannelsWithoutCat, activeChannelId]);
+
+  // Real Xtream Short-EPG sync (like Android iMPlayer Now/Next guide)
+  useEffect(() => {
+    if (!activeChannel || activeChannel.mediaKind === 'movie' || !activeChannel.id.startsWith('xt_live_')) {
+      setLiveEpg(null);
+      return;
+    }
+    const streamId = activeChannel.id.replace(/^xt_live_/, '');
+    if (!/^\d{1,12}$/.test(streamId)) {
+      setLiveEpg(null);
+      return;
+    }
+    const acc =
+      xtreamAccounts.find((a) => a.id === activeChannel.xtreamAccountId) || xtreamAccounts[0];
+    if (!acc) {
+      setLiveEpg(null);
+      return;
+    }
+    let cancelled = false;
+    fetch('/api/iptv/xtream/epg', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        server: acc.server,
+        username: acc.username,
+        password: acc.password,
+        streamId,
+      }),
+    })
+      .then((r) => (r.ok ? r.json() : null))
+      .then(
+        (
+          data: {
+            ok?: boolean;
+            listings?: Array<{ title?: string; startTs?: number; stopTs?: number }>;
+          } | null
+        ) => {
+          if (cancelled || !data?.ok || !Array.isArray(data.listings) || data.listings.length === 0) {
+            return;
+          }
+          const cur = data.listings[0];
+          const nxt = data.listings[1];
+          const nowSec = Math.floor(Date.now() / 1000);
+          let pct = 45;
+          if (cur.startTs && cur.stopTs && cur.stopTs > cur.startTs) {
+            pct = Math.max(4, Math.min(98, Math.round(((nowSec - cur.startTs) / (cur.stopTs - cur.startTs)) * 100)));
+          }
+          setLiveEpg({
+            channelId: activeChannel.id,
+            nowPlaying: cur.title || activeChannel.nowPlaying,
+            nextUp: nxt?.title || activeChannel.nextUp,
+            progress: pct,
+          });
+        }
+      )
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [activeChannel?.id, activeChannel?.xtreamAccountId, xtreamAccounts]);
 
   const secondaryChannel = useMemo(() => {
     const pool = filteredChannels.length > 0 ? filteredChannels : sectionChannelsWithoutCat;
@@ -621,6 +708,14 @@ export const LiveTvModeView: React.FC<LiveTvModeViewProps> = ({
       onToast(exists ? 'Removed from Favorites' : 'Added to Favorites');
       return next;
     });
+  };
+
+  const handleMarkChannelDead = (id: string) => {
+    setDeadChannelIds((prev) => (prev.includes(id) ? prev : [...prev, id]));
+  };
+
+  const handleMarkChannelAlive = (id: string) => {
+    setDeadChannelIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : prev));
   };
 
   const openSeriesEpisodes = async (ch: TvChannel) => {
@@ -694,7 +789,7 @@ export const LiveTvModeView: React.FC<LiveTvModeViewProps> = ({
     }
   };
 
-  const handleSelectAndPlay = (ch: TvChannel, keepWheelOpen = false) => {
+  const handleSelectAndPlay = (ch: TvChannel, keepWheelOpen = true) => {
     if (ch.mediaKind === 'series' && ch.seriesId) {
       void openSeriesEpisodes(ch);
       return;
@@ -706,9 +801,7 @@ export const LiveTvModeView: React.FC<LiveTvModeViewProps> = ({
     setActiveChannelId(ch.id);
     setRecents((prev) => pushRecentChannel(prev, ch.id));
     setBrowseOrientation('horizontal');
-    if (!keepWheelOpen) {
-      setShowWheelOverlay(false);
-    }
+    setShowWheelOverlay(keepWheelOpen);
     onToast(`iMPlayer · ${ch.name}`);
   };
 
@@ -766,6 +859,23 @@ export const LiveTvModeView: React.FC<LiveTvModeViewProps> = ({
     setLastChannelId(prevActive);
     setRecents((prev) => pushRecentChannel(prev, target.id));
     onToast(`Last Channel · ${target.name}`);
+  };
+
+  const handleJumpChannelNumber = (num: number) => {
+    const pool = filteredChannels.length > 0 ? filteredChannels : sectionChannelsWithoutCat;
+    if (pool.length === 0) return;
+    const exact = pool.find((c) => c.number === num) || pool[num - 1];
+    if (!exact) {
+      onToast(`Channel #${num} not found`);
+      return;
+    }
+    if (activeChannel?.id && activeChannel.id !== exact.id) {
+      setLastChannelId(activeChannel.id);
+    }
+    setPlayingEpisodeOverride(null);
+    setActiveChannelId(exact.id);
+    setRecents((prev) => pushRecentChannel(prev, exact.id));
+    onToast(`CH ${exact.number} · ${exact.name}`);
   };
 
   const handleStepSecondaryChannel = (delta: number) => {
@@ -1427,7 +1537,7 @@ export const LiveTvModeView: React.FC<LiveTvModeViewProps> = ({
               </div>
             </div>
           ) : (
-            /* VERTICAL MODE: Clean 3D Curved Cylinder Sphere Gallery */
+            /* VERTICAL MODE: Original 3D Curved Cylinder Sphere Gallery */
             <div className="flex-1 min-h-0 flex flex-col">
               <div className="flex-1 min-h-0">
                 <IptvChannelWheel3D
@@ -1437,13 +1547,13 @@ export const LiveTvModeView: React.FC<LiveTvModeViewProps> = ({
                   portrait={portrait}
                   favorites={favorites}
                   onToggleFavorite={handleToggleFavorite}
-                  onSelectAndPlay={(ch) => handleSelectAndPlay(ch, false)}
+                  onSelectAndPlay={(ch) => handleSelectAndPlay(ch, true)}
                 />
               </div>
             </div>
           )
         ) : (
-          /* HORIZONTAL MODE: Pure Zero-Freeze iMPlayer Pro Stage (+ Dual Multi-View Split) */
+          /* HORIZONTAL MODE: Pure Zero-Freeze iMPlayer Pro Stage (+ Home-Style 9-Coin Bottom Channel Wheel) */
           <div
             data-testid="implayer-stage-grid"
             data-multiview={multiViewOpen ? 'true' : 'false'}
@@ -1451,71 +1561,100 @@ export const LiveTvModeView: React.FC<LiveTvModeViewProps> = ({
               multiViewOpen && secondaryChannel ? 'grid-cols-1 lg:grid-cols-2' : 'grid-cols-1'
             }`}
           >
-            {activeChannel && (
-              <div className="min-h-0 w-full h-full">
-                <LiveStreamPlayer
-                  title={activeChannel.name}
-                  subtitle={`${activeChannel.language} · ${activeChannel.category}`}
-                  streamUrl={activeChannel.streamUrl}
-                  fallbackUrl={activeChannel.fallbackUrl}
-                  isLive={activeChannel.mediaKind !== 'movie' && activeChannel.category !== 'Movies'}
-                  aspectRatio={imRatio}
-                  onCycleAspect={handleCycleImRatio}
-                  accent={activeChannel.accent || accent}
-                  activeTheme={activeTheme}
-                  defaultBufferMode={imBufferMode}
-                  defaultStreamFormat={imStreamFormat}
-                  defaultUserAgent={imUserAgent}
-                  badgeText={
-                    activeChannel.mediaKind === 'movie'
-                      ? 'VOD HD'
-                      : activeChannel.hd
-                      ? '4K LIVE'
-                      : 'HD LIVE'
-                  }
-                  channelNumber={activeChannel.number}
-                  nowPlaying={activeChannel.nowPlaying}
-                  nextUp={activeChannel.nextUp}
-                  epgProgress={activeChannel.progress}
-                  isFavorite={favorites.includes(activeChannel.id)}
-                  onToggleFavorite={() => handleToggleFavorite(activeChannel.id)}
-                  onPrevChannel={() => handleStepChannel(-1)}
-                  onNextChannel={() => handleStepChannel(1)}
-                  onLastChannel={handleRecallLastChannel}
-                  hasLastChannel={Boolean(lastChannelId && lastChannelId !== activeChannel.id)}
-                  multiViewActive={multiViewOpen}
-                  onToggleMultiView={() => {
-                    setMultiViewOpen((prev) => {
-                      const next = !prev;
-                      onToast(next ? 'iMPlayer Multi-View · 2 Screens Active' : 'Single Screen View');
-                      return next;
-                    });
-                  }}
-                  showChannelWheel={showWheelOverlay}
-                  onToggleChannelWheel={() => setShowWheelOverlay((s) => !s)}
-                  onHideChannelWheel={() => setShowWheelOverlay(false)}
-                  onSwitchToVertical={() => {
-                    setMultiViewOpen(false);
-                    setBrowseOrientation('vertical');
-                  }}
-                  decoderMode={imDecoder}
-                  onChangeDecoderMode={setImDecoder}
-                  onToast={onToast}
-                  bottomOverlay={
-                    <IptvChannelWheel3D
-                      channels={filteredChannels.length > 0 ? filteredChannels : sectionChannelsWithoutCat}
-                      activeChannelId={activeChannel.id}
-                      orientation="horizontal"
-                      portrait={portrait}
-                      favorites={favorites}
-                      onToggleFavorite={handleToggleFavorite}
-                      onSelectAndPlay={(ch) => handleSelectAndPlay(ch, true)}
-                      compactOverlay
-                    />
-                  }
-                />
-              </div>
-            )}
+            {activeChannel && (() => {
+              const activePool =
+                filteredChannels.length > 0 ? filteredChannels : sectionChannelsWithoutCat;
+              const activePosIndex = Math.max(
+                0,
+                activePool.findIndex((c) => c.id === activeChannel.id)
+              );
+              const channelIndexLabel =
+                activePool.length > 0
+                  ? `${activePosIndex + 1} / ${activePool.length.toLocaleString()}`
+                  : undefined;
+
+              return (
+                <div className="min-h-0 w-full h-full">
+                  <LiveStreamPlayer
+                    title={activeChannel.name}
+                    subtitle={`${activeChannel.language} · ${activeChannel.category}`}
+                    streamUrl={activeChannel.streamUrl}
+                    fallbackUrl={activeChannel.fallbackUrl}
+                    isLive={activeChannel.mediaKind !== 'movie' && activeChannel.category !== 'Movies'}
+                    aspectRatio={imRatio}
+                    onCycleAspect={handleCycleImRatio}
+                    accent={activeChannel.accent || accent}
+                    activeTheme={activeTheme}
+                    defaultBufferMode={imBufferMode}
+                    defaultStreamFormat={imStreamFormat}
+                    defaultUserAgent={imUserAgent}
+                    badgeText={
+                      activeChannel.mediaKind === 'movie'
+                        ? 'VOD HD'
+                        : activeChannel.hd
+                        ? '4K LIVE'
+                        : 'HD LIVE'
+                    }
+                    channelNumber={activeChannel.number}
+                    channelIndexLabel={channelIndexLabel}
+                    onStreamDead={() => handleMarkChannelDead(activeChannel.id)}
+                    onStreamAlive={() => handleMarkChannelAlive(activeChannel.id)}
+                    nowPlaying={
+                      liveEpg && liveEpg.channelId === activeChannel.id
+                        ? liveEpg.nowPlaying
+                        : activeChannel.nowPlaying
+                    }
+                    nextUp={
+                      liveEpg && liveEpg.channelId === activeChannel.id
+                        ? liveEpg.nextUp
+                        : activeChannel.nextUp
+                    }
+                    epgProgress={
+                      liveEpg && liveEpg.channelId === activeChannel.id
+                        ? liveEpg.progress
+                        : activeChannel.progress
+                    }
+                    isFavorite={favorites.includes(activeChannel.id)}
+                    onToggleFavorite={() => handleToggleFavorite(activeChannel.id)}
+                    onPrevChannel={() => handleStepChannel(-1)}
+                    onNextChannel={() => handleStepChannel(1)}
+                    onLastChannel={handleRecallLastChannel}
+                    onJumpChannelNumber={handleJumpChannelNumber}
+                    hasLastChannel={Boolean(lastChannelId && lastChannelId !== activeChannel.id)}
+                    multiViewActive={multiViewOpen}
+                    onToggleMultiView={() => {
+                      setMultiViewOpen((prev) => {
+                        const next = !prev;
+                        onToast(next ? 'iMPlayer Multi-View · 2 Screens Active' : 'Single Screen View');
+                        return next;
+                      });
+                    }}
+                    showChannelWheel={showWheelOverlay}
+                    onToggleChannelWheel={() => setShowWheelOverlay((s) => !s)}
+                    onHideChannelWheel={() => setShowWheelOverlay(false)}
+                    onSwitchToVertical={() => {
+                      setMultiViewOpen(false);
+                      setBrowseOrientation('vertical');
+                    }}
+                    decoderMode={imDecoder}
+                    onChangeDecoderMode={setImDecoder}
+                    onToast={onToast}
+                    bottomOverlay={
+                      <IptvChannelWheel3D
+                        channels={activePool}
+                        activeChannelId={activeChannel.id}
+                        orientation="horizontal"
+                        portrait={portrait}
+                        favorites={favorites}
+                        onToggleFavorite={handleToggleFavorite}
+                        onSelectAndPlay={(ch) => handleSelectAndPlay(ch, true)}
+                        compactOverlay
+                      />
+                    }
+                  />
+                </div>
+              );
+            })()}
 
             {multiViewOpen && secondaryChannel && (
               <div data-testid="implayer-multiview-pane" className="min-h-0 w-full h-full relative">

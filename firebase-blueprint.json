@@ -1,0 +1,272 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated user's private profile, player preferences, recent searches, and recommendation algorithm weights.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the profile owner."
+        },
+        "displayName": {
+          "type": "string",
+          "maxLength": 120,
+          "description": "User display name."
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 200,
+          "description": "User email address (PII, owner-only)."
+        },
+        "photoURL": {
+          "type": "string",
+          "maxLength": 600,
+          "description": "User Google avatar URL."
+        },
+        "prefs": {
+          "type": "object",
+          "description": "Media playback preferences (speed, brightness, volume, aspectMode, preferredQuality, autoplayNext, backgroundAudio, sponsorBlock)."
+        },
+        "pinnedTopics": {
+          "type": "array",
+          "description": "Up to 8 user-pinned interest topics."
+        },
+        "blockedChannels": {
+          "type": "array",
+          "description": "Up to 50 blocked channel names."
+        },
+        "hiddenVideoIds": {
+          "type": "array",
+          "description": "Up to 150 hidden video IDs."
+        },
+        "recentSearches": {
+          "type": "array",
+          "description": "Up to 12 recent search queries."
+        },
+        "topicWeights": {
+          "type": "object",
+          "description": "Up to 80 recommendation topic affinity scores."
+        },
+        "channelWeights": {
+          "type": "object",
+          "description": "Up to 80 recommendation channel affinity scores."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when profile was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when profile was last updated."
+        }
+      },
+      "required": [
+        "uid",
+        "displayName",
+        "email",
+        "photoURL",
+        "prefs",
+        "pinnedTopics",
+        "blockedChannels",
+        "hiddenVideoIds",
+        "recentSearches",
+        "topicWeights",
+        "channelWeights",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "WatchHistoryItem": {
+      "title": "WatchHistoryItem",
+      "description": "A watched YouTube video or music item with playback resume progress.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the owner."
+        },
+        "videoId": {
+          "type": "string",
+          "maxLength": 32,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "YouTube video ID."
+        },
+        "title": {
+          "type": "string",
+          "maxLength": 240
+        },
+        "channel": {
+          "type": "string",
+          "maxLength": 140
+        },
+        "channelAvatar": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "views": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "publishedAt": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "duration": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "category": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "thumbnail": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "kind": {
+          "type": "string",
+          "enum": ["video", "music"]
+        },
+        "isLive": {
+          "type": "boolean"
+        },
+        "currentTime": {
+          "type": "number"
+        },
+        "durationSec": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "videoId",
+        "title",
+        "channel",
+        "channelAvatar",
+        "views",
+        "publishedAt",
+        "duration",
+        "category",
+        "thumbnail",
+        "kind",
+        "isLive",
+        "currentTime",
+        "durationSec",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "QueueItem": {
+      "title": "QueueItem",
+      "description": "A video or track saved to the user's playback queue.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the owner."
+        },
+        "videoId": {
+          "type": "string",
+          "maxLength": 32,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "YouTube video ID."
+        },
+        "title": {
+          "type": "string",
+          "maxLength": 240
+        },
+        "channel": {
+          "type": "string",
+          "maxLength": 140
+        },
+        "channelAvatar": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "views": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "publishedAt": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "duration": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "category": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "thumbnail": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "kind": {
+          "type": "string",
+          "enum": ["video", "music"]
+        },
+        "isLive": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "videoId",
+        "title",
+        "channel",
+        "channelAvatar",
+        "views",
+        "publishedAt",
+        "duration",
+        "category",
+        "thumbnail",
+        "kind",
+        "isLive",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "UserProfile" },
+      "description": "Owner-only user profile, playback settings, and personal recommendation state."
+    },
+    "/users/{userId}/history/{videoId}": {
+      "schema": { "$ref": "WatchHistoryItem" },
+      "description": "Owner-only watch history and playback resume positions."
+    },
+    "/users/{userId}/queue/{videoId}": {
+      "schema": { "$ref": "QueueItem" },
+      "description": "Owner-only saved watch/listen queue items."
+    }
+  }
+}

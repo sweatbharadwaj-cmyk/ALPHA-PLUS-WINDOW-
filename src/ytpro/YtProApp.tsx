@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { createElement, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import './ytpro.css';
 import { onAuthStateChanged } from 'firebase/auth';
 import {
@@ -35,6 +35,7 @@ import {
 } from 'lucide-react';
 import type { CSSProperties } from 'react';
 import {
+  DESKTOP_CHROME_UA,
   InAppNativeBrowserStage,
   isElectronDesktopEnv,
 } from '../components/InAppNativeBrowserStage';
@@ -280,10 +281,11 @@ export default function YtProApp({
   const isOnline = useOnlineStatus();
   const inElectron = useMemo(() => isElectronDesktopEnv(), []);
 
-  // Native Windows Electron Browser Mode: opens real youtube.com / music.youtube.com with persistent Google sign-in!
-  const [nativeWebApp, setNativeWebApp] = useState<'youtube' | 'ytmusic' | null>(() =>
-    inElectron ? 'youtube' : null
-  );
+  // Full-screen Official YouTube / YT Music Browser Stage (optional override via Monitor orb)
+  const [nativeWebApp, setNativeWebApp] = useState<'youtube' | 'ytmusic' | null>(null);
+  // Real Signed-In YouTube inside the "For You" tab (live Electron persist:yt webview on Windows Desktop)
+  const [forYouRealYoutube, setForYouRealYoutube] = useState<boolean>(() => inElectron);
+  const [forYouWebviewNonce, setForYouWebviewNonce] = useState(0);
 
   const [activeView, setActiveView] = useState<ActiveView>('home');
   const [selectedCategory, setSelectedCategory] = useState('For You');
@@ -2244,7 +2246,7 @@ export default function YtProApp({
         <InAppNativeBrowserStage
           app={webAppItem}
           variant={nativeWebApp === 'ytmusic' ? 'music' : 'ott'}
-          partitionPrefix="google_yt"
+          partitionPrefix="yt"
           backLabel="YT Feed"
           onBack={() => setNativeWebApp(null)}
           onBackHome={onBackHome || (() => setNativeWebApp(null))}
@@ -2483,28 +2485,37 @@ export default function YtProApp({
             <p className="text-xs font-bold text-[#0F172A] leading-snug flex-1 min-w-[200px]">
               {authError}
             </p>
-            <div className="flex items-center gap-2 shrink-0">
-              {authErrorDetails?.suggestNewTab && (
+            <div className="flex items-center gap-2 shrink-0 flex-wrap">
+              {authErrorDetails?.kind === 'unauthorized-domain' && (
+                <a
+                  href="https://www.youtube.com"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="h-8 px-3.5 rounded-xl crystal-orb-active text-amber-950 text-xs font-extrabold inline-flex items-center gap-1.5 no-underline"
+                >
+                  <ExternalLink className="w-3.5 h-3.5" />
+                  <span>Open Real YouTube</span>
+                </a>
+              )}
+              {authErrorDetails?.suggestNewTab && authErrorDetails?.kind !== 'unauthorized-domain' && (
                 <a
                   href={buildNewTabSignInUrl(undefined, 'yttv')}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="h-8 px-3.5 rounded-full crystal-orb-active text-amber-950 text-xs font-extrabold inline-flex items-center gap-1.5 no-underline"
+                  className="h-8 px-3.5 rounded-xl crystal-orb-active text-amber-950 text-xs font-extrabold inline-flex items-center gap-1.5 no-underline"
                 >
                   <ExternalLink className="w-3.5 h-3.5" />
                   <span>Open in New Tab</span>
                 </a>
               )}
-              {authErrorDetails?.canRetry !== false && (
-                <button
-                  type="button"
-                  onClick={handleSignInGoogle}
-                  disabled={authLoading}
-                  className="h-8 px-3.5 rounded-full crystal-orb text-[#0F172A] text-xs font-extrabold cursor-pointer"
-                >
-                  Retry Sign-In
-                </button>
-              )}
+              <button
+                type="button"
+                onClick={handleSignInGoogle}
+                disabled={authLoading}
+                className="h-8 px-3.5 rounded-xl crystal-orb text-[#0F172A] text-xs font-extrabold cursor-pointer"
+              >
+                Retry Sign-In
+              </button>
               <button
                 type="button"
                 onClick={() => {
@@ -2590,8 +2601,143 @@ export default function YtProApp({
               })}
             </div>
 
+            {/* For You — Real Signed-In YouTube Strip (Electron Native WebView Toggle + Web Google Sign-In) */}
+            {selectedCategory === 'For You' && !videoSearchQuery && (
+              <div
+                data-testid="yttv-foryou-real-bar"
+                className="crystal-glass rounded-2xl px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2.5 border border-white/30"
+              >
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <span className="w-8 h-8 rounded-xl bg-gradient-to-br from-red-500 to-rose-600 text-white flex items-center justify-center shadow-md shrink-0">
+                    <Play className="w-4 h-4 fill-current" />
+                  </span>
+                  <div className="min-w-0">
+                    <div className="text-xs sm:text-[13px] font-extrabold text-white truncate">
+                      {inElectron
+                        ? forYouRealYoutube
+                          ? 'Real YouTube · Sign-In Active (For You)'
+                          : 'Guest Mode Feed (All Categories Playing)'
+                        : account
+                          ? `Real YouTube Connected · ${account.name}`
+                          : 'For You · Sign in for Real YouTube'}
+                    </div>
+                    <div className="text-[11px] text-white/75 truncate">
+                      {inElectron
+                        ? 'Sign in directly inside YouTube — your Google session stays saved in persist:yt.'
+                        : account
+                          ? `${youtubeSubs.length} Subscribed Channels · ${youtubeLiked.length} Liked Videos synced`
+                          : 'Guest Mode is playing below — sign in with Google for your real YouTube feed & subscriptions.'}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-2 shrink-0 flex-wrap">
+                  {inElectron ? (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => setForYouRealYoutube(true)}
+                        className={`h-8 px-3 rounded-xl text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer transition ${
+                          forYouRealYoutube
+                            ? 'crystal-orb-active text-amber-950'
+                            : 'crystal-orb text-white'
+                        }`}
+                      >
+                        <Play className="w-3.5 h-3.5 fill-current" />
+                        <span>Real YouTube</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setForYouRealYoutube(false)}
+                        className={`h-8 px-3 rounded-xl text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer transition ${
+                          !forYouRealYoutube
+                            ? 'crystal-orb-active text-amber-950'
+                            : 'crystal-orb text-white'
+                        }`}
+                      >
+                        <Sparkles className="w-3.5 h-3.5" />
+                        <span>Guest Feed</span>
+                      </button>
+                      {forYouRealYoutube && (
+                        <button
+                          type="button"
+                          onClick={() => setForYouWebviewNonce((n) => n + 1)}
+                          aria-label="Reload Real YouTube"
+                          className="w-8 h-8 rounded-xl crystal-orb text-white flex items-center justify-center cursor-pointer"
+                        >
+                          <RefreshCw className="w-3.5 h-3.5" />
+                        </button>
+                      )}
+                    </>
+                  ) : account ? (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => openHub('account')}
+                        className="h-8 px-3 rounded-xl crystal-orb-active text-amber-950 text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer"
+                      >
+                        <span>My YouTube Library</span>
+                      </button>
+                      <a
+                        href="https://www.youtube.com"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="h-8 px-3 rounded-xl crystal-orb text-white text-xs font-extrabold inline-flex items-center gap-1.5 no-underline"
+                      >
+                        <span>youtube.com</span>
+                        <ExternalLink className="w-3.5 h-3.5" />
+                      </a>
+                    </>
+                  ) : (
+                    <>
+                      <button
+                        type="button"
+                        data-testid="yttv-foryou-google-signin"
+                        onClick={handleSignInGoogle}
+                        disabled={authLoading}
+                        className="h-8 px-3.5 rounded-xl bg-white text-[#1f1f1f] hover:bg-slate-50 border border-white/80 shadow-md text-xs font-extrabold inline-flex items-center gap-2 cursor-pointer disabled:opacity-65"
+                      >
+                        {authLoading ? (
+                          <Loader2 className="w-3.5 h-3.5 animate-spin text-amber-700" />
+                        ) : (
+                          <svg className="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
+                            <path
+                              fill="#4285F4"
+                              d="M23.49 12.27c0-.79-.07-1.54-.2-2.27H12v4.3h6.45a5.52 5.52 0 0 1-2.4 3.62v3h3.88c2.27-2.09 3.56-5.17 3.56-8.65z"
+                            />
+                            <path
+                              fill="#34A853"
+                              d="M12 24c3.24 0 5.95-1.07 7.93-2.91l-3.88-3c-1.07.72-2.45 1.15-4.05 1.15-3.12 0-5.76-2.11-6.7-4.94H1.3v3.09A12 12 0 0 0 12 24z"
+                            />
+                            <path
+                              fill="#FBBC05"
+                              d="M5.3 14.3a7.18 7.18 0 0 1 0-4.6V6.61H1.3a12 12 0 0 0 0 10.78l4-3.09z"
+                            />
+                            <path
+                              fill="#EA4335"
+                              d="M12 4.76c1.76 0 3.34.61 4.58 1.8l3.44-3.44C17.95 1.19 15.24 0 12 0A12 12 0 0 0 1.3 6.61l4 3.09c.94-2.83 3.58-4.94 6.7-4.94z"
+                            />
+                          </svg>
+                        )}
+                        <span>{authLoading ? 'Signing in…' : 'Sign in with Google'}</span>
+                      </button>
+                      <a
+                        href="https://www.youtube.com"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="h-8 px-3 rounded-xl crystal-orb text-white text-xs font-extrabold inline-flex items-center gap-1.5 no-underline"
+                      >
+                        <span>Real YouTube</span>
+                        <ExternalLink className="w-3.5 h-3.5" />
+                      </a>
+                    </>
+                  )}
+                </div>
+              </div>
+            )}
+
             {/* Signed-In Real YouTube Subscribed Channels — 100% Round Avatar Orbs */}
-            {account && youtubeSubs.length > 0 && !videoSearchQuery && (
+            {account && youtubeSubs.length > 0 && !videoSearchQuery && !(inElectron && selectedCategory === 'For You' && forYouRealYoutube) && (
               <div className="flex items-start gap-3 overflow-x-auto no-scrollbar px-1 pb-0.5">
                 <button
                   type="button"
@@ -2607,7 +2753,7 @@ export default function YtProApp({
                   >
                     All
                   </span>
-                  <span className="text-[10px] font-extrabold text-slate-800 whitespace-nowrap">
+                  <span className="text-[10px] font-extrabold text-white/90 whitespace-nowrap">
                     Subs
                   </span>
                 </button>
@@ -2642,7 +2788,7 @@ export default function YtProApp({
                       </span>
                       <span
                         className={`text-[10px] font-bold max-w-[60px] truncate ${
-                          activeSub ? 'text-amber-950' : 'text-slate-800'
+                          activeSub ? 'text-amber-200' : 'text-white/85'
                         }`}
                       >
                         {sub.title}
@@ -2653,7 +2799,21 @@ export default function YtProApp({
               </div>
             )}
 
-            {loadingHome || isSearching ? (
+            {inElectron && selectedCategory === 'For You' && forYouRealYoutube && !videoSearchQuery ? (
+              <div
+                data-testid="yttv-foryou-electron-webview"
+                className="w-full h-[calc(100dvh-210px)] min-h-[520px] rounded-2xl overflow-hidden border border-white/30 shadow-[0_24px_60px_-14px_rgba(0,0,0,0.65)] bg-[#0f0f0f]"
+              >
+                {createElement('webview', {
+                  key: `foryou_real_yt_${forYouWebviewNonce}`,
+                  src: 'https://www.youtube.com',
+                  partition: 'persist:yt',
+                  useragent: DESKTOP_CHROME_UA,
+                  allowpopups: 'true',
+                  style: { width: '100%', height: '100%', border: 'none' },
+                })}
+              </div>
+            ) : loadingHome || isSearching ? (
               <div className="grid grid-cols-2 md:grid-cols-3 landscape:grid-cols-4 lg:grid-cols-4 2xl:grid-cols-5 gap-2.5 sm:gap-3.5 landscape:gap-3.5 lg:gap-4">
                 {Array.from({ length: 12 }).map((_, i) => (
                   <div

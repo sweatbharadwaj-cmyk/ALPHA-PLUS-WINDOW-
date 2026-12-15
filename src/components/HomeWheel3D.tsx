@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { HomeTile } from '../data/stvCatalog';
 import { BrandMark } from './BrandMarks';
-import { computeWheelMetrics, computeWheelSlot } from '../utils/wheelGeometry';
+import { computeWheelMetrics, computeWheelSlot, type HomeWheelStyle } from '../utils/wheelGeometry';
 import { CrystalStarGlints } from './CrystalStarGlints';
 
 interface HomeWheel3DProps {
@@ -13,6 +13,7 @@ interface HomeWheel3DProps {
   compact: boolean;
   portrait: boolean;
   disabled?: boolean;
+  wheelStyle?: HomeWheelStyle;
 }
 
 function clamp(v: number, lo: number, hi: number): number {
@@ -38,6 +39,7 @@ export const HomeWheel3D: React.FC<HomeWheel3DProps> = ({
   compact,
   portrait,
   disabled = false,
+  wheelStyle = 'golden3d',
 }) => {
   const n = tiles.length;
   const stageRef = useRef<HTMLDivElement | null>(null);
@@ -206,7 +208,7 @@ export const HomeWheel3D: React.FC<HomeWheel3DProps> = ({
   // ============================================================================
   // ENLARGED HERO + DRAMATIC 3D GEOMETRIC SLANT (SHARED ACROSS ALL 360° WHEELS)
   // ============================================================================
-  const metrics = computeWheelMetrics(stage.w, stage.h, portrait, portrait ? 42 : 44);
+  const metrics = computeWheelMetrics(stage.w, stage.h, portrait, portrait ? 42 : 44, wheelStyle);
   const { orbSize, itemW, itemH, iconSize, wheelOffsetY, perCardPx, localPerspectivePx } = metrics;
 
   const handlePointerDown = (e: React.PointerEvent) => {
@@ -345,16 +347,21 @@ export const HomeWheel3D: React.FC<HomeWheel3DProps> = ({
 
       <div className="relative w-full h-full">
         {tiles.map((tile, i) => {
-          const slot = computeWheelSlot(i, renderPos, renderVel, n, metrics, stage.w, portrait);
+          const slot = computeWheelSlot(i, renderPos, renderVel, n, metrics, stage.w, portrait, wheelStyle);
           const a = slot.absOffset;
           const isCenter = slot.isCenter;
           const [r0, r1, r2, r3] = tile.rimColors;
+          const isH9 = wheelStyle === 'h9';
+          const isClassic = wheelStyle === 'classic';
+          const hasPlusBadge = tile.showPlus;
+          const isFreeBadge = tile.isFree;
 
           return (
             <button
               key={tile.id}
               type="button"
               data-wheel-slot={isCenter ? 'center' : 'flank'}
+              data-wheel-style={wheelStyle}
               onClick={() => {
                 if (disabled || performance.now() < suppressClickUntilRef.current) return;
                 if (i === activeRoundedIdx && a < 0.35) {
@@ -384,105 +391,187 @@ export const HomeWheel3D: React.FC<HomeWheel3DProps> = ({
                 isCenter ? 'coverflow-glass-card-active-slot' : 'coverflow-glass-card-slot'
               }`}
             >
-              {/* 100% ULTRA-TRANSPARENT 360° CRYSTAL SPHERE WITH BESPOKE SUBTLE NEON RIM & DIAMOND SHINE PINS */}
-              <div
-                style={{
-                  width: orbSize,
-                  height: orbSize,
-                  boxShadow: isCenter
-                    ? `0 24px 50px -14px rgba(0,0,0,0.48), 0 0 18px 0px ${tile.c1}e8, 0 0 38px -2px ${tile.c2}aa, inset 0 0 14px -2px ${tile.c1}88, inset 0 2.5px 4px rgba(255,255,255,0.96)`
-                    : `0 14px 28px -12px rgba(0,0,0,0.36), 0 0 14px -1px ${tile.c1}cc, 0 0 24px -5px ${tile.c2}88, inset 0 0 10px -2px ${tile.c1}66, inset 0 1.5px 2px rgba(255,255,255,0.82)`,
-                }}
-                className={`relative rounded-full flex items-center justify-center shrink-0 ${
-                  isCenter ? 'crystal-sphere-orb-active' : 'crystal-sphere-orb'
-                }`}
-              >
-                {/* Signature Outer Orbital Subtle Neon Halo Ring (Per-Tile Custom Color!) */}
-                {isCenter && (
+              {isClassic ? (
+                /* STYLE 3: CLASSIC ROUND — VERTICAL 3:4 LUMINOUS CRYSTAL GLASS CARDS */
+                <div
+                  style={{
+                    width: itemW,
+                    height: itemH,
+                    background: isCenter
+                      ? `linear-gradient(155deg, rgba(255,255,255,0.22) 0%, ${tile.c1}36 45%, rgba(8,12,28,0.68) 100%)`
+                      : `linear-gradient(155deg, rgba(255,255,255,0.14) 0%, ${tile.c1}22 45%, rgba(8,12,28,0.58) 100%)`,
+                    backdropFilter: 'blur(20px) saturate(180%)',
+                    WebkitBackdropFilter: 'blur(20px) saturate(180%)',
+                    border: isCenter
+                      ? `2px solid ${r1}`
+                      : `1.4px solid rgba(255,255,255,0.58)`,
+                    boxShadow: isCenter
+                      ? `0 26px 56px -14px rgba(0,0,0,0.6), 0 0 24px -2px ${tile.c1}cc, inset 0 2px 3px rgba(255,255,255,0.92)`
+                      : `0 16px 32px -12px rgba(0,0,0,0.44), 0 0 12px -4px ${tile.c1}88, inset 0 1.5px 2px rgba(255,255,255,0.72)`,
+                  }}
+                  className="relative rounded-[28px] flex flex-col items-center justify-between p-4 overflow-hidden shrink-0"
+                >
+                  {/* Top Specular Edge */}
                   <span
                     aria-hidden="true"
-                    className="pointer-events-none absolute -inset-2.5 rounded-full neon-ring-breathe"
+                    className="pointer-events-none absolute inset-x-4 top-[1px] h-[2px] rounded-full"
                     style={{
-                      border: `1.35px dashed ${r3}d8`,
-                      boxShadow: `0 0 24px -3px ${tile.c1}dd, 0 0 14px -3px ${tile.c2}aa`,
+                      background: 'linear-gradient(90deg, transparent, rgba(255,255,255,0.92), transparent)',
                     }}
                   />
-                )}
+                  {/* Corner Badges (+ / Free) */}
+                  <div className="w-full flex items-center justify-between z-10">
+                    {isFreeBadge ? (
+                      <span className="px-2 py-0.5 rounded-md bg-emerald-400/25 border border-emerald-200/70 text-[9px] font-black uppercase tracking-wider text-emerald-100">
+                        FREE
+                      </span>
+                    ) : (
+                      <span className="w-2 h-2 rounded-full" style={{ background: tile.c1 }} />
+                    )}
+                    {hasPlusBadge && (
+                      <span
+                        className="w-6 h-6 rounded-lg flex items-center justify-center text-[12px] font-black text-white border border-white/60"
+                        style={{ background: `linear-gradient(135deg, ${tile.c1}cc, ${tile.c2}aa)` }}
+                      >
+                        +
+                      </span>
+                    )}
+                  </div>
 
-                {/* Unique Per-Orb Neon Crystal Rim Band */}
-                <span
-                  aria-hidden="true"
-                  className={
-                    isCenter
-                      ? 'neon-crystal-ring neon-ring-breathe'
-                      : 'neon-crystal-ring-side'
-                  }
-                  style={{
-                    background: isCenter
-                      ? `conic-gradient(from 205deg, ${r0} 0deg, ${r1} 62deg, ${r0} 126deg, ${r2} 205deg, ${r3} 288deg, ${r0} 360deg)`
-                      : `conic-gradient(from 165deg, ${r0}f5 0deg, ${r1}ee 85deg, ${r3}cc 175deg, ${r2}ee 270deg, ${r0}f5 360deg)`,
-                    filter: isCenter
-                      ? `drop-shadow(0 0 8px ${tile.c1}f5) drop-shadow(0 0 16px ${tile.c2}aa)`
-                      : `drop-shadow(0 0 6px ${tile.c1}dd) drop-shadow(0 0 10px ${tile.c2}77)`,
-                  }}
-                />
+                  {/* Center Brand Emblem */}
+                  <div className="relative z-10 flex items-center justify-center my-auto">
+                    <BrandMark brand={tile.brand} size={iconSize} round />
+                  </div>
 
-                {/* High-Shine Top & Bottom 4-Point Diamond Star Glints on EVERY Wheel Orb */}
-                <CrystalStarGlints
-                  variant="orb"
-                  accent={tile.c1}
-                  accent2={tile.c2}
-                  orbSize={orbSize}
-                  isCenter={isCenter}
-                />
-
-                {/* 3D Sculpted Optical Crystal Glass Reflections (Curved Top Dome + Bottom Refractive Caustic) */}
-                <div
-                  aria-hidden="true"
-                  className="pointer-events-none absolute inset-0 rounded-full overflow-hidden"
-                >
-                  <div
-                    className="absolute rounded-full"
-                    style={{
-                      top: '1.2%',
-                      left: '18%',
-                      width: '64%',
-                      height: '14%',
-                      background:
-                        'radial-gradient(ellipse 52% 62% at 50% 10%, rgba(255,255,255,0.92) 0%, rgba(255,255,255,0.22) 56%, rgba(255,255,255,0) 100%)',
-                    }}
-                  />
-                  <div
-                    className="absolute rounded-full"
-                    style={{
-                      bottom: '1.2%',
-                      left: '20%',
-                      width: '60%',
-                      height: '13%',
-                      background:
-                        'radial-gradient(ellipse 52% 58% at 50% 92%, rgba(255,255,255,0.42) 0%, rgba(255,255,255,0.08) 58%, rgba(255,255,255,0) 100%)',
-                    }}
-                  />
-                  {isCenter && (
+                  {/* Card Footer Title & Subtitle */}
+                  <div className="w-full text-center z-10 pt-2 border-t border-white/20">
                     <div
-                      className="luxury-center-sheen absolute -inset-y-6 w-[28%]"
+                      className="text-[13px] sm:text-[15px] font-extrabold uppercase tracking-wider text-white truncate"
+                      style={{ fontFamily: 'var(--font-display)', textShadow: '0 2px 8px rgba(0,0,0,0.75)' }}
+                    >
+                      {tile.name}
+                    </div>
+                    <div className="text-[10px] font-semibold text-white/80 truncate mt-0.5">
+                      {tile.subtitle}
+                    </div>
+                  </div>
+                </div>
+              ) : (
+                /* STYLE 1 (GOLDEN 3D) & STYLE 2 (HORIZONTAL 9 CHAMPAGNE-GOLD MEDALLIONS) */
+                <div
+                  style={{
+                    width: orbSize,
+                    height: orbSize,
+                    background: isH9
+                      ? isCenter
+                        ? 'radial-gradient(circle at 32% 22%, rgba(255,251,235,0.28) 0%, rgba(245,197,66,0.14) 44%, rgba(28,18,6,0.34) 82%, rgba(254,240,138,0.34) 100%)'
+                        : 'radial-gradient(circle at 34% 24%, rgba(255,251,235,0.18) 0%, rgba(217,119,6,0.10) 48%, rgba(20,14,6,0.28) 82%, rgba(253,224,71,0.24) 100%)'
+                      : undefined,
+                    boxShadow: isH9
+                      ? isCenter
+                        ? '0 28px 58px -14px rgba(0,0,0,0.62), 0 0 26px 0px rgba(253,224,71,0.88), 0 0 46px -4px rgba(245,158,11,0.66), inset 0 0 18px -2px rgba(254,240,138,0.68), inset 0 3px 5px rgba(255,255,255,0.98)'
+                        : '0 16px 32px -12px rgba(0,0,0,0.44), 0 0 16px -2px rgba(245,197,66,0.72), inset 0 0 12px -2px rgba(253,224,71,0.46), inset 0 1.5px 2px rgba(255,251,235,0.88)'
+                      : isCenter
+                      ? `0 24px 50px -14px rgba(0,0,0,0.48), 0 0 18px 0px ${tile.c1}e8, 0 0 38px -2px ${tile.c2}aa, inset 0 0 14px -2px ${tile.c1}88, inset 0 2.5px 4px rgba(255,255,255,0.96)`
+                      : `0 14px 28px -12px rgba(0,0,0,0.36), 0 0 14px -1px ${tile.c1}cc, 0 0 24px -5px ${tile.c2}88, inset 0 0 10px -2px ${tile.c1}66, inset 0 1.5px 2px rgba(255,255,255,0.82)`,
+                  }}
+                  className={`relative rounded-full flex items-center justify-center shrink-0 ${
+                    isCenter ? 'crystal-sphere-orb-active' : 'crystal-sphere-orb'
+                  }`}
+                >
+                  {/* Signature Outer Orbital Ring */}
+                  {isCenter && (
+                    <span
+                      aria-hidden="true"
+                      className="pointer-events-none absolute -inset-2.5 rounded-full neon-ring-breathe"
                       style={{
-                        background:
-                          'linear-gradient(90deg, rgba(255,255,255,0) 0%, rgba(255,255,255,0.24) 50%, rgba(255,255,255,0) 100%)',
+                        border: isH9 ? '1.8px solid rgba(254, 240, 138, 0.92)' : `1.35px dashed ${r3}d8`,
+                        boxShadow: isH9
+                          ? '0 0 26px -2px rgba(253,224,71,0.85), 0 0 14px -2px rgba(245,158,11,0.7)'
+                          : `0 0 24px -3px ${tile.c1}dd, 0 0 14px -3px ${tile.c2}aa`,
                       }}
                     />
                   )}
-                </div>
 
-                {/* Dead-Center Round Original Turn-1 Emblem Floating Inside Pure 3D Optical Glass */}
-                <div
-                  className={`relative z-10 flex items-center justify-center ${
-                    isCenter ? 'transition-transform duration-300 ease-out hover:scale-[1.03]' : ''
-                  }`}
-                >
-                  <BrandMark brand={tile.brand} size={iconSize} round />
+                  {/* Unique Per-Orb Rim Band (Brushed Champagne Gold for H9, Neon Crystal for Golden 3D) */}
+                  <span
+                    aria-hidden="true"
+                    className={
+                      isCenter
+                        ? 'neon-crystal-ring neon-ring-breathe'
+                        : 'neon-crystal-ring-side'
+                    }
+                    style={{
+                      background: isH9
+                        ? 'conic-gradient(from 200deg, #fffbeb 0deg, #fde047 68deg, #f59e0b 145deg, #fef08a 220deg, #d97706 295deg, #fffbeb 360deg)'
+                        : isCenter
+                        ? `conic-gradient(from 205deg, ${r0} 0deg, ${r1} 62deg, ${r0} 126deg, ${r2} 205deg, ${r3} 288deg, ${r0} 360deg)`
+                        : `conic-gradient(from 165deg, ${r0}f5 0deg, ${r1}ee 85deg, ${r3}cc 175deg, ${r2}ee 270deg, ${r0}f5 360deg)`,
+                      filter: isH9
+                        ? 'drop-shadow(0 0 10px rgba(253,224,71,0.92)) drop-shadow(0 0 18px rgba(245,158,11,0.65))'
+                        : isCenter
+                        ? `drop-shadow(0 0 8px ${tile.c1}f5) drop-shadow(0 0 16px ${tile.c2}aa)`
+                        : `drop-shadow(0 0 6px ${tile.c1}dd) drop-shadow(0 0 10px ${tile.c2}77)`,
+                    }}
+                  />
+
+                  {/* High-Shine Top & Bottom 4-Point Diamond Star Glints on EVERY Wheel Orb */}
+                  <CrystalStarGlints
+                    variant="orb"
+                    accent={isH9 ? '#fde047' : tile.c1}
+                    accent2={isH9 ? '#f59e0b' : tile.c2}
+                    orbSize={orbSize}
+                    isCenter={isCenter}
+                  />
+
+                  {/* 3D Sculpted Optical Crystal Glass Reflections */}
+                  <div
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-0 rounded-full overflow-hidden"
+                  >
+                    <div
+                      className="absolute rounded-full"
+                      style={{
+                        top: '1.2%',
+                        left: '18%',
+                        width: '64%',
+                        height: '14%',
+                        background:
+                          'radial-gradient(ellipse 52% 62% at 50% 10%, rgba(255,255,255,0.92) 0%, rgba(255,255,255,0.22) 56%, rgba(255,255,255,0) 100%)',
+                      }}
+                    />
+                    <div
+                      className="absolute rounded-full"
+                      style={{
+                        bottom: '1.2%',
+                        left: '20%',
+                        width: '60%',
+                        height: '13%',
+                        background:
+                          'radial-gradient(ellipse 52% 58% at 50% 92%, rgba(255,255,255,0.42) 0%, rgba(255,255,255,0.08) 58%, rgba(255,255,255,0) 100%)',
+                      }}
+                    />
+                    {isCenter && (
+                      <div
+                        className="luxury-center-sheen absolute -inset-y-6 w-[28%]"
+                        style={{
+                          background:
+                            'linear-gradient(90deg, rgba(255,255,255,0) 0%, rgba(255,255,255,0.24) 50%, rgba(255,255,255,0) 100%)',
+                        }}
+                      />
+                    )}
+                  </div>
+
+                  {/* Dead-Center Round Emblem */}
+                  <div
+                    className={`relative z-10 flex items-center justify-center ${
+                      isCenter ? 'transition-transform duration-300 ease-out hover:scale-[1.03]' : ''
+                    }`}
+                  >
+                    <BrandMark brand={tile.brand} size={iconSize} round />
+                  </div>
                 </div>
-              </div>
+              )}
             </button>
           );
         })}

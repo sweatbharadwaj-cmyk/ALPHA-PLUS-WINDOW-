@@ -341,7 +341,7 @@ export const HubModesView: React.FC<HubModesViewProps> = ({
   const [cinemaSeed, setCinemaSeed] = useState(0);
   const [cinemaGenre, setCinemaGenre] = useState('All');
   const [activeMovie, setActiveMovie] = useState<CinemaMovie>(CINEMA_CATALOG[0]);
-  const [videoAspect, setVideoAspect] = useState('Fit');
+  const [videoAspect, setVideoAspect] = useState('Stretch');
 
   // Live YouTube Data API v3 feed loader for YT TV
   useEffect(() => {

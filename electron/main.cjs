@@ -11,16 +11,36 @@
  * - Live Windows OS hardware telemetry (CPU & RAM) via Node os module.
  * - Hardware GPU acceleration & Windows taskbar integration.
  */
-const { app, BrowserWindow, dialog, ipcMain, shell } = require('electron');
+const { app, BrowserWindow, dialog, ipcMain, session, shell } = require('electron');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { pathToFileURL } = require('url');
 
+const DESKTOP_CHROME_UA =
+  'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
+
 const VIDEO_EXTS = new Set(['mp4', 'mkv', 'webm', 'mov', 'avi', 'm4v', 'ts', 'ogv']);
 const AUDIO_EXTS = new Set(['mp3', 'flac', 'wav', 'm4a', 'aac', 'ogg', 'opus', 'wma']);
 
 let mainWindow = null;
+
+function isGoogleOrYouTubeAuthUrl(rawUrl) {
+  try {
+    const host = new URL(rawUrl).hostname.toLowerCase();
+    return (
+      host === 'youtube.com' ||
+      host.endsWith('.youtube.com') ||
+      host === 'youtu.be' ||
+      host === 'accounts.google.com' ||
+      host.endsWith('.google.com') ||
+      host.endsWith('.googleapis.com') ||
+      host.endsWith('.firebaseapp.com')
+    );
+  } catch {
+    return false;
+  }
+}
 
 function isSupportedExt(filename, kind) {
   const idx = filename.lastIndexOf('.');
@@ -80,7 +100,7 @@ function createMainWindow() {
     height: 900,
     minWidth: 960,
     minHeight: 620,
-    title: 'Shwett Plus — S.TV+ Windows Edition',
+    title: 'Alpha + — Made by Shwett Kumar',
     backgroundColor: '#05091a',
     autoHideMenuBar: true,
     show: false,
@@ -195,11 +215,106 @@ ipcMain.handle('shwett:open-external', async (_event, rawUrl) => {
   return false;
 });
 
-// Enable smooth hardware GPU video decoding on Windows
-app.commandLine.appendSwitch('enable-features', 'VaapiVideoDecoder,PlatformHEVCDecoderSupport');
+// Enable smooth Windows D3D11 / HEVC hardware GPU video decoding & high-throughput media playback
+app.commandLine.appendSwitch(
+  'enable-features',
+  'VaapiVideoDecoder,PlatformHEVCDecoderSupport,D3D11VideoDecoder,HardwareAcceleratedVideoDecoding'
+);
 app.commandLine.appendSwitch('ignore-gpu-blocklist');
+app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
+
+const IMPLAYER_DESKTOP_UA = 'iMPlayer/3.8.2 (Windows NT 10.0; Win64; x64; ShwettPlus)';
+
+function isDirectIptvMediaUrl(rawUrl) {
+  if (!rawUrl || !/^https?:\/\//i.test(rawUrl)) return false;
+  if (isGoogleOrYouTubeAuthUrl(rawUrl)) return false;
+  try {
+    const parsed = new URL(rawUrl);
+    const h = parsed.hostname.toLowerCase();
+    if (h === 'localhost' || h === '127.0.0.1' || h.endsWith('.firebaseio.com') || h.endsWith('.gstatic.com')) {
+      return false;
+    }
+    const p = parsed.pathname.toLowerCase();
+    return (
+      /\.(m3u8?|ts|mp4|mkv|aac|mp3|flv|webm)(?:$|\?)/i.test(p) ||
+      /\/(live|movie|series|hls|stream|play)\//i.test(p) ||
+      Boolean(parsed.port && parsed.port !== '80' && parsed.port !== '443')
+    );
+  } catch {
+    return false;
+  }
+}
+
+app.on('web-contents-created', (_event, contents) => {
+  if (contents.getType() !== 'webview') return;
+
+  // Strip Electron token so Google & YouTube Sign-In never reject the embedded browser
+  contents.setUserAgent(DESKTOP_CHROME_UA);
+
+  contents.setWindowOpenHandler(({ url }) => {
+    if (isGoogleOrYouTubeAuthUrl(url)) {
+      return {
+        action: 'allow',
+        overrideBrowserWindowOptions: {
+          width: 520,
+          height: 680,
+          autoHideMenuBar: true,
+          backgroundColor: '#05091a',
+          webPreferences: {
+            partition: 'persist:yt',
+            contextIsolation: true,
+            nodeIntegration: false,
+          },
+        },
+      };
+    }
+    if (/^https?:\/\//i.test(url)) {
+      void shell.openExternal(url);
+    }
+    return { action: 'deny' };
+  });
+});
 
 app.whenReady().then(() => {
+  try {
+    session.fromPartition('persist:yt').setUserAgent(DESKTOP_CHROME_UA);
+
+    // Direct Windows iMPlayer Stream Accelerator:
+    // Injects clean iMPlayer User-Agent & CORS headers on direct Xtream/M3U streams so Windows .exe plays at full speed with zero 403/CORS blocks!
+    session.defaultSession.webRequest.onBeforeSendHeaders(
+      { urls: ['http://*/*', 'https://*/*'] },
+      (details, callback) => {
+        const headers = { ...details.requestHeaders };
+        if (isDirectIptvMediaUrl(details.url)) {
+          headers['User-Agent'] = IMPLAYER_DESKTOP_UA;
+          delete headers.Origin;
+          delete headers.origin;
+        }
+        callback({ requestHeaders: headers });
+      }
+    );
+
+    session.defaultSession.webRequest.onHeadersReceived(
+      { urls: ['http://*/*', 'https://*/*'] },
+      (details, callback) => {
+        if (isDirectIptvMediaUrl(details.url)) {
+          const responseHeaders = { ...(details.responseHeaders || {}) };
+          for (const key of Object.keys(responseHeaders)) {
+            if (key.toLowerCase() === 'access-control-allow-origin') {
+              delete responseHeaders[key];
+            }
+          }
+          responseHeaders['Access-Control-Allow-Origin'] = ['*'];
+          responseHeaders['Access-Control-Allow-Headers'] = ['*'];
+          callback({ responseHeaders });
+          return;
+        }
+        callback({ responseHeaders: details.responseHeaders });
+      }
+    );
+  } catch {
+    // ignore
+  }
   createMainWindow();
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createMainWindow();

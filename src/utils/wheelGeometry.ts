@@ -1,3 +1,53 @@
+export type HomeWheelStyle = 'golden3d' | 'h9' | 'classic';
+
+export interface HomeWheelStyleMeta {
+  id: HomeWheelStyle;
+  label: string;
+  shortLabel: string;
+  description: string;
+  wingScales: readonly [number, number, number, number, number];
+  wingTiltDegs: readonly [number, number, number, number, number];
+  exposureWeights: readonly [number, number, number, number, number];
+  perspectiveRatio: number;
+}
+
+export const HOME_WHEEL_STYLES: readonly HomeWheelStyleMeta[] = [
+  {
+    id: 'golden3d',
+    label: 'Golden 3D CoverFlow',
+    shortLabel: 'Golden 3D',
+    description: 'Signature 9-orb 3D optical crystal spheres with inward architectural slant.',
+    wingScales: [1.0, 0.84, 0.74, 0.65, 0.57],
+    wingTiltDegs: [0, 38, 45, 51, 56],
+    exposureWeights: [0, 1.50, 0.96, 0.92, 0.98],
+    perspectiveRatio: 2.05,
+  },
+  {
+    id: 'h9',
+    label: 'Horizontal 9 (H9)',
+    shortLabel: 'Horizontal 9',
+    description: 'Full-height brushed champagne-gold medallion bar with classic 1.00 -> 0.46 ratios.',
+    wingScales: [1.0, 0.77, 0.65, 0.55, 0.46],
+    wingTiltDegs: [0, 38, 45, 51, 56],
+    exposureWeights: [0, 1.38, 0.95, 0.90, 0.94],
+    perspectiveRatio: 1.95,
+  },
+  {
+    id: 'classic',
+    label: 'Classic Round Cards',
+    shortLabel: 'Classic Round',
+    description: 'Vertical 3:4 luminous rounded-rectangle glass cards with + and Free badges.',
+    wingScales: [1.0, 0.86, 0.75, 0.65, 0.56],
+    wingTiltDegs: [0, 22, 32, 40, 46],
+    exposureWeights: [0, 1.35, 1.02, 0.96, 0.94],
+    perspectiveRatio: 2.25,
+  },
+] as const;
+
+export function getHomeWheelStyleMeta(style: HomeWheelStyle = 'golden3d'): HomeWheelStyleMeta {
+  return HOME_WHEEL_STYLES.find((s) => s.id === style) || HOME_WHEEL_STYLES[0];
+}
+
 export interface WheelStageMetrics {
   orbSize: number;
   labelZoneH: number;
@@ -7,6 +57,7 @@ export interface WheelStageMetrics {
   perCardPx: number;
   localPerspectivePx: number;
   wheelOffsetY: number;
+  style?: HomeWheelStyle;
 }
 
 export interface WheelSlotTransform {
@@ -44,22 +95,6 @@ export function modWheel(i: number, n: number): number {
   return ((i % n) + n) % n;
 }
 
-// Smooth geometric staircase starting close to the center hero ratio (±1 right in center's ratio!)
-// and stepping down gradually through ±2, ±3, ±4 so even the outermost pill stays large & unmistakable.
-const WING_SCALES = [1.0, 0.84, 0.74, 0.65, 0.57] as const;
-
-// Unmistakable angled 3D CoverFlow inward tilt (never flat/parallel!), calibrated so every pill
-// from ±1 to ±4 keeps its 3D slanted silhouette while its circular icon remains clearly readable.
-const WING_TILT_DEGS = [0, 38, 45, 51, 56] as const;
-
-// Generous showcase weight on immediate ±1 wings (~54%–58% clearly exposed, light overlap behind center)
-// while ±2..±4 flow continuously to both screen edges with zero hollow gaps and full readability.
-const WING_EXPOSURE_WEIGHTS = [0, 1.50, 0.96, 0.92, 0.98] as const;
-
-// Balanced architectural 3D perspective (2.05x orbSize): crisp trapezoid 3D slant (nearEdge / farEdge >= 1.24)
-// while keeping the projected visual height strictly descending from Center -> ±1 -> ±2 -> ±3 -> ±4.
-const PERSPECTIVE_RATIO = 2.05;
-
 /**
  * Exact 3D perspective projection of an orb tilted INWARD by `turnDeg` around Y
  * (`rotY = -sign * turnDeg`):
@@ -89,31 +124,25 @@ export function projectOrbHorizontalBounds(
   };
 }
 
-/**
- * Computes the adaptive shoulder-queue center positions for slots 0..4 so:
- * 1. Every wing pill (±1..±4) emerges seamlessly from behind the shoulder of the pill ahead of it
- *    (zero hollow gaps/cutting between pills, continuous sweeping flow from first to last).
- * 2. Outermost pills reach cleanly toward both left and right corners with zero wasted edge margin.
- * 3. Progressive weighting keeps ±2, ±3, and ±4 generously exposed so every single pill is recognizable.
- */
 function computeWingQueueSteps(
-  orbSize: number,
+  widthRefPx: number,
   localPerspectivePx: number,
   stageW: number,
-  portrait: boolean
+  portrait: boolean,
+  styleMeta: HomeWheelStyleMeta
 ): { steps: number[]; exposedFrac: number } {
-  const bounds = WING_SCALES.map((s, idx) =>
-    projectOrbHorizontalBounds(orbSize, s, WING_TILT_DEGS[idx], localPerspectivePx)
+  const bounds = styleMeta.wingScales.map((s, idx) =>
+    projectOrbHorizontalBounds(widthRefPx, s, styleMeta.wingTiltDegs[idx], localPerspectivePx)
   );
 
   const fitSlots = portrait ? (stageW >= 580 ? 2 : 1) : 4;
   const edgePad = Math.max(4, Math.round(stageW * 0.004));
   const halfStage = Math.max(120, stageW * 0.5 - edgePad);
-  const availableWingW = Math.max(orbSize * 0.24, halfStage - orbSize * 0.5);
+  const availableWingW = Math.max(widthRefPx * 0.24, halfStage - widthRefPx * 0.5);
 
   let weightedWidthSum = 0;
   for (let k = 1; k <= fitSlots; k++) {
-    weightedWidthSum += bounds[k].totalWidth * WING_EXPOSURE_WEIGHTS[k];
+    weightedWidthSum += bounds[k].totalWidth * styleMeta.exposureWeights[k];
   }
 
   const idealBase = weightedWidthSum > 0 ? availableWingW / weightedWidthSum : 0.56;
@@ -121,15 +150,15 @@ function computeWingQueueSteps(
 
   const xPos: number[] = [0];
   const steps: number[] = [0];
-  let prevOuterEdge = orbSize * 0.5;
+  let prevOuterEdge = widthRefPx * 0.5;
 
-  for (let k = 1; k < WING_SCALES.length; k++) {
+  for (let k = 1; k < styleMeta.wingScales.length; k++) {
     const minSlotExp = k === 1 ? 0.53 : 0.34;
     const maxSlotExp = k === 1 ? 0.80 : 0.86;
-    const slotExposed = clampWheel(baseExposed * WING_EXPOSURE_WEIGHTS[k], minSlotExp, maxSlotExp);
+    const slotExposed = clampWheel(baseExposed * styleMeta.exposureWeights[k], minSlotExp, maxSlotExp);
     const currOuterEdge = prevOuterEdge + slotExposed * bounds[k].totalWidth;
     const xk = currOuterEdge - bounds[k].outerHalf;
-    steps.push(Math.max(orbSize * 0.09, xk - xPos[k - 1]));
+    steps.push(Math.max(widthRefPx * 0.09, xk - xPos[k - 1]));
     xPos.push(xPos[k - 1] + steps[k]);
     prevOuterEdge = xPos[k] + bounds[k].outerHalf;
   }
@@ -138,20 +167,17 @@ function computeWingQueueSteps(
 }
 
 /**
- * Computes responsive hero orb dimensions & stage metrics shared across
+ * Computes responsive hero orb/card dimensions & stage metrics shared across
  * Home, S.OTT+, S.Music+, and Radio 360° wheels.
- *
- * Balanced hero + generous wing stage sizing:
- * - Uniformly enlarges the Center Pill and all 4 left & right tilted wing pills (±1..±4)
- *   while preserving their exact scale ratios, 3D tilt angles, and edge-to-edge flow.
- * - Reserves compact space at the bottom for the slim hexagonal transparent active name pill.
  */
 export function computeWheelMetrics(
   stageW: number,
   stageH: number,
   portrait: boolean,
-  reserveBottomPx = 44
+  reserveBottomPx = 44,
+  style: HomeWheelStyle = 'golden3d'
 ): WheelStageMetrics {
+  const styleMeta = getHomeWheelStyleMeta(style);
   const bottomSafePx = Math.max(40, reserveBottomPx);
   const topSafePx = portrait ? 8 : 6;
   const maxOrbH = Math.max(180, Math.floor(stageH - bottomSafePx - topSafePx));
@@ -160,16 +186,22 @@ export function computeWheelMetrics(
     ? stageW >= 580
       ? Math.round(stageW * 0.46)
       : Math.round(stageW * 0.57)
-    : Math.round(stageW * 0.375);
+    : Math.round(stageW * (style === 'h9' ? 0.39 : 0.375));
 
-  const rawOrbSize = Math.min(Math.round(maxOrbH * 0.97), widthCap);
-  const labelZoneH = 0;
+  const heightScale = style === 'h9' ? 0.99 : 0.97;
+  const rawOrbSize = Math.min(Math.round(maxOrbH * heightScale), widthCap);
+  const labelZoneH = style === 'classic' ? 48 : 0;
   const orbSize = Math.max(184, Math.min(rawOrbSize, maxOrbH));
-  const itemW = orbSize;
   const itemH = orbSize;
-  const iconSize = Math.round(orbSize * 0.82);
-  const perCardPx = Math.max(88, orbSize * 0.38);
-  const localPerspectivePx = Math.round(orbSize * PERSPECTIVE_RATIO);
+  const itemW = style === 'classic' ? Math.round(itemH * 0.75) : orbSize;
+  const iconSize =
+    style === 'classic'
+      ? Math.round(itemW * 0.62)
+      : style === 'h9'
+      ? Math.round(orbSize * 0.78)
+      : Math.round(orbSize * 0.82);
+  const perCardPx = Math.max(88, itemW * 0.38);
+  const localPerspectivePx = Math.round(orbSize * styleMeta.perspectiveRatio);
   const wheelOffsetY = -Math.round((bottomSafePx - topSafePx) / 2);
 
   return {
@@ -181,14 +213,12 @@ export function computeWheelMetrics(
     perCardPx,
     localPerspectivePx,
     wheelOffsetY,
+    style,
   };
 }
 
 /**
- * Exact 3D CoverFlow Shoulder-Queue slot transform:
- * - Center pill faces dead straight; immediate ±1 wings sit close to center's ratio.
- * - ±1..±4 tilt unmistakably inward toward the pill ahead of them and step down gradually
- *   so even the outermost pill stays large, bright, and immediately recognizable edge-to-edge.
+ * Exact 3D CoverFlow Shoulder-Queue slot transform supporting Golden 3D, H9, and Classic Round.
  */
 export function computeWheelSlot(
   index: number,
@@ -197,9 +227,12 @@ export function computeWheelSlot(
   totalItems: number,
   metrics: WheelStageMetrics,
   stageW: number,
-  portrait: boolean
+  portrait: boolean,
+  styleOverride?: HomeWheelStyle
 ): WheelSlotTransform {
-  const { orbSize, localPerspectivePx } = metrics;
+  const style = styleOverride || metrics.style || 'golden3d';
+  const styleMeta = getHomeWheelStyleMeta(style);
+  const { itemW, localPerspectivePx } = metrics;
   let u = index - renderPos;
   if (totalItems > 1) {
     u -= totalItems * Math.round(u / totalItems);
@@ -207,7 +240,8 @@ export function computeWheelSlot(
   const a = Math.abs(u);
   const sign = u < 0 ? -1 : 1;
 
-  const [s0, s1, s2, s3, s4] = WING_SCALES;
+  const [s0, s1, s2, s3, s4] = styleMeta.wingScales;
+  const minTailScale = style === 'h9' ? 0.42 : 0.48;
   const baseScale =
     a <= 1
       ? s0 + (s1 - s0) * a
@@ -215,12 +249,12 @@ export function computeWheelSlot(
       ? s1 + (s2 - s1) * (a - 1)
       : a <= 3
       ? s2 + (s3 - s2) * (a - 2)
-      : Math.max(0.48, s3 + (s4 - s3) * clampWheel(a - 3, 0, 1.4));
+      : Math.max(minTailScale, s3 + (s4 - s3) * clampWheel(a - 3, 0, 1.4));
 
   const velSquash = 1 - Math.min(Math.abs(renderVel) * 0.006, 0.03);
   const scale = baseScale * velSquash;
 
-  const { steps } = computeWingQueueSteps(orbSize, localPerspectivePx, stageW, portrait);
+  const { steps } = computeWingQueueSteps(itemW, localPerspectivePx, stageW, portrait, styleMeta);
   const d1 = steps[1];
   const d2 = steps[2];
   const d3 = steps[3];
@@ -236,7 +270,7 @@ export function computeWheelSlot(
       : d1 + d2 + d3 + d4 * clampWheel(a - 3, 0, 1.4);
 
   const lean = clampWheel(-renderVel * 2.0, -6, 6);
-  const [t0, t1, t2, t3, t4] = WING_TILT_DEGS;
+  const [t0, t1, t2, t3, t4] = styleMeta.wingTiltDegs;
   const turnDeg =
     a <= 1
       ? t0 + (t1 - t0) * Math.pow(a, 0.85)
@@ -246,8 +280,6 @@ export function computeWheelSlot(
       ? t2 + (t3 - t2) * (a - 2)
       : Math.min(60, t3 + (t4 - t3) * (a - 3));
 
-  // Inward CoverFlow rotation: left wing (sign=-1) -> +rotY (turns right toward center);
-  // right wing (sign=+1) -> -rotY (turns left toward center).
   const rotY = a < 0.001 ? 0 : -sign * turnDeg + lean * Math.min(1, a);
   const rotX = a < 0.001 ? 0 : 1.0 + Math.min(1.8, a * 0.45);
   const rotZ = 0;

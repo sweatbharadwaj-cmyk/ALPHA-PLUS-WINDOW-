@@ -2,11 +2,13 @@ import React, { useEffect, useRef, useState } from 'react';
 import Hls from 'hls.js';
 import mpegts from 'mpegts.js';
 import {
+  Activity,
   Check,
   ChevronLeft,
   ChevronRight,
   Columns2,
   Cpu,
+  Expand,
   Grid2x2,
   Headphones,
   Heart,
@@ -22,8 +24,9 @@ import {
   RefreshCw,
   RotateCcw,
   RotateCw,
-  Scaling,
   Settings,
+  ShieldCheck,
+  Sparkles,
   Subtitles,
   Sun,
   Tv,
@@ -42,13 +45,17 @@ import {
   IMPLAYER_AUDIO_TRACKS,
   IMPLAYER_BUFFERS,
   IMPLAYER_DECODERS,
+  IMPLAYER_QUALITIES,
+  IMPLAYER_QUALITY_SHORT,
   IMPLAYER_RATIOS,
   IMPLAYER_STREAM_FORMATS,
   IMPLAYER_SUBTITLES,
   IMPLAYER_USER_AGENTS,
   ImPlayerDecoderId,
+  ImPlayerQuality,
   classifyStreamUrlKind,
   cyclePreset,
+  matchQualityToHlsLevel,
   resolveMxSwipeGesture,
 } from '../utils/iptvLogic';
 import {
@@ -89,6 +96,7 @@ export interface LiveStreamPlayerProps {
   onPrevChannel?: () => void;
   onNextChannel?: () => void;
   onLastChannel?: () => void;
+  onJumpChannelNumber?: (num: number) => void;
   hasLastChannel?: boolean;
   multiViewActive?: boolean;
   onToggleMultiView?: () => void;
@@ -103,9 +111,13 @@ export interface LiveStreamPlayerProps {
   defaultBufferMode?: string;
   defaultStreamFormat?: string;
   defaultUserAgent?: string;
+  defaultQuality?: ImPlayerQuality;
   activeTheme?: CrystalTheme500;
   onToast?: (msg: string) => void;
   bottomOverlay?: React.ReactNode;
+  channelIndexLabel?: string;
+  onStreamDead?: () => void;
+  onStreamAlive?: () => void;
 }
 
 type SettingsTab = 'epg' | 'engine' | 'audio';
@@ -135,6 +147,7 @@ export const LiveStreamPlayer: React.FC<LiveStreamPlayerProps> = ({
   onPrevChannel,
   onNextChannel,
   onLastChannel,
+  onJumpChannelNumber,
   hasLastChannel = false,
   multiViewActive = false,
   onToggleMultiView,
@@ -149,9 +162,13 @@ export const LiveStreamPlayer: React.FC<LiveStreamPlayerProps> = ({
   defaultBufferMode,
   defaultStreamFormat,
   defaultUserAgent,
+  defaultQuality = 'Auto (Best)',
   activeTheme = DEFAULT_CRYSTAL_THEME_500,
   onToast,
   bottomOverlay,
+  channelIndexLabel,
+  onStreamDead,
+  onStreamAlive,
 }) => {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const videoSlotRef = useRef<HTMLDivElement | null>(null);
@@ -166,10 +183,22 @@ export const LiveStreamPlayer: React.FC<LiveStreamPlayerProps> = ({
   const [volume, setVolume] = useState(88);
   const [brightness, setBrightness] = useState(100);
   const [buffering, setBuffering] = useState(true);
+  const [reconnectingNote, setReconnectingNote] = useState<string | null>(null);
   const [usingFallback, setUsingFallback] = useState(false);
   const [activeEngine, setActiveEngine] = useState<ImPlayerActiveEngine>('iMPlayer HLS');
   const [videoQuality, setVideoQuality] = useState<string>('');
   const [bufferHealthSec, setBufferHealthSec] = useState<number>(0);
+  const [autoReconnect, setAutoReconnect] = useState<boolean>(true);
+  const [showStatsHud, setShowStatsHud] = useState<boolean>(false);
+  const [streamStats, setStreamStats] = useState<{
+    width: number;
+    height: number;
+    bitrateKbps: number;
+    droppedFrames: number;
+    totalFrames: number;
+  }>({ width: 0, height: 0, bitrateKbps: 0, droppedFrames: 0, totalFrames: 0 });
+  const [digitBuffer, setDigitBuffer] = useState<string>('');
+  const digitTimerRef = useRef<number | null>(null);
   const [liveAudioTracks, setLiveAudioTracks] = useState<{ id: number; name: string }[]>([]);
   const [activeAudioTrackIdx, setActiveAudioTrackIdx] = useState<number>(-1);
   const [liveSubTracks, setLiveSubTracks] = useState<{ id: number; name: string }[]>([]);
@@ -194,11 +223,39 @@ export const LiveStreamPlayer: React.FC<LiveStreamPlayerProps> = ({
   const [bufferMode, setBufferMode] = useState<string>(defaultBufferMode || IMPLAYER_BUFFERS[0]);
   const [streamFormat, setStreamFormat] = useState<string>(defaultStreamFormat || IMPLAYER_STREAM_FORMATS[0]);
   const [userAgent, setUserAgent] = useState<string>(defaultUserAgent || IMPLAYER_USER_AGENTS[0]);
+  const [selectedQuality, setSelectedQuality] = useState<ImPlayerQuality>(defaultQuality);
   const [audioTrack, setAudioTrack] = useState<string>(IMPLAYER_AUDIO_TRACKS[0]);
   const [audioDelay, setAudioDelay] = useState<string>('0ms');
   const [subtitleTrack, setSubtitleTrack] = useState<string>(IMPLAYER_SUBTITLES[0]);
   const [imSheetOpen, setImSheetOpen] = useState(false);
   const [settingsTab, setSettingsTab] = useState<SettingsTab>('engine');
+
+  const autoReconnectRef = useRef(autoReconnect);
+  autoReconnectRef.current = autoReconnect;
+  const selectedQualityRef = useRef(selectedQuality);
+  selectedQualityRef.current = selectedQuality;
+  const onStreamDeadRef = useRef(onStreamDead);
+  onStreamDeadRef.current = onStreamDead;
+  const onStreamAliveRef = useRef(onStreamAlive);
+  onStreamAliveRef.current = onStreamAlive;
+
+  const applyQualityPreset = (nextQ: ImPlayerQuality) => {
+    setSelectedQuality(nextQ);
+    if (hlsRef.current && hlsRef.current.levels && hlsRef.current.levels.length > 0) {
+      const lvlPairs = hlsRef.current.levels.map((l, idx) => ({ idx, height: l.height || 0 }));
+      const matched = matchQualityToHlsLevel(nextQ, lvlPairs);
+      hlsRef.current.currentLevel = matched;
+      setActiveLevelIdx(matched);
+    } else if (nextQ === 'Auto (Best)') {
+      setActiveLevelIdx(-1);
+    }
+    onToast?.(`iMPlayer Quality · ${nextQ}`);
+  };
+
+  const handleCycleQuality = () => {
+    const nextQ = cyclePreset(IMPLAYER_QUALITIES, selectedQuality);
+    applyQualityPreset(nextQ);
+  };
 
   // Keep player synced if user updates global defaults in Settings Hub
   useEffect(() => {
@@ -210,6 +267,9 @@ export const LiveStreamPlayer: React.FC<LiveStreamPlayerProps> = ({
   useEffect(() => {
     if (defaultUserAgent) setUserAgent(defaultUserAgent);
   }, [defaultUserAgent]);
+  useEffect(() => {
+    if (defaultQuality) setSelectedQuality(defaultQuality);
+  }, [defaultQuality]);
 
   // Keep refs of mutable user audio/visual settings so fresh <video> instances inherit them seamlessly
   const mutedRef = useRef(muted);
@@ -336,6 +396,7 @@ export const LiveStreamPlayer: React.FC<LiveStreamPlayerProps> = ({
     let probeAbort: AbortController | null = null;
     let connectTimer: number | null = null;
     let stallMonitorInterval: number | null = null;
+    let reconnectBackoffTimer: number | null = null;
     const isNativeElectron = Boolean(getNativeWindowsBridge());
     const uaKey = resolveImPlayerUaKey(userAgent);
     const sid = sessionIdRef.current;
@@ -356,6 +417,8 @@ export const LiveStreamPlayer: React.FC<LiveStreamPlayerProps> = ({
     setDuration(0);
     setVideoQuality('');
     setBufferHealthSec(0);
+    setReconnectingNote(null);
+    setStreamStats({ width: 0, height: 0, bitrateKbps: 0, droppedFrames: 0, totalFrames: 0 });
     setLiveAudioTracks([]);
     setActiveAudioTrackIdx(-1);
     setLiveSubTracks([]);
@@ -366,6 +429,7 @@ export const LiveStreamPlayer: React.FC<LiveStreamPlayerProps> = ({
     setBuffering(true);
     setUsingFallback(false);
 
+    let activeFirstFrameHook: (() => void) | null = null;
     const clearTimers = () => {
       if (connectTimer !== null) {
         window.clearTimeout(connectTimer);
@@ -374,6 +438,10 @@ export const LiveStreamPlayer: React.FC<LiveStreamPlayerProps> = ({
       if (stallMonitorInterval !== null) {
         window.clearInterval(stallMonitorInterval);
         stallMonitorInterval = null;
+      }
+      if (reconnectBackoffTimer !== null) {
+        window.clearTimeout(reconnectBackoffTimer);
+        reconnectBackoffTimer = null;
       }
     };
 
@@ -420,11 +488,25 @@ export const LiveStreamPlayer: React.FC<LiveStreamPlayerProps> = ({
 
     const updateQualityFromVideo = (v: HTMLVideoElement) => {
       const h = v.videoHeight;
+      const w = v.videoWidth;
       if (h >= 2000) setVideoQuality('4K UHD');
+      else if (h >= 1400) setVideoQuality('2K QHD');
       else if (h >= 1000) setVideoQuality('1080p HD');
       else if (h >= 680) setVideoQuality('720p HD');
       else if (h >= 400) setVideoQuality('480p');
       else if (h > 0) setVideoQuality(`${h}p`);
+      if (w > 0 && h > 0) {
+        const qApi = (v as HTMLVideoElement & {
+          getVideoPlaybackQuality?: () => { droppedVideoFrames: number; totalVideoFrames: number };
+        }).getVideoPlaybackQuality?.();
+        setStreamStats((prev) => ({
+          ...prev,
+          width: w,
+          height: h,
+          droppedFrames: qApi?.droppedVideoFrames ?? prev.droppedFrames,
+          totalFrames: qApi?.totalVideoFrames ?? prev.totalFrames,
+        }));
+      }
     };
 
     const computeBufferedAhead = (v: HTMLVideoElement): number => {
@@ -468,7 +550,9 @@ export const LiveStreamPlayer: React.FC<LiveStreamPlayerProps> = ({
           window.clearTimeout(connectTimer);
           connectTimer = null;
         }
+        activeFirstFrameHook?.();
         setBuffering(false);
+        setReconnectingNote(null);
         setStreamError(null);
         updateQualityFromVideo(v);
       });
@@ -479,6 +563,7 @@ export const LiveStreamPlayer: React.FC<LiveStreamPlayerProps> = ({
           connectTimer = null;
         }
         setBuffering(false);
+        setReconnectingNote(null);
       });
       v.addEventListener('playing', () => {
         if (destroyed) return;
@@ -486,8 +571,10 @@ export const LiveStreamPlayer: React.FC<LiveStreamPlayerProps> = ({
           window.clearTimeout(connectTimer);
           connectTimer = null;
         }
+        activeFirstFrameHook?.();
         setPlaying(true);
         setBuffering(false);
+        setReconnectingNote(null);
         setStreamError(null);
         updateQualityFromVideo(v);
       });
@@ -507,8 +594,11 @@ export const LiveStreamPlayer: React.FC<LiveStreamPlayerProps> = ({
             window.clearTimeout(connectTimer);
             connectTimer = null;
           }
+          activeFirstFrameHook?.();
           setBuffering(false);
+          setReconnectingNote(null);
           setStreamError(null);
+          updateQualityFromVideo(v);
         }
       });
 
@@ -556,7 +646,7 @@ export const LiveStreamPlayer: React.FC<LiveStreamPlayerProps> = ({
             }
           }
         } catch {
-          // Proceed straight to dual-core iMPlayer chain
+          // Proceed straight to multi-core iMPlayer chain
         } finally {
           window.clearTimeout(probeTimer);
         }
@@ -602,20 +692,61 @@ export const LiveStreamPlayer: React.FC<LiveStreamPlayerProps> = ({
       }
 
       let cursor = 0;
+      let lastWorkingIdx = -1;
+      let liveAutoReconnects = 0;
+      let sawDefinitiveDeadHttp = false;
+      let sawAnyLiveResponse = false;
 
-      const tryNext = () => {
+      const tryAtIndex = (idx: number, reconnectDelayMs = 0, allowCodecFallback = false) => {
         if (destroyed) return;
+        activeFirstFrameHook = null;
         destroyCurrentVideo();
 
-        if (cursor >= queue.length) {
+        if (reconnectDelayMs > 0) {
+          setBuffering(true);
+          reconnectBackoffTimer = window.setTimeout(() => {
+            tryAtIndex(idx, 0, allowCodecFallback);
+          }, reconnectDelayMs);
+          return;
+        }
+
+        // Skip automatic codecFallbackOnly FFmpeg stages ONLY when upstream gave a definitive dead HTTP code
+        // (401/403/404/410) with zero 200 OK responses! If a stream IS alive or failed MSE/codec/timeout,
+        // FFmpeg Remux & Universal automatically rescue HEVC/AC-3/MPEG-2/Xtream TS streams!
+        let resolvedIdx = idx;
+        while (
+          resolvedIdx < queue.length &&
+          queue[resolvedIdx].codecFallbackOnly &&
+          !allowCodecFallback &&
+          sawDefinitiveDeadHttp &&
+          !sawAnyLiveResponse
+        ) {
+          resolvedIdx += 1;
+        }
+
+        if (resolvedIdx >= queue.length) {
+          // Like Android iMPlayer: if this live channel was already working and Auto-Reconnect is ON,
+          // seamlessly retry the last healthy engine before ever showing an error screen!
+          if (isLive && autoReconnectRef.current && lastWorkingIdx >= 0 && liveAutoReconnects < 5) {
+            liveAutoReconnects += 1;
+            const waitMs = Math.min(900 * liveAutoReconnects, 3600);
+            setReconnectingNote(`Reconnecting (${liveAutoReconnects}/5)…`);
+            tryAtIndex(lastWorkingIdx, waitMs, true);
+            return;
+          }
           setBuffering(false);
+          setReconnectingNote(null);
+          if (lastWorkingIdx < 0 && sawDefinitiveDeadHttp && !sawAnyLiveResponse) {
+            onStreamDeadRef.current?.();
+          }
           setStreamError(
-            'Stream offline or busy on provider server. Tap Retry, switch TS/HLS, or zap Next.'
+            'Channel offline on source server. Tap Next Channel, Retry, Audio Fix, or Universal.'
           );
           return;
         }
 
-        const spec = queue[cursor++];
+        cursor = resolvedIdx + 1;
+        const spec = queue[resolvedIdx];
         const video = mountFreshVideo();
 
         setBuffering(true);
@@ -629,34 +760,68 @@ export const LiveStreamPlayer: React.FC<LiveStreamPlayerProps> = ({
         let stalledSinceMs: number | null = null;
         let stallRecoveryCount = 0;
 
-        const advanceOnce = () => {
+        const advanceOnce = (jumpToEngine?: 'iMPlayer Remux' | 'iMPlayer Universal') => {
           if (advanced || destroyed) return;
           advanced = true;
+          activeFirstFrameHook = null;
           clearTimers();
-          tryNext();
+          if (jumpToEngine) {
+            const targetIdx = queue.findIndex((q, qIdx) => qIdx >= cursor && q.engine === jumpToEngine);
+            if (targetIdx >= 0) {
+              setReconnectingNote(`Switching to ${jumpToEngine}…`);
+              tryAtIndex(targetIdx, 0, true);
+              return;
+            }
+          }
+          tryAtIndex(cursor, 0, false);
         };
 
         const markHostHealthy = () => {
+          sawAnyLiveResponse = true;
           hasStartedPlayback = true;
+          lastWorkingIdx = resolvedIdx;
+          liveAutoReconnects = 0;
           stallRecoveryCount = 0;
           stalledSinceMs = null;
+          setReconnectingNote(null);
+          onStreamAliveRef.current?.();
           if (spec.hostKey) {
             hostTransportCache.set(spec.hostKey, spec.transport);
           }
         };
 
-        // Initial connection watchdog: snappy failover if first frame doesn't arrive
-        const watchdogMs =
-          spec.transport === 'direct-hls' && !isNativeElectron
-            ? 2800
-            : spec.engine === 'iMPlayer TS'
-            ? 7000
-            : 8000;
-        connectTimer = window.setTimeout(() => {
-          if (!destroyed && video.readyState < 2 && video.currentTime === 0) {
-            advanceOnce();
+        activeFirstFrameHook = () => {
+          if (!hasStartedPlayback) {
+            markHostHealthy();
           }
-        }, watchdogMs);
+        };
+
+        // 2-Phase Smart Watchdog:
+        // Phase 1 guards initial connect/manifest (dead 403/404/CORS fail in <300ms via error events!).
+        // Phase 2 extends to 14s as soon as manifest/media-info arrives so 1–2MB first segments NEVER get killed!
+        const armConnectWatchdog = (ms: number) => {
+          if (connectTimer !== null) {
+            window.clearTimeout(connectTimer);
+            connectTimer = null;
+          }
+          connectTimer = window.setTimeout(() => {
+            if (!destroyed && !hasStartedPlayback && video.readyState < 2 && video.currentTime === 0) {
+              advanceOnce();
+            }
+          }, ms);
+        };
+
+        const initialWatchdogMs =
+          spec.transport === 'direct-hls' && !isNativeElectron
+            ? 5500
+            : spec.engine === 'iMPlayer Universal'
+            ? 18000
+            : spec.engine === 'iMPlayer Remux'
+            ? 14000
+            : spec.engine === 'iMPlayer TS'
+            ? 10500
+            : 8500;
+        armConnectWatchdog(initialWatchdogMs);
 
         // Active Zero-Freeze Mid-Stream Stall Watchdog (runs every 1.5s once started)
         stallMonitorInterval = window.setInterval(() => {
@@ -689,16 +854,26 @@ export const LiveStreamPlayer: React.FC<LiveStreamPlayerProps> = ({
           setBuffering(true);
 
           if (action === 'nudge') {
-            if (hlsRef.current && isLive && typeof hlsRef.current.liveSyncPosition === 'number') {
-              video.currentTime = Math.max(video.currentTime + 0.4, hlsRef.current.liveSyncPosition);
-            } else if (video.buffered.length > 0) {
-              const liveEnd = video.buffered.end(video.buffered.length - 1);
-              if (liveEnd - video.currentTime > 0.6) {
-                video.currentTime = Math.max(video.currentTime + 0.5, liveEnd - 0.8);
+            // ONLY nudge inside an already-buffered range so we never seek into an empty gap
+            let nudged = false;
+            for (let b = 0; b < video.buffered.length; b++) {
+              const bStart = video.buffered.start(b);
+              const bEnd = video.buffered.end(b);
+              if (bEnd > video.currentTime + 0.35) {
+                const target = Math.max(bStart + 0.1, Math.min(video.currentTime + 0.5, bEnd - 0.4));
+                if (target > video.currentTime + 0.05) {
+                  video.currentTime = target;
+                  nudged = true;
+                  break;
+                }
               }
+            }
+            if (!nudged && hlsRef.current && isLive) {
+              hlsRef.current.startLoad(-1);
             }
             attemptAutoPlay(video);
           } else if (action === 'reconnect') {
+            setReconnectingNote('Healing live buffer…');
             if (hlsRef.current) {
               hlsRef.current.startLoad(-1);
               attemptAutoPlay(video);
@@ -715,6 +890,7 @@ export const LiveStreamPlayer: React.FC<LiveStreamPlayerProps> = ({
               attemptAutoPlay(video);
             }
           } else {
+            // Escalate cleanly: if live stream was working and Auto-Reconnect is ON, try next engine or loop back cleanly
             advanceOnce();
           }
         }, 1500);
@@ -726,23 +902,33 @@ export const LiveStreamPlayer: React.FC<LiveStreamPlayerProps> = ({
           const hls = new Hls({
             enableWorker: true,
             lowLatencyMode: hlsProfile.lowLatencyMode,
+            liveDurationInfinity: isLive,
+            initialLiveManifestSize: 1,
             startLevel: -1,
             startFragPrefetch: true,
             maxBufferLength: hlsProfile.maxBufferLength,
             maxMaxBufferLength: hlsProfile.maxMaxBufferLength,
+            maxBufferSize: 80 * 1000 * 1000,
             backBufferLength: hlsProfile.backBufferLength,
-            maxBufferHole: 0.6,
-            nudgeMaxRetry: 10,
-            nudgeOffset: 0.25,
+            maxBufferHole: 0.75,
+            maxFragLookUpTolerance: 0.5,
+            maxStarvationDelay: 4,
+            highBufferWatchdogPeriod: 1,
+            nudgeMaxRetry: 12,
+            nudgeOffset: 0.2,
+            appendErrorMaxRetry: 5,
             liveSyncDurationCount: hlsProfile.liveSyncDurationCount,
             liveMaxLatencyDurationCount: hlsProfile.liveMaxLatencyDurationCount,
             abrEwmaDefaultEstimate: 6_500_000,
-            manifestLoadingTimeOut: isDirect ? 2400 : hlsProfile.manifestLoadingTimeOut,
+            manifestLoadingTimeOut: isDirect ? 4500 : hlsProfile.manifestLoadingTimeOut,
             manifestLoadingMaxRetry: isDirect ? 0 : 1,
-            levelLoadingTimeOut: hlsProfile.manifestLoadingTimeOut,
-            levelLoadingMaxRetry: 1,
+            manifestLoadingRetryDelay: 350,
+            levelLoadingTimeOut: isDirect ? 5000 : hlsProfile.manifestLoadingTimeOut,
+            levelLoadingMaxRetry: isDirect ? 0 : 1,
+            levelLoadingRetryDelay: 350,
             fragLoadingTimeOut: hlsProfile.fragLoadingTimeOut,
-            fragLoadingMaxRetry: 3,
+            fragLoadingMaxRetry: isDirect ? 1 : hlsProfile.fragLoadingMaxRetry,
+            fragLoadingRetryDelay: 450,
             capLevelToPlayerSize: false,
           });
           hlsRef.current = hls;
@@ -752,37 +938,70 @@ export const LiveStreamPlayer: React.FC<LiveStreamPlayerProps> = ({
           });
           hls.on(Hls.Events.MANIFEST_PARSED, (_ev, data) => {
             if (destroyed) return;
-            const levels = (data.levels || []).map((lvl, idx) => ({
-              id: idx,
-              label: lvl.height ? `${lvl.height}p` : `Stream ${idx + 1}`,
+            // Manifest succeeded (200 OK!) — extend Phase 2 watchdog to 14s so first 1–2MB segment downloads & decodes cleanly!
+            sawAnyLiveResponse = true;
+            if (!hasStartedPlayback) armConnectWatchdog(14000);
+            const levels = (data.levels || []).map((lvl, lIdx) => ({
+              id: lIdx,
+              label: lvl.height ? `${lvl.height}p` : `Stream ${lIdx + 1}`,
             }));
             setLiveQualityLevels(levels);
-            setActiveLevelIdx(hls.currentLevel);
+            const desiredQ = selectedQualityRef.current;
+            if (desiredQ !== 'Auto (Best)' && data.levels && data.levels.length > 1) {
+              const matched = matchQualityToHlsLevel(
+                desiredQ,
+                data.levels.map((l, lIdx) => ({ idx: lIdx, height: l.height || 0 }))
+              );
+              hls.currentLevel = matched;
+              setActiveLevelIdx(matched);
+            } else {
+              setActiveLevelIdx(hls.currentLevel);
+            }
             attemptAutoPlay(video);
+          });
+          hls.on(Hls.Events.LEVEL_LOADED, () => {
+            if (destroyed) return;
+            sawAnyLiveResponse = true;
+            if (!hasStartedPlayback) armConnectWatchdog(14000);
+          });
+          hls.on(Hls.Events.LEVEL_SWITCHED, (_ev, data) => {
+            if (destroyed) return;
+            const lvl = hls.levels?.[data.level];
+            if (lvl?.bitrate) {
+              setStreamStats((prev) => ({ ...prev, bitrateKbps: Math.round(lvl.bitrate / 1000) }));
+            }
           });
           hls.on(Hls.Events.AUDIO_TRACKS_UPDATED, () => {
             if (destroyed) return;
-            const tracks = (hls.audioTracks || []).map((t, idx) => ({
-              id: idx,
-              name: t.name || t.lang || `Audio ${idx + 1}`,
+            const tracks = (hls.audioTracks || []).map((t, tIdx) => ({
+              id: tIdx,
+              name: t.name || t.lang || `Audio ${tIdx + 1}`,
             }));
             setLiveAudioTracks(tracks);
             setActiveAudioTrackIdx(hls.audioTrack);
           });
           hls.on(Hls.Events.SUBTITLE_TRACKS_UPDATED, () => {
             if (destroyed) return;
-            const subs = (hls.subtitleTracks || []).map((t, idx) => ({
-              id: idx,
-              name: t.name || t.lang || `CC ${idx + 1}`,
+            const subs = (hls.subtitleTracks || []).map((t, sIdx) => ({
+              id: sIdx,
+              name: t.name || t.lang || `CC ${sIdx + 1}`,
             }));
             setLiveSubTracks(subs);
             setActiveSubTrackIdx(hls.subtitleTrack);
           });
-          hls.on(Hls.Events.FRAG_BUFFERED, () => {
+          hls.on(Hls.Events.FRAG_BUFFERED, (_ev, data) => {
             markHostHealthy();
             if (connectTimer !== null) {
               window.clearTimeout(connectTimer);
               connectTimer = null;
+            }
+            const statsObj = data?.stats;
+            if (statsObj && statsObj.total > 0 && statsObj.loading) {
+              const dtSec = Math.max(0.05, (statsObj.loading.end - statsObj.loading.start) / 1000);
+              const kbps = Math.round((statsObj.total * 8) / dtSec / 1000);
+              if (Number.isFinite(kbps) && kbps > 0 && kbps < 150000) {
+                setStreamStats((prev) => ({ ...prev, bitrateKbps: kbps }));
+              }
             }
             setBuffering(false);
             setStreamError(null);
@@ -790,19 +1009,53 @@ export const LiveStreamPlayer: React.FC<LiveStreamPlayerProps> = ({
           });
           hls.on(Hls.Events.ERROR, (_ev, data) => {
             if (!data.fatal) return;
-            // Instant 0ms failover on HTTP 415 (raw MPEG-TS stream) or 404 (HLS disabled on this channel)
             const httpCode = data.response?.code;
-            if (httpCode === 415 || httpCode === 404 || httpCode === 403) {
+            if (httpCode === 401 || httpCode === 403 || httpCode === 404 || httpCode === 410) {
+              sawDefinitiveDeadHttp = true;
               advanceOnce();
               return;
             }
-            if (data.type === Hls.ErrorTypes.MEDIA_ERROR && mediaRecoveries < 2) {
-              mediaRecoveries += 1;
-              hls.recoverMediaError();
+            // Instant 0ms failover on format-mismatch / gateway error codes
+            if (
+              httpCode === 415 ||
+              httpCode === 500 ||
+              httpCode === 502 ||
+              httpCode === 503 ||
+              httpCode === 504
+            ) {
+              advanceOnce();
               return;
             }
-            if (data.type === Hls.ErrorTypes.NETWORK_ERROR && !isDirect && networkRecoveries < 1) {
+            // Codec mismatch (AC-3 / E-AC3 / HEVC / demux error): swap codec once, then jump straight to FFmpeg Remux!
+            if (data.type === Hls.ErrorTypes.MEDIA_ERROR) {
+              sawAnyLiveResponse = true;
+              if (mediaRecoveries === 0) {
+                mediaRecoveries += 1;
+                hls.recoverMediaError();
+                return;
+              }
+              if (mediaRecoveries === 1) {
+                mediaRecoveries += 1;
+                try {
+                  hls.swapAudioCodec();
+                } catch {
+                  // ignore
+                }
+                hls.recoverMediaError();
+                return;
+              }
+              advanceOnce('iMPlayer Remux');
+              return;
+            }
+            // BEFORE first frame plays: fail over immediately (0ms) so CORS-blocked direct CDN switches to proxy in <120ms!
+            // AFTER playback is live: tolerate up to 3 brief ISP glitches with smooth in-place reload.
+            if (
+              data.type === Hls.ErrorTypes.NETWORK_ERROR &&
+              hasStartedPlayback &&
+              networkRecoveries < 3
+            ) {
               networkRecoveries += 1;
+              setReconnectingNote(`Re-syncing (${networkRecoveries}/3)…`);
               hls.startLoad();
               return;
             }
@@ -811,7 +1064,15 @@ export const LiveStreamPlayer: React.FC<LiveStreamPlayerProps> = ({
           return;
         }
 
-        if (spec.engine === 'iMPlayer TS' && mpegtsSupported) {
+        const isMpegTsEngine =
+          (spec.engine === 'iMPlayer TS' ||
+            spec.engine === 'iMPlayer Remux' ||
+            spec.engine === 'iMPlayer Universal') &&
+          !spec.isMp4Remux &&
+          mpegtsSupported;
+
+        if (isMpegTsEngine) {
+          let tsEofReconnects = 0;
           try {
             const player = mpegts.createPlayer(
               {
@@ -825,6 +1086,7 @@ export const LiveStreamPlayer: React.FC<LiveStreamPlayerProps> = ({
                 enableStashBuffer: tsProfile.enableStashBuffer,
                 stashInitialSize: tsProfile.stashInitialSize,
                 lazyLoad: tsProfile.lazyLoad,
+                reuseRedirectedURL: true,
                 liveBufferLatencyChasing: tsProfile.liveBufferLatencyChasing,
                 liveBufferLatencyMaxLatency: tsProfile.liveBufferLatencyMaxLatency,
                 liveBufferLatencyMinRemain: tsProfile.liveBufferLatencyMinRemain,
@@ -835,11 +1097,63 @@ export const LiveStreamPlayer: React.FC<LiveStreamPlayerProps> = ({
             );
             mpegtsRef.current = player;
             player.attachMediaElement(video);
-            player.on(mpegts.Events.ERROR, () => {
+            player.on(
+              mpegts.Events.ERROR,
+              (errType: unknown, errDetail: unknown, errInfo?: { code?: number }) => {
+                const detailStr = `${String(errType || '')} ${String(errDetail || '')}`.toLowerCase();
+                const code = errInfo?.code;
+                if (code === 401 || code === 403 || code === 404 || code === 410) {
+                  sawDefinitiveDeadHttp = true;
+                  advanceOnce();
+                  return;
+                }
+                // If MSE rejects AC-3 / HEVC / codec in raw TS, escalate straight into FFmpeg Remux / Universal!
+                if (
+                  spec.engine === 'iMPlayer TS' &&
+                  (detailStr.includes('media') || detailStr.includes('codec') || detailStr.includes('format'))
+                ) {
+                  sawAnyLiveResponse = true;
+                  advanceOnce('iMPlayer Remux');
+                  return;
+                }
+                if (spec.engine === 'iMPlayer Remux' && detailStr.includes('media')) {
+                  sawAnyLiveResponse = true;
+                  advanceOnce('iMPlayer Universal');
+                  return;
+                }
+                advanceOnce();
+              }
+            );
+            // CRITICAL: Live Xtream load-balancers rotate edge sockets periodically (LOADING_COMPLETE EOF).
+            // Seamless in-place reload keeps live playback running forever without freezing!
+            player.on(mpegts.Events.LOADING_COMPLETE, () => {
+              if (!isLive || destroyed || advanced) return;
+              if (autoReconnectRef.current && tsEofReconnects < 6) {
+                tsEofReconnects += 1;
+                setReconnectingNote('Refreshing live edge…');
+                try {
+                  player.unload();
+                  player.load();
+                  attemptAutoPlay(video);
+                  return;
+                } catch {
+                  // fall through
+                }
+              }
               advanceOnce();
+            });
+            player.on(mpegts.Events.STATISTICS_INFO, (info: { speed?: number }) => {
+              if (destroyed || !info || typeof info.speed !== 'number') return;
+              const kbps = Math.round(info.speed * 8);
+              if (kbps > 0 && kbps < 150000) {
+                sawAnyLiveResponse = true;
+                if (!hasStartedPlayback) armConnectWatchdog(14000);
+                setStreamStats((prev) => ({ ...prev, bitrateKbps: kbps }));
+              }
             });
             player.on(mpegts.Events.MEDIA_INFO, () => {
               markHostHealthy();
+              tsEofReconnects = 0;
               if (connectTimer !== null) {
                 window.clearTimeout(connectTimer);
                 connectTimer = null;
@@ -855,7 +1169,7 @@ export const LiveStreamPlayer: React.FC<LiveStreamPlayerProps> = ({
           return;
         }
 
-        // Native GPU HTML5 VOD / Safari HLS
+        // Native GPU HTML5 VOD / Safari HLS / FFmpeg Fragmented-MP4 Remux
         video.src = spec.url;
         const onErr = () => {
           advanceOnce();
@@ -874,7 +1188,7 @@ export const LiveStreamPlayer: React.FC<LiveStreamPlayerProps> = ({
         attemptAutoPlay(video);
       };
 
-      tryNext();
+      tryAtIndex(0, 0);
     };
 
     void runPipeline();
@@ -885,12 +1199,28 @@ export const LiveStreamPlayer: React.FC<LiveStreamPlayerProps> = ({
     };
   }, [streamUrl, fallbackUrl, bufferMode, streamFormat, userAgent, isLive, reloadNonce]);
 
-  // Windows Desktop iMPlayer Keyboard Remote Shortcuts (Up/Down Zap, L = Last Channel, M = Mute, F = Fullscreen)
+  // Windows Desktop iMPlayer Keyboard Remote Shortcuts (Up/Down Zap, 0-9 Channel Jump, L = Last, M = Mute, F = Fullscreen, I = Stats HUD)
   useEffect(() => {
     if (compactTile) return;
     const onKeyDown = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null;
       if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)) {
+        return;
+      }
+      if (isLive && onJumpChannelNumber && /^[0-9]$/.test(e.key) && !e.ctrlKey && !e.altKey && !e.metaKey) {
+        e.preventDefault();
+        setDigitBuffer((prev) => {
+          const next = (prev + e.key).slice(-4);
+          if (digitTimerRef.current) window.clearTimeout(digitTimerRef.current);
+          digitTimerRef.current = window.setTimeout(() => {
+            const num = Number(next);
+            setDigitBuffer('');
+            if (Number.isFinite(num) && num > 0) {
+              onJumpChannelNumber(num);
+            }
+          }, 1150);
+          return next;
+        });
         return;
       }
       if (e.key === 'ArrowUp' || e.key === 'PageUp') {
@@ -908,6 +1238,9 @@ export const LiveStreamPlayer: React.FC<LiveStreamPlayerProps> = ({
           e.preventDefault();
           onLastChannel();
         }
+      } else if (e.key === 'i' || e.key === 'I') {
+        e.preventDefault();
+        setShowStatsHud((s) => !s);
       } else if (e.key === 'm' || e.key === 'M') {
         e.preventDefault();
         toggleMute();
@@ -921,7 +1254,7 @@ export const LiveStreamPlayer: React.FC<LiveStreamPlayerProps> = ({
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [compactTile, isLive, onNextChannel, onPrevChannel, hasLastChannel, onLastChannel, muted, isTheaterFs]);
+  }, [compactTile, isLive, onNextChannel, onPrevChannel, hasLastChannel, onLastChannel, onJumpChannelNumber, muted, isTheaterFs]);
 
   const togglePlay = () => {
     const v = videoRef.current;
@@ -1172,7 +1505,11 @@ export const LiveStreamPlayer: React.FC<LiveStreamPlayerProps> = ({
     }
   }, [videoFitStyle.className, streamUrl, reloadNonce]);
 
-  const streamFormatShort = streamFormat.includes('Auto')
+  const streamFormatShort = streamFormat.includes('Universal')
+    ? 'UNIV'
+    : streamFormat.includes('Audio Fix')
+    ? 'REMUX'
+    : streamFormat.includes('Auto')
     ? 'AUTO'
     : streamFormat.includes('TS')
     ? 'MPEG-TS'
@@ -1215,9 +1552,9 @@ export const LiveStreamPlayer: React.FC<LiveStreamPlayerProps> = ({
         />
       </div>
 
-      {/* Feather-Light Transparent Buffering Orb (ZERO dark screen lockup!) */}
+      {/* Feather-Light Transparent Buffering Orb + Auto-Reconnect Whisper Note */}
       {buffering && (
-        <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center">
+        <div className="pointer-events-none absolute inset-0 z-10 flex flex-col items-center justify-center gap-2">
           <div
             style={{
               background: activeTheme.orbActive,
@@ -1227,6 +1564,95 @@ export const LiveStreamPlayer: React.FC<LiveStreamPlayerProps> = ({
             className="w-12 h-12 rounded-full flex items-center justify-center text-white backdrop-blur-xl"
           >
             <Loader2 className="w-5 h-5 animate-spin text-white" />
+          </div>
+          {reconnectingNote && (
+            <div className="px-3 py-1 rounded-full bg-black/55 border border-white/25 backdrop-blur-md text-[10.5px] font-bold text-amber-200 tracking-wide">
+              {reconnectingNote}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Clean Minimal Corner Index (e.g. 12 / 1323 — exact .md spec, zero cluttered banners!) */}
+      {channelIndexLabel && !screenLocked && !compactTile && (
+        <div
+          data-testid="player-channel-index"
+          className="pointer-events-none absolute top-3 right-3 z-25 px-2.5 py-1 rounded-xl bg-black/45 border border-white/25 backdrop-blur-md text-[10.5px] font-mono font-extrabold text-white/95 tabular-nums shadow-lg"
+        >
+          {channelIndexLabel}
+        </div>
+      )}
+
+      {/* Keyboard Channel-Number Direct Jump HUD (like Android iMPlayer TV Remote) */}
+      {digitBuffer && !screenLocked && (
+        <div className="pointer-events-none absolute top-12 right-3 z-40 rounded-2xl px-4 py-2 bg-black/70 border border-amber-300/70 backdrop-blur-xl shadow-2xl">
+          <div className="text-[9px] font-bold uppercase tracking-widest text-amber-200">Channel</div>
+          <div className="text-2xl font-mono font-black text-white tabular-nums tracking-wider">
+            {digitBuffer}
+          </div>
+        </div>
+      )}
+
+      {/* Toggleable iMPlayer Pro Stream Diagnostics HUD (Press 'I' or toggle in Settings) */}
+      {showStatsHud && !screenLocked && !compactTile && (
+        <div
+          data-testid="implayer-stats-hud"
+          onClick={(e) => e.stopPropagation()}
+          className="absolute top-3 left-3 z-30 rounded-2xl px-3 py-2.5 text-[10px] font-mono text-white border shadow-xl max-w-[248px] space-y-1"
+          style={{
+            background: 'rgba(6, 10, 26, 0.72)',
+            borderColor: activeTheme.panelBorder,
+            backdropFilter: 'blur(14px)',
+          }}
+        >
+          <div className="flex items-center justify-between gap-2 border-b border-white/15 pb-1">
+            <span className="font-extrabold text-amber-300 flex items-center gap-1">
+              <Activity className="w-3 h-3" /> iMPlayer Pro Stats
+            </span>
+            <button
+              type="button"
+              onClick={() => setShowStatsHud(false)}
+              className="text-white/60 hover:text-white cursor-pointer"
+              aria-label="Close stats"
+            >
+              <X className="w-3 h-3" />
+            </button>
+          </div>
+          <div className="flex justify-between gap-2">
+            <span className="text-white/65">Engine</span>
+            <span className="text-cyan-200 font-bold">{activeEngine}</span>
+          </div>
+          <div className="flex justify-between gap-2">
+            <span className="text-white/65">Video</span>
+            <span className="text-white font-bold">
+              {streamStats.width > 0 ? `${streamStats.width}×${streamStats.height}` : videoQuality || 'Detecting…'}
+            </span>
+          </div>
+          <div className="flex justify-between gap-2">
+            <span className="text-white/65">Bitrate</span>
+            <span className="text-emerald-300 font-bold">
+              {streamStats.bitrateKbps > 0
+                ? streamStats.bitrateKbps >= 1000
+                  ? `${(streamStats.bitrateKbps / 1000).toFixed(2)} Mbps`
+                  : `${streamStats.bitrateKbps} kbps`
+                : 'Live ABR'}
+            </span>
+          </div>
+          <div className="flex justify-between gap-2">
+            <span className="text-white/65">Buffer</span>
+            <span className="text-amber-200 font-bold">{bufferHealthSec.toFixed(1)}s ({bufferMode.split(' ')[0]})</span>
+          </div>
+          <div className="w-full h-1.5 rounded-full bg-white/15 overflow-hidden">
+            <div
+              className="h-full rounded-full bg-gradient-to-r from-cyan-400 via-emerald-400 to-amber-300 transition-all"
+              style={{ width: `${Math.min(100, Math.max(8, (bufferHealthSec / 12) * 100))}%` }}
+            />
+          </div>
+          <div className="flex justify-between gap-2">
+            <span className="text-white/65">Dropped</span>
+            <span className={streamStats.droppedFrames > 25 ? 'text-rose-300 font-bold' : 'text-white/90'}>
+              {streamStats.droppedFrames} / {streamStats.totalFrames}
+            </span>
           </div>
         </div>
       )}
@@ -1239,7 +1665,7 @@ export const LiveStreamPlayer: React.FC<LiveStreamPlayerProps> = ({
           className="absolute inset-0 z-25 flex items-center justify-center p-4 pointer-events-auto"
         >
           <div
-            className="rounded-3xl px-5 py-4 max-w-sm w-full text-center space-y-3 border shadow-[0_20px_50px_rgba(45,12,72,0.52)]"
+            className="rounded-3xl px-5 py-4 max-w-md w-full text-center space-y-3 border shadow-[0_20px_50px_rgba(45,12,72,0.52)]"
             style={{
               background: activeTheme.panelBg,
               borderColor: activeTheme.panelBorder,
@@ -1255,7 +1681,7 @@ export const LiveStreamPlayer: React.FC<LiveStreamPlayerProps> = ({
                 {streamError}
               </p>
             </div>
-            <div className="flex items-center justify-center gap-4 pt-1">
+            <div className="flex flex-wrap items-center justify-center gap-3.5 pt-1">
               <button
                 type="button"
                 onClick={() => {
@@ -1276,6 +1702,40 @@ export const LiveStreamPlayer: React.FC<LiveStreamPlayerProps> = ({
               <button
                 type="button"
                 onClick={() => {
+                  setStreamFormat('FFmpeg Audio Fix');
+                  setStreamError(null);
+                  setBuffering(true);
+                  onToast?.('iMPlayer FFmpeg Audio Fix (AC3 → AAC) Active');
+                }}
+                aria-label="Force FFmpeg Audio Fix"
+                className="group flex flex-col items-center gap-1 cursor-pointer"
+              >
+                <span className="w-10 h-10 rounded-full vision-3d-orb flex items-center justify-center text-emerald-200 transition-transform group-hover:scale-105">
+                  <Headphones className="w-4 h-4" />
+                </span>
+                <span className="text-[9.5px] font-bold text-emerald-200">Audio Fix</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setStreamFormat('FFmpeg Universal');
+                  setStreamError(null);
+                  setBuffering(true);
+                  onToast?.('iMPlayer Universal Mode (H.265/HEVC → H.264+AAC) Active');
+                }}
+                aria-label="Force FFmpeg Universal Mode"
+                className="group flex flex-col items-center gap-1 cursor-pointer"
+              >
+                <span className="w-10 h-10 rounded-full vision-3d-orb flex items-center justify-center text-cyan-200 transition-transform group-hover:scale-105">
+                  <Sparkles className="w-4 h-4" />
+                </span>
+                <span className="text-[9.5px] font-bold text-cyan-200">Universal</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
                   const nextFmt = cyclePreset(
                     IMPLAYER_STREAM_FORMATS,
                     streamFormat as (typeof IMPLAYER_STREAM_FORMATS)[number]
@@ -1288,33 +1748,10 @@ export const LiveStreamPlayer: React.FC<LiveStreamPlayerProps> = ({
                 aria-label="Switch stream format"
                 className="group flex flex-col items-center gap-1 cursor-pointer"
               >
-                <span className="w-10 h-10 rounded-full vision-3d-orb flex items-center justify-center text-cyan-200 transition-transform group-hover:scale-105">
+                <span className="w-10 h-10 rounded-full vision-3d-orb flex items-center justify-center text-amber-200 transition-transform group-hover:scale-105">
                   <Cpu className="w-4 h-4" />
                 </span>
                 <span className="text-[9.5px] font-bold text-white/85">{streamFormatShort}</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => {
-                  const nextUa = cyclePreset(
-                    IMPLAYER_USER_AGENTS,
-                    userAgent as (typeof IMPLAYER_USER_AGENTS)[number]
-                  );
-                  setUserAgent(nextUa);
-                  setStreamError(null);
-                  setBuffering(true);
-                  onToast?.(`Player ID · ${nextUa.split('/')[0]}`);
-                }}
-                aria-label="Switch IPTV Player User-Agent"
-                className="group flex flex-col items-center gap-1 cursor-pointer"
-              >
-                <span className="w-10 h-10 rounded-full vision-3d-orb flex items-center justify-center text-emerald-200 transition-transform group-hover:scale-105">
-                  <Tv className="w-4 h-4" />
-                </span>
-                <span className="text-[9.5px] font-bold text-white/85">
-                  {userAgent.split('/')[0]}
-                </span>
               </button>
 
               {onNextChannel && (
@@ -1542,6 +1979,40 @@ export const LiveStreamPlayer: React.FC<LiveStreamPlayerProps> = ({
                 <button
                   type="button"
                   onClick={() => {
+                    setAutoReconnect((v) => !v);
+                    onToast?.(!autoReconnect ? 'iMPlayer Auto-Reconnect ON' : 'Auto-Reconnect OFF');
+                  }}
+                  className="w-full px-2.5 py-2 rounded-xl hover:bg-white/10 flex items-center justify-between cursor-pointer"
+                >
+                  <span className="inline-flex items-center gap-2 font-semibold">
+                    <ShieldCheck className="w-3.5 h-3.5 text-cyan-300" />
+                    <span>Live Auto-Reconnect</span>
+                  </span>
+                  <span className="font-mono text-[11px] font-bold text-emerald-300">
+                    {autoReconnect ? 'ON' : 'OFF'}
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowStatsHud((s) => !s);
+                    onToast?.(!showStatsHud ? 'iMPlayer Stats HUD ON' : 'Stats HUD OFF');
+                  }}
+                  className="w-full px-2.5 py-2 rounded-xl hover:bg-white/10 flex items-center justify-between cursor-pointer"
+                >
+                  <span className="inline-flex items-center gap-2 font-semibold">
+                    <Activity className="w-3.5 h-3.5 text-amber-300" />
+                    <span>Stream Stats HUD (Key: I)</span>
+                  </span>
+                  <span className="font-mono text-[11px] font-bold text-amber-200">
+                    {showStatsHud ? 'ON' : 'OFF'}
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
                     setBgPlay((b) => !b);
                     onToast?.(!bgPlay ? 'Background Lock-Play ON' : 'Background Lock-Play OFF');
                   }}
@@ -1628,10 +2099,10 @@ export const LiveStreamPlayer: React.FC<LiveStreamPlayerProps> = ({
                 </div>
               </div>
 
-              {/* Instant-Zap Buffer Mode */}
+              {/* Anti-Freeze Buffer Mode */}
               <div>
                 <div className="text-[10px] font-bold uppercase tracking-wider text-cyan-200 mb-1.5">
-                  Instant-Zap Buffer
+                  iMPlayer Anti-Freeze Buffer
                 </div>
                 <div className="space-y-0.5">
                   {IMPLAYER_BUFFERS.map((mode) => {
@@ -1656,26 +2127,33 @@ export const LiveStreamPlayer: React.FC<LiveStreamPlayerProps> = ({
                 </div>
               </div>
 
-              {/* Live Stream Quality Selector (Real HLS ABR Levels when available) */}
-              {liveQualityLevels.length > 1 && (
-                <div>
-                  <div className="text-[10px] font-bold uppercase tracking-wider text-cyan-200 mb-1.5">
-                    Stream Quality
-                  </div>
-                  <div className="flex flex-wrap gap-1.5">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        if (hlsRef.current) hlsRef.current.currentLevel = -1;
-                        setActiveLevelIdx(-1);
-                        onToast?.('iMPlayer Quality · Auto ABR');
-                      }}
-                      className={`px-2.5 py-1 rounded-xl text-[10.5px] cursor-pointer ${
-                        activeLevelIdx === -1 ? 'bg-white/25 text-amber-200 font-bold' : 'bg-white/8 text-white/80 hover:bg-white/15'
-                      }`}
-                    >
-                      Auto
-                    </button>
+              {/* Live Stream Quality Selector (Always includes 4K 2160p & 2K 1440p + Live HLS ABR levels) */}
+              <div>
+                <div className="text-[10px] font-bold uppercase tracking-wider text-cyan-200 mb-1.5">
+                  Stream Quality ({IMPLAYER_QUALITY_SHORT[selectedQuality]})
+                </div>
+                <div className="grid grid-cols-2 gap-1.5">
+                  {IMPLAYER_QUALITIES.map((q) => {
+                    const active = selectedQuality === q;
+                    return (
+                      <button
+                        key={q}
+                        type="button"
+                        onClick={() => applyQualityPreset(q)}
+                        className={`px-2.5 py-1.5 rounded-xl text-[10.5px] flex items-center justify-between cursor-pointer ${
+                          active
+                            ? 'bg-white/25 text-amber-200 font-bold border border-amber-300/60'
+                            : 'bg-white/8 text-white/85 hover:bg-white/15 border border-transparent'
+                        }`}
+                      >
+                        <span>{q}</span>
+                        {active && <Check className="w-3 h-3 text-amber-300 shrink-0" />}
+                      </button>
+                    );
+                  })}
+                </div>
+                {liveQualityLevels.length > 1 && (
+                  <div className="mt-2 flex flex-wrap gap-1">
                     {liveQualityLevels.map((lvl) => (
                       <button
                         key={lvl.id}
@@ -1683,18 +2161,20 @@ export const LiveStreamPlayer: React.FC<LiveStreamPlayerProps> = ({
                         onClick={() => {
                           if (hlsRef.current) hlsRef.current.currentLevel = lvl.id;
                           setActiveLevelIdx(lvl.id);
-                          onToast?.(`iMPlayer Quality · ${lvl.label}`);
+                          onToast?.(`HLS Track · ${lvl.label}`);
                         }}
-                        className={`px-2.5 py-1 rounded-xl text-[10.5px] cursor-pointer ${
-                          activeLevelIdx === lvl.id ? 'bg-white/25 text-amber-200 font-bold' : 'bg-white/8 text-white/80 hover:bg-white/15'
+                        className={`px-2 py-0.5 rounded-lg text-[9.5px] cursor-pointer ${
+                          activeLevelIdx === lvl.id
+                            ? 'bg-cyan-400/30 text-cyan-100 font-bold'
+                            : 'bg-white/8 text-white/75 hover:bg-white/15'
                         }`}
                       >
                         {lvl.label}
                       </button>
                     ))}
                   </div>
-                </div>
-              )}
+                )}
+              </div>
 
               {/* Stream Format & iMPlayer Identity */}
               <div className="grid grid-cols-2 gap-2 pt-1 border-t border-white/15">
@@ -1913,8 +2393,8 @@ export const LiveStreamPlayer: React.FC<LiveStreamPlayerProps> = ({
         </div>
       )}
 
-      {/* ==================== BOTTOM-CORNER FLOATING 3D CHANNEL SCROLLING WHEEL ==================== */}
-      {/* Compact bottom-right corner dock — NEVER blocks center video; Double-Tap toggles show/hide */}
+      {/* ==================== FULL-WIDTH BOTTOM 9-COIN CURVED CHANNEL WHEEL (EXACT HOME GOLDEN 3D GEOMETRY!) ==================== */}
+      {/* Anchored tight at the bottom edge (1 Center Coin + 4 Left Tilted + 4 Right Tilted + Faceted Hexagonal Pill) */}
       {!screenLocked && showChannelWheel && bottomOverlay && (
         <div
           data-testid="bottom-corner-channel-wheel"
@@ -1923,12 +2403,10 @@ export const LiveStreamPlayer: React.FC<LiveStreamPlayerProps> = ({
             resetWheelAutoHide();
           }}
           onPointerDown={() => resetWheelAutoHide()}
-          className="absolute bottom-[78px] sm:bottom-[84px] right-2 sm:right-3 z-30 w-[260px] sm:w-[350px] h-[88px] sm:h-[98px] rounded-[24px] px-1.5 py-1 border shadow-[0_14px_34px_rgba(45,12,72,0.38)] overflow-hidden"
+          className="absolute inset-x-0 bottom-0 z-30 h-[152px] sm:h-[178px] px-1 sm:px-3 pt-1 pb-1.5 overflow-visible"
           style={{
-            background: activeTheme.panelBg,
-            borderColor: activeTheme.panelBorder,
-            backdropFilter: 'blur(14px) saturate(175%)',
-            WebkitBackdropFilter: 'blur(14px) saturate(175%)',
+            background:
+              'linear-gradient(180deg, transparent 0%, rgba(8,10,24,0.34) 38%, rgba(6,8,20,0.72) 100%)',
           }}
         >
           {bottomOverlay}
@@ -1936,7 +2414,7 @@ export const LiveStreamPlayer: React.FC<LiveStreamPlayerProps> = ({
       )}
 
       {/* ==================== PURE YOUTUBE-PRO TRANSPARENT ROUND-ORB BOTTOM HUD (ZERO TOP BOX · ZERO CAPSULES!) ==================== */}
-      {!screenLocked && (
+      {!screenLocked && !showChannelWheel && (
         <div
           onClick={(e) => e.stopPropagation()}
           className={`absolute inset-x-0 bottom-0 z-20 px-2.5 sm:px-4 pt-6 pb-2 sm:pb-3 flex flex-col gap-1.5 transition-opacity duration-200 ${
@@ -2183,12 +2661,28 @@ export const LiveStreamPlayer: React.FC<LiveStreamPlayerProps> = ({
               {!compactTile && (
                 <button
                   type="button"
+                  onClick={handleCycleQuality}
+                  aria-label={`Cycle quality (${selectedQuality})`}
+                  title={`Quality: ${selectedQuality} (Auto · 4K · 2K · 1080p · 720p · 480p)`}
+                  className={`hidden sm:flex h-9 px-2.5 rounded-full items-center justify-center font-mono text-[10px] font-black tracking-tight cursor-pointer shrink-0 ${
+                    selectedQuality === '4K (2160p)' || selectedQuality === '2K (1440p)'
+                      ? 'vision-3d-orb-active text-amber-200'
+                      : 'vision-3d-orb text-white'
+                  }`}
+                >
+                  {IMPLAYER_QUALITY_SHORT[selectedQuality]}
+                </button>
+              )}
+
+              {!compactTile && (
+                <button
+                  type="button"
                   onClick={handleCycleAspect}
                   aria-label={`Cycle aspect ratio (${activeRatio})`}
-                  title={`Aspect: ${activeRatio}`}
+                  title={`Aspect: ${activeRatio} (Default: Stretch)`}
                   className="hidden sm:flex w-9 h-9 vision-3d-orb items-center justify-center text-white cursor-pointer shrink-0"
                 >
-                  <Scaling className="w-3.5 h-3.5 mx-icon-shadow" />
+                  <Expand className="w-3.5 h-3.5 mx-icon-shadow" />
                 </button>
               )}
 

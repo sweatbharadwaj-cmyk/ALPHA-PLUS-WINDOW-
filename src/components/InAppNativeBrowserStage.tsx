@@ -24,6 +24,9 @@ export interface InAppNativeBrowserStageProps {
   testId?: string;
 }
 
+export const DESKTOP_CHROME_UA =
+  'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
+
 export function isElectronDesktopEnv(): boolean {
   if (typeof navigator === 'undefined') return false;
   return (
@@ -78,6 +81,8 @@ export const InAppNativeBrowserStage: React.FC<InAppNativeBrowserStageProps> = (
   }, [app.url, inElectron]);
 
   const wash = activeTheme?.homeWash || ['#312e81', '#1e1b4b', '#172554'];
+  const webviewPartition =
+    partitionPrefix === 'yt' ? 'persist:yt' : `persist:${partitionPrefix}_${app.id}`;
 
   return (
     <div
@@ -98,7 +103,8 @@ export const InAppNativeBrowserStage: React.FC<InAppNativeBrowserStageProps> = (
           React.createElement('webview', {
             key: `${app.id}_${reloadNonce}`,
             src: app.url,
-            partition: `persist:${partitionPrefix}_${app.id}`,
+            partition: webviewPartition,
+            useragent: DESKTOP_CHROME_UA,
             allowpopups: 'true',
             style: { width: '100%', height: '100%', border: 'none', background: 'transparent' },
           })

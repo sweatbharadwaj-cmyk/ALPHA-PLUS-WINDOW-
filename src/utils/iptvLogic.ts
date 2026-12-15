@@ -36,6 +36,53 @@ export const IMPLAYER_RATIOS = [
 
 export type ImPlayerRatio = (typeof IMPLAYER_RATIOS)[number];
 
+export const IMPLAYER_QUALITIES = [
+  'Auto (Best)',
+  '4K (2160p)',
+  '2K (1440p)',
+  '1080p (FHD)',
+  '720p (HD)',
+  '480p (SD)',
+] as const;
+
+export type ImPlayerQuality = (typeof IMPLAYER_QUALITIES)[number];
+
+export const IMPLAYER_QUALITY_SHORT: Record<ImPlayerQuality, string> = {
+  'Auto (Best)': 'AUTO',
+  '4K (2160p)': '4K',
+  '2K (1440p)': '2K',
+  '1080p (FHD)': '1080p',
+  '720p (HD)': '720p',
+  '480p (SD)': '480p',
+};
+
+export const IMPLAYER_QUALITY_TARGET_HEIGHT: Record<ImPlayerQuality, number | null> = {
+  'Auto (Best)': null,
+  '4K (2160p)': 2160,
+  '2K (1440p)': 1440,
+  '1080p (FHD)': 1080,
+  '720p (HD)': 720,
+  '480p (SD)': 480,
+};
+
+export function matchQualityToHlsLevel(
+  quality: ImPlayerQuality,
+  levels: readonly { idx: number; height: number }[]
+): number {
+  const targetH = IMPLAYER_QUALITY_TARGET_HEIGHT[quality];
+  if (targetH === null || levels.length === 0) return -1;
+  let bestIdx = levels[0].idx;
+  let bestDiff = Math.abs(levels[0].height - targetH);
+  for (const lvl of levels) {
+    const diff = Math.abs(lvl.height - targetH);
+    if (diff < bestDiff) {
+      bestDiff = diff;
+      bestIdx = lvl.idx;
+    }
+  }
+  return bestIdx;
+}
+
 export const IMPLAYER_DECODERS = [
   { id: 'HW+', label: 'iMPlayer HW+ (GPU Zero-Copy)', short: 'HW+' },
   { id: 'HW', label: 'iMPlayer HW (Direct Media)', short: 'HW' },
@@ -45,14 +92,20 @@ export const IMPLAYER_DECODERS = [
 export type ImPlayerDecoderId = (typeof IMPLAYER_DECODERS)[number]['id'];
 
 export const IMPLAYER_BUFFERS = [
-  'Zero-Buffer Default',
+  'Anti-Freeze Balanced',
   'Low Latency',
   'Small (1.5s)',
   'Big (8s)',
   'Extra Big (15s)',
 ] as const;
 
-export const IMPLAYER_STREAM_FORMATS = ['Auto (Smart)', 'MPEG-TS (.ts)', 'HLS (.m3u8)'] as const;
+export const IMPLAYER_STREAM_FORMATS = [
+  'Auto (Smart)',
+  'MPEG-TS (.ts)',
+  'HLS (.m3u8)',
+  'FFmpeg Audio Fix',
+  'FFmpeg Universal',
+] as const;
 
 export const IMPLAYER_USER_AGENTS = [
   'iMPlayer/3.8 (Windows Desktop)',

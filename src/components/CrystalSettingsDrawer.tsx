@@ -43,13 +43,17 @@ import { WidgetPrefs } from './TopWidgetsBar';
 import { GoogleAccountProfile } from '../services/googleYouTubeAuth';
 import { GoogleSignInButton } from './GoogleSignInButton';
 import {
+  ALPHA_FONT_SCALE_LABELS,
+  AlphaFontScale,
   CRYSTAL_THEME_FAMILIES,
-  CRYSTAL_THEMES_500,
-  CrystalTheme500,
+  CRYSTAL_THEMES_561,
+  CrystalTheme561,
   CrystalThemeFamily,
-  DEFAULT_CRYSTAL_THEME_500,
-  filterCrystalThemes500,
+  DEFAULT_CRYSTAL_THEME_561,
+  filterCrystalThemes561,
 } from '../utils/themeCatalog';
+import { HOME_WHEEL_STYLES, HomeWheelStyle } from '../utils/wheelGeometry';
+import { IMPLAYER_QUALITIES, IMPLAYER_RATIOS, ImPlayerQuality } from '../utils/iptvLogic';
 
 export interface ExtendedSettings {
   sponsorBlock: boolean;
@@ -67,6 +71,10 @@ export interface ExtendedSettings {
   subtitleSize: string;
   parentalPin: string;
   githubM3uAutoSync: boolean;
+  homeWheelStyle: HomeWheelStyle;
+  glassOpacity: number;
+  fontScale: AlphaFontScale;
+  iptvQuality: ImPlayerQuality;
 }
 
 type MenuTab =
@@ -91,7 +99,7 @@ interface CrystalSettingsDrawerProps {
   onSwitchMode: (mode: AppMode) => void;
   theme: GlassThemeSpec;
   onSelectTheme: (t: GlassThemeSpec) => void;
-  activeCrystalTheme?: CrystalTheme500;
+  activeCrystalTheme?: CrystalTheme561;
   onSelectAppTheme?: (themeId: string) => void;
   pillAccentIdx: number;
   onSelectPillAccent: (idx: number) => void;
@@ -143,7 +151,7 @@ export const CrystalSettingsDrawer: React.FC<CrystalSettingsDrawerProps> = ({
   onSwitchMode,
   theme,
   onSelectTheme,
-  activeCrystalTheme = DEFAULT_CRYSTAL_THEME_500,
+  activeCrystalTheme = DEFAULT_CRYSTAL_THEME_561,
   onSelectAppTheme,
   pillAccentIdx,
   onSelectPillAccent,
@@ -183,7 +191,7 @@ export const CrystalSettingsDrawer: React.FC<CrystalSettingsDrawerProps> = ({
 
   if (!open) return null;
 
-  const matched500 = filterCrystalThemes500(drawerThemeFamily, drawerThemeSearch);
+  const matched561 = filterCrystalThemes561(drawerThemeFamily, drawerThemeSearch);
 
   const handleBoostRam = () => {
     if (boosting) return;
@@ -456,8 +464,8 @@ export const CrystalSettingsDrawer: React.FC<CrystalSettingsDrawerProps> = ({
               {tab === 'OFFLINE' && 'Offline Player+ HD'}
               {tab === 'PLAYBACK' && 'Playback & Video Engine'}
               {tab === 'PARENTAL' && 'Parental PIN Protection'}
-              {tab === 'THEMES' && 'Themes & Live Sky Weather'}
-              {tab === 'ABOUT' && 'About Shwett Plus Windows'}
+              {tab === 'THEMES' && '561 Themes, Opacity & Weather'}
+              {tab === 'ABOUT' && 'About Alpha + (Windows Edition)'}
             </h2>
 
             <div className="flex items-center gap-1.5 shrink-0">
@@ -598,6 +606,92 @@ export const CrystalSettingsDrawer: React.FC<CrystalSettingsDrawerProps> = ({
                       <div className="text-[9.5px] font-semibold text-white/80 truncate">3D Launcher</div>
                     </div>
                   </button>
+                </div>
+
+                {/* HOME STYLE · GLASS OPACITY (0-100%) · GLOBAL FONT SCALE (S/M/B) */}
+                <div className="rounded-[22px] border border-white/55 bg-white/10 p-3 space-y-3">
+                  <div className="space-y-1.5">
+                    <div className="text-[11px] font-black tracking-wider uppercase text-white/90 px-1">
+                      HOME WHEEL STYLE (3 MODES)
+                    </div>
+                    <div className="grid grid-cols-3 gap-2">
+                      {HOME_WHEEL_STYLES.map((st) => {
+                        const active = (extended.homeWheelStyle || 'golden3d') === st.id;
+                        return (
+                          <button
+                            key={st.id}
+                            type="button"
+                            onClick={() => {
+                              onUpdateExtended({ homeWheelStyle: st.id });
+                              onToast(`Home Style · ${st.label}`);
+                            }}
+                            className={`menu-coral-pill rounded-2xl px-2.5 py-2 text-left cursor-pointer ${
+                              active ? 'menu-coral-pill-active' : ''
+                            }`}
+                          >
+                            <div className="text-[11px] font-black text-white truncate">{st.shortLabel}</div>
+                            <div className="text-[9.5px] font-semibold text-white/75 truncate">
+                              {st.id === 'golden3d' ? '3D Spheres' : st.id === 'h9' ? 'Gold Bar' : '3:4 Cards'}
+                            </div>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    {/* 0% - 100% Drawer / Glass Opacity Slider */}
+                    <div className="rounded-2xl border border-white/35 bg-white/8 px-3 py-2 space-y-1.5">
+                      <div className="flex items-center justify-between text-[10.5px] font-black uppercase text-white/90">
+                        <span>Glass Opacity</span>
+                        <span className="font-mono text-amber-200 tabular-nums">
+                          {extended.glassOpacity ?? 35}%
+                        </span>
+                      </div>
+                      <input
+                        type="range"
+                        min={0}
+                        max={100}
+                        step={5}
+                        value={extended.glassOpacity ?? 35}
+                        aria-label="Glass Opacity Percentage"
+                        onChange={(e) => onUpdateExtended({ glassOpacity: Number(e.target.value) })}
+                        className="w-full accent-amber-300 cursor-pointer"
+                      />
+                    </div>
+
+                    {/* Global Font Scale (S / M / B) */}
+                    <div className="rounded-2xl border border-white/35 bg-white/8 px-3 py-2 space-y-1.5">
+                      <div className="flex items-center justify-between text-[10.5px] font-black uppercase text-white/90">
+                        <span>Global Font Scale</span>
+                        <span className="font-mono text-cyan-200">
+                          {ALPHA_FONT_SCALE_LABELS[extended.fontScale || 'M']}
+                        </span>
+                      </div>
+                      <div className="grid grid-cols-3 gap-1.5">
+                        {(['S', 'M', 'B'] as const).map((sc) => {
+                          const active = (extended.fontScale || 'M') === sc;
+                          return (
+                            <button
+                              key={sc}
+                              type="button"
+                              onClick={() => {
+                                onUpdateExtended({ fontScale: sc });
+                                onToast(`Font Scale · ${ALPHA_FONT_SCALE_LABELS[sc]}`);
+                              }}
+                              className={`h-7 rounded-xl text-[11px] font-black border cursor-pointer ${
+                                active
+                                  ? 'bg-white/30 border-white text-amber-200'
+                                  : 'bg-white/10 border-white/30 text-white/85 hover:bg-white/20'
+                              }`}
+                            >
+                              {sc}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  </div>
                 </div>
 
                 {/* HOME WIDGETS & NAVIGATION */}
@@ -1263,10 +1357,10 @@ export const CrystalSettingsDrawer: React.FC<CrystalSettingsDrawerProps> = ({
 
                 <div className="rounded-[22px] border border-white/55 bg-white/10 p-3 space-y-2">
                   <div className="text-[11px] font-black uppercase text-white/90 px-1">
-                    Default Aspect Ratio
+                    Default Aspect Ratio (Stretch Edge-to-Edge Default)
                   </div>
-                  <div className="grid grid-cols-3 gap-2">
-                    {['Fit', 'Fill', 'Stretch', '16:9', '4:3', 'Zoom'].map((ar) => (
+                  <div className="grid grid-cols-3 sm:grid-cols-4 gap-2">
+                    {IMPLAYER_RATIOS.map((ar) => (
                       <button
                         key={ar}
                         type="button"
@@ -1279,6 +1373,29 @@ export const CrystalSettingsDrawer: React.FC<CrystalSettingsDrawerProps> = ({
                         }`}
                       >
                         {ar}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="rounded-[22px] border border-white/55 bg-white/10 p-3 space-y-2">
+                  <div className="text-[11px] font-black uppercase text-white/90 px-1">
+                    IPTV+ Stream Quality (Includes 4K 2160p &amp; 2K 1440p)
+                  </div>
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                    {IMPLAYER_QUALITIES.map((q) => (
+                      <button
+                        key={q}
+                        type="button"
+                        onClick={() => {
+                          onUpdateExtended({ iptvQuality: q });
+                          onToast(`IPTV Quality · ${q}`);
+                        }}
+                        className={`menu-coral-pill h-10 rounded-full text-xs font-black cursor-pointer ${
+                          (extended.iptvQuality || 'Auto (Best)') === q ? 'menu-coral-pill-active' : ''
+                        }`}
+                      >
+                        {q}
                       </button>
                     ))}
                   </div>
@@ -1367,18 +1484,38 @@ export const CrystalSettingsDrawer: React.FC<CrystalSettingsDrawerProps> = ({
                 <div className="rounded-[22px] border border-white/55 bg-white/12 p-3 space-y-2.5">
                   <div className="flex items-center justify-between gap-2 px-1">
                     <div className="text-[11px] font-black uppercase text-white">
-                      500 App-Wide Crystal Themes ({activeCrystalTheme.code} · {activeCrystalTheme.name})
+                      {CRYSTAL_THEMES_561.length} Named Glass Themes ({activeCrystalTheme.code} · {activeCrystalTheme.name})
                     </div>
                     <button
                       type="button"
                       onClick={() => {
-                        onSelectAppTheme?.(DEFAULT_CRYSTAL_THEME_500.id);
+                        onSelectAppTheme?.(DEFAULT_CRYSTAL_THEME_561.id);
                         onToast('Restored #001 Crystal Violet Rose');
                       }}
                       className="rounded-xl px-2.5 py-1 text-[10px] font-black border border-white/45 bg-white/15 cursor-pointer"
                     >
                       Default #001
                     </button>
+                  </div>
+
+                  {/* Quick Drawer Opacity Slider inside Themes tab */}
+                  <div className="flex items-center gap-3 px-1">
+                    <span className="text-[10.5px] font-black uppercase text-white/85 shrink-0">
+                      Glass Opacity
+                    </span>
+                    <input
+                      type="range"
+                      min={0}
+                      max={100}
+                      step={5}
+                      value={extended.glassOpacity ?? 35}
+                      aria-label="Theme Glass Opacity"
+                      onChange={(e) => onUpdateExtended({ glassOpacity: Number(e.target.value) })}
+                      className="flex-1 accent-amber-300 cursor-pointer"
+                    />
+                    <span className="text-[11px] font-mono font-black text-amber-200 w-9 text-right tabular-nums">
+                      {extended.glassOpacity ?? 35}%
+                    </span>
                   </div>
 
                   <input
@@ -1388,7 +1525,7 @@ export const CrystalSettingsDrawer: React.FC<CrystalSettingsDrawerProps> = ({
                       setDrawerThemeSearch(e.target.value);
                       setDrawerThemeLimit(48);
                     }}
-                    placeholder={`Search ${CRYSTAL_THEMES_500.length} crystal themes (#001–#500)…`}
+                    placeholder={`Search ${CRYSTAL_THEMES_561.length} crystal themes (#001–#561)…`}
                     className="w-full rounded-xl px-3 py-1.5 text-xs font-semibold text-white placeholder:text-white/75 border border-white/35 bg-white/15 focus:outline-none"
                   />
 
@@ -1405,7 +1542,7 @@ export const CrystalSettingsDrawer: React.FC<CrystalSettingsDrawerProps> = ({
                           : 'bg-white/10 border-white/25 text-white/85'
                       }`}
                     >
-                      All (500)
+                      All ({CRYSTAL_THEMES_561.length})
                     </button>
                     {CRYSTAL_THEME_FAMILIES.map((fam) => (
                       <button
@@ -1427,7 +1564,7 @@ export const CrystalSettingsDrawer: React.FC<CrystalSettingsDrawerProps> = ({
                   </div>
 
                   <div className="grid grid-cols-4 sm:grid-cols-6 gap-2 max-h-[240px] overflow-y-auto crystal-scroll pr-1">
-                    {matched500.slice(0, drawerThemeLimit).map((th) => {
+                    {matched561.slice(0, drawerThemeLimit).map((th) => {
                       const active = th.id === activeCrystalTheme.id;
                       return (
                         <button
@@ -1458,13 +1595,13 @@ export const CrystalSettingsDrawer: React.FC<CrystalSettingsDrawerProps> = ({
                     })}
                   </div>
 
-                  {drawerThemeLimit < matched500.length && (
+                  {drawerThemeLimit < matched561.length && (
                     <button
                       type="button"
                       onClick={() => setDrawerThemeLimit((n) => n + 72)}
                       className="w-full py-1.5 rounded-xl border border-white/40 bg-white/15 text-[11px] font-extrabold text-white cursor-pointer"
                     >
-                      Load More ({matched500.length - drawerThemeLimit} more themes)
+                      Load More ({matched561.length - drawerThemeLimit} more themes)
                     </button>
                   )}
                 </div>
@@ -1519,17 +1656,23 @@ export const CrystalSettingsDrawer: React.FC<CrystalSettingsDrawerProps> = ({
             {/* ==================== 13. ABOUT & RESET ==================== */}
             {tab === 'ABOUT' && (
               <div className="rounded-[22px] border border-white/55 bg-white/10 p-4 space-y-3 text-xs">
-                <div className="flex items-center gap-2">
-                  <Sparkles className="w-4 h-4 text-amber-300" />
-                  <span className="text-sm font-black">Shwett Plus — S.TV+ Windows Edition</span>
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <Sparkles className="w-4 h-4 text-amber-300" />
+                    <span className="text-sm font-black">Alpha + (Windows Edition)</span>
+                  </div>
+                  <span className="rounded-full px-2.5 py-0.5 text-[10px] font-black text-amber-100 border border-amber-200/70 bg-amber-500/30">
+                    Made by Shwett Kumar
+                  </span>
                 </div>
                 <div className="text-white/85">
-                  Windows Desktop Crystal Suite · 8D 3D Wheel + Message+ + Fast IPTV &amp; Audio Engine
+                  All-in-One Desktop Crystal Glass Entertainment Suite · 3 Home Wheel Styles · 561 Themes · 4K/2K IPTV+ · YouTube+ · S.Cinema+ · Offline Media+
                 </div>
                 <div className="space-y-1.5 text-white/90 leading-relaxed">
+                  <p>• Use mouse wheel, arrow keys, or drag on the Home screen to spin Golden 3D, Horizontal 9, or Classic Round cards.</p>
                   <p>• होम स्क्रीन पर माउस व्हील, कीबोर्ड एरो या ड्रैग करके 3D व्हील घुमाएँ और किसी भी ऐप पर क्लिक करके तुरंत खोलें।</p>
-                  <p>• Message+ में WhatsApp, Telegram, Discord, Instagram, Facebook, X और सभी भारतीय व ग्लोबल चैट ऐप्स एक साथ चलते हैं।</p>
-                  <p>• S.OTT+, S.Music+, YT TV और Radio में सभी OTT, म्यूज़िक और लाइव टीवी बिना रुकावट चलते हैं।</p>
+                  <p>• IPTV+ &amp; Offline Video+ default to Stretch edge-to-edge playback with 4K (2160p) &amp; 2K (1440p) quality modes.</p>
+                  <p>• Message+ में WhatsApp, Telegram, Discord, Instagram, Facebook, X और सभी ऐप्स एक साथ चलते हैं।</p>
                 </div>
                 <button
                   type="button"
