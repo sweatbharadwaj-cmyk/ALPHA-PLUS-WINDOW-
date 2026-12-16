@@ -227,7 +227,7 @@ export const LiveTvModeView: React.FC<LiveTvModeViewProps> = ({
   mode,
   portrait,
   accent,
-  activeTheme = DEFAULT_CRYSTAL_THEME_500,
+  activeTheme: rawActiveTheme = DEFAULT_CRYSTAL_THEME_500,
   onSelectAppTheme,
   parentalLocked = true,
   parentalPin = '1234',
@@ -237,6 +237,24 @@ export const LiveTvModeView: React.FC<LiveTvModeViewProps> = ({
   onOpenSettings,
   onToast,
 }) => {
+  const activeTheme = useMemo<CrystalTheme500>(() => {
+    if (mode !== 'STV') return rawActiveTheme;
+    const isDefaultTheme = rawActiveTheme.id === DEFAULT_CRYSTAL_THEME_500.id;
+    if (!isDefaultTheme) return rawActiveTheme;
+    return {
+      ...rawActiveTheme,
+      name: 'S.TV Golden Crystal',
+      background:
+        'radial-gradient(ellipse at 18% 12%, rgba(251,191,36,0.34) 0%, transparent 46%), radial-gradient(ellipse at 82% 18%, rgba(245,158,11,0.28) 0%, transparent 48%), radial-gradient(ellipse at 50% 90%, rgba(217,119,6,0.26) 0%, transparent 55%), linear-gradient(145deg, #2d1404 0%, #582806 38%, #3c183c 78%, #1e0b2b 100%)',
+      accent: '#FBBF24',
+      accentSecondary: '#FDE047',
+      accentGlow: 'rgba(251,191,36,0.52)',
+      orbIdle: 'linear-gradient(145deg, rgba(251,191,36,0.26) 0%, rgba(217,119,6,0.20) 100%)',
+      orbActive: 'linear-gradient(145deg, rgba(251,191,36,0.58) 0%, rgba(245,158,11,0.44) 100%)',
+      panelBg: 'linear-gradient(155deg, rgba(64,28,6,0.72) 0%, rgba(44,18,40,0.76) 100%)',
+      panelBorder: 'rgba(253,224,71,0.58)',
+    };
+  }, [mode, rawActiveTheme]);
   const [browseOrientation, setBrowseOrientation] = useState<IptvBrowseOrientation>('vertical');
   // Restore exact 2-Row Constant Vertical 3D Crystal Drum as primary browse view (with optional Pro Guide poster/sidebar)
   const [browseViewMode, setBrowseViewMode] = useState<'vertical3d' | 'proguide'>('vertical3d');
@@ -1154,7 +1172,7 @@ export const LiveTvModeView: React.FC<LiveTvModeViewProps> = ({
       .replace(/\/(?:player_api|get|panel_api|portal|xmltv)\.php.*$/i, '')
       .replace(/\/+$/, '');
     const withProto = /^https?:\/\//i.test(cleaned) ? cleaned : `http://${cleaned}`;
-    const candidates = [withProto];
+    const candidates: string[] = [withProto];
     try {
       const u = new URL(withProto);
       const pTrim = u.pathname.replace(/\/+$/, '');
@@ -1163,6 +1181,12 @@ export const LiveTvModeView: React.FC<LiveTvModeViewProps> = ({
           !u.port || u.port === '80' || u.port === '443'
             ? `https://${u.hostname}${pTrim}`
             : `https://${u.host}${pTrim}`
+        );
+      } else if (u.protocol === 'https:') {
+        candidates.push(
+          !u.port || u.port === '443' || u.port === '80'
+            ? `http://${u.hostname}${pTrim}`
+            : `http://${u.host}${pTrim}`
         );
       }
     } catch {
@@ -1174,13 +1198,12 @@ export const LiveTvModeView: React.FC<LiveTvModeViewProps> = ({
     const ext = params.format === 'ts' ? 'ts' : 'm3u8';
 
     for (const cand of candidates) {
-      // Avoid mixed-content block if running on HTTPS page and candidate is HTTP
       if (typeof window !== 'undefined' && window.location.protocol === 'https:' && cand.startsWith('http://')) {
         continue;
       }
       try {
         const ctrl = new AbortController();
-        const t = setTimeout(() => ctrl.abort(), 14000);
+        const t = setTimeout(() => ctrl.abort(), 11000);
         const authRes = await fetch(`${cand}/player_api.php?username=${uEnc}&password=${pEnc}`, {
           signal: ctrl.signal,
         });
@@ -1200,24 +1223,28 @@ export const LiveTvModeView: React.FC<LiveTvModeViewProps> = ({
         }
 
         const base = `${cand}/player_api.php?username=${uEnc}&password=${pEnc}`;
-        const getArr = async (action: string) => {
+        const getArr = async (action: string, ms = 12000) => {
+          const ac = new AbortController();
+          const timer = setTimeout(() => ac.abort(), ms);
           try {
-            const r = await fetch(`${base}&action=${action}`);
+            const r = await fetch(`${base}&action=${action}`, { signal: ac.signal });
             if (!r.ok) return [];
             const j = await r.json();
             return Array.isArray(j) ? j : [];
           } catch {
             return [];
+          } finally {
+            clearTimeout(timer);
           }
         };
 
         const [liveCats, vodCats, serCats, liveRaw, vodRaw, serRaw] = await Promise.all([
-          getArr('get_live_categories'),
-          getArr('get_vod_categories'),
-          getArr('get_series_categories'),
-          getArr('get_live_streams'),
-          getArr('get_vod_streams'),
-          getArr('get_series'),
+          getArr('get_live_categories', 9000),
+          getArr('get_vod_categories', 9000),
+          getArr('get_series_categories', 9000),
+          getArr('get_live_streams', 14000),
+          getArr('get_vod_streams', 14000),
+          getArr('get_series', 14000),
         ]);
 
         const toMap = (arr: Array<Record<string, unknown>>) => {
@@ -1288,6 +1315,16 @@ export const LiveTvModeView: React.FC<LiveTvModeViewProps> = ({
           };
         });
 
+        const buildCats = (items: Array<{ categoryId: string; category: string }>) => {
+          const counts = new Map<string, { name: string; count: number }>();
+          for (const it of items) {
+            const cur = counts.get(it.categoryId);
+            if (cur) cur.count += 1;
+            else counts.set(it.categoryId, { name: it.category, count: 1 });
+          }
+          return Array.from(counts.entries()).map(([id, v]) => ({ id, name: v.name, count: v.count }));
+        };
+
         return {
           accountInfo: {
             status: String(auth.user_info?.status || 'Active'),
@@ -1296,6 +1333,11 @@ export const LiveTvModeView: React.FC<LiveTvModeViewProps> = ({
             activeCons: auth.user_info?.active_cons || null,
           },
           totals: { live: live.length, movies: movies.length, series: series.length },
+          categories: {
+            live: buildCats(live),
+            movies: buildCats(movies),
+            series: buildCats(series),
+          },
           live,
           movies,
           series,
@@ -1401,15 +1443,20 @@ export const LiveTvModeView: React.FC<LiveTvModeViewProps> = ({
             }),
           });
           serverErrorStatus = res.status;
-          payload = (await res.json()) as XtreamResponsePayload;
-          ok = res.ok;
+          const rawText = await res.text();
+          try {
+            payload = (rawText ? JSON.parse(rawText) : {}) as XtreamResponsePayload;
+          } catch {
+            payload = { error: `Xtream gateway returned HTTP ${res.status}.` };
+          }
+          ok = res.ok && ((payload.live?.length || 0) > 0 || (payload.movies?.length || 0) > 0 || (payload.series?.length || 0) > 0 || Boolean(payload.catalogKey));
         } catch {
           serverErrorStatus = 502;
           payload = { error: 'Unable to reach backend Xtream proxy.' };
         }
 
-        // 3. Automatic residential-IP browser fallback if cloud server IP was blocked/unreachable (502/503/504)
-        if (!ok && (serverErrorStatus === 0 || serverErrorStatus >= 500)) {
+        // 3. Automatic residential-IP browser fallback if cloud server IP was blocked/unreachable (0/403/5xx)
+        if (!ok && (serverErrorStatus === 0 || serverErrorStatus === 403 || serverErrorStatus >= 500)) {
           const directRes = await tryDirectBrowserXtreamFetch(params);
           if (directRes && 'authError' in directRes && directRes.authError) {
             setLoginError(directRes.authError);
@@ -1732,7 +1779,7 @@ export const LiveTvModeView: React.FC<LiveTvModeViewProps> = ({
       {/* Single row starting flush from Left Corner: Home · Menu · Live · Movies · Series · Radio · Fav · Search (Round -> Inline Pill) */}
       <header
         data-testid="iptv-luxury-header"
-        className="relative z-30 shrink-0 pl-3 sm:pl-5 pr-44 sm:pr-48 pt-2.5 pb-2 flex items-center justify-start"
+        className="relative z-30 shrink-0 pl-3 sm:pl-5 pr-28 sm:pr-32 pt-2.5 pb-2 flex items-center justify-start"
       >
         <nav
           aria-label="IPTV sections"
@@ -2312,6 +2359,7 @@ export const LiveTvModeView: React.FC<LiveTvModeViewProps> = ({
                   portrait={portrait}
                   favorites={favorites}
                   totalCount={totalMatchingCount}
+                  isGoldenStv={mode === 'STV'}
                   onToggleFavorite={handleToggleFavorite}
                   onSelectAndPlay={(ch) => handleSelectAndPlay(ch, false)}
                   onReachEnd={() => {
@@ -2463,6 +2511,7 @@ export const LiveTvModeView: React.FC<LiveTvModeViewProps> = ({
                         orientation="horizontal"
                         portrait={portrait}
                         favorites={favorites}
+                        isGoldenStv={mode === 'STV'}
                         onToggleFavorite={handleToggleFavorite}
                         onSelectAndPlay={(ch) => handleSelectAndPlay(ch, true)}
                         compactOverlay
@@ -3061,10 +3110,25 @@ export const LiveTvModeView: React.FC<LiveTvModeViewProps> = ({
                             value={xtServer}
                             onChange={(e) => {
                               const rawVal = e.target.value;
-                              const parsed = extractXtreamFromPastedUrl(rawVal);
-                              setXtServer(parsed.server);
-                              if (parsed.username && !xtUser.trim()) setXtUser(parsed.username);
-                              if (parsed.password && !xtPass.trim()) setXtPass(parsed.password);
+                              if (/username=.*password=/i.test(rawVal)) {
+                                const parsed = extractXtreamFromPastedUrl(rawVal);
+                                setXtServer(parsed.server);
+                                if (parsed.username && !xtUser.trim()) setXtUser(parsed.username);
+                                if (parsed.password && !xtPass.trim()) setXtPass(parsed.password);
+                              } else {
+                                setXtServer(rawVal);
+                              }
+                            }}
+                            onPaste={(e) => {
+                              const pasted = e.clipboardData.getData('text');
+                              if (!pasted) return;
+                              const parsed = extractXtreamFromPastedUrl(pasted);
+                              if (parsed.username || parsed.password || /player_api|get\.php/i.test(pasted)) {
+                                e.preventDefault();
+                                setXtServer(parsed.server);
+                                if (parsed.username && !xtUser.trim()) setXtUser(parsed.username);
+                                if (parsed.password && !xtPass.trim()) setXtPass(parsed.password);
+                              }
                             }}
                             placeholder="Server URL (http://host:port)"
                             required

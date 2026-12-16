@@ -29,6 +29,8 @@ interface IptvChannelWheel3DProps {
   onReachEnd?: () => void;
   /** Optional total matching catalog count (e.g. 14891 from Xtream server) for the top-right counter */
   totalCount?: number;
+  /** Warm champagne-gold crystal styling for S.TV+ mode */
+  isGoldenStv?: boolean;
 }
 
 /** Home-Style Sculpted 3D Brushed Champagne-Gold & Optical Crystal Medallion Bezel */
@@ -440,6 +442,7 @@ export const IptvChannelWheel3D: React.FC<IptvChannelWheel3DProps> = ({
   browseOnly = false,
   onReachEnd,
   totalCount,
+  isGoldenStv = false,
 }) => {
   const n = channels.length;
   const activeIdx = Math.max(
@@ -533,7 +536,7 @@ export const IptvChannelWheel3D: React.FC<IptvChannelWheel3DProps> = ({
   const suppressClickUntilRef = useRef(0);
   const velocitySamplesRef = useRef<{ x: number; t: number }[]>([]);
   const wheelAccumRef = useRef(0);
-  const wheelLockUntilRef = useRef(0);
+  const lastWheelAtRef = useRef(0);
 
   useEffect(() => {
     if (orientation !== 'horizontal') return;
@@ -778,10 +781,18 @@ export const IptvChannelWheel3D: React.FC<IptvChannelWheel3DProps> = ({
                             : 'linear-gradient(180deg, rgba(255,255,255,0.22) 0%, rgba(255,255,255,0.06) 58%, rgba(0,0,0,0.24) 100%)',
                           backdropFilter: 'blur(8px) saturate(155%)',
                           WebkitBackdropFilter: 'blur(8px) saturate(155%)',
-                          border: isActive
+                          border: isGoldenStv
+                            ? isActive
+                              ? '2px solid rgba(254,240,138,0.98)'
+                              : '1.5px solid rgba(253,224,71,0.78)'
+                            : isActive
                             ? '2px solid rgba(255,255,255,0.98)'
                             : '1.5px solid rgba(255,255,255,0.82)',
-                          boxShadow: isActive
+                          boxShadow: isGoldenStv
+                            ? isActive
+                              ? '0 18px 36px -8px rgba(0,0,0,0.56), 0 0 26px -2px rgba(253,224,71,0.62), inset 0 2px 3px rgba(255,251,235,0.96), inset 0 -3px 8px rgba(180,83,9,0.42)'
+                              : '0 12px 26px -10px rgba(0,0,0,0.46), 0 0 14px -4px rgba(245,158,11,0.38), inset 0 1.8px 2.5px rgba(255,251,235,0.84), inset 0 -3px 8px rgba(120,53,15,0.34)'
+                            : isActive
                             ? '0 16px 34px -8px rgba(0,0,0,0.52), 0 0 22px -2px rgba(255,255,255,0.46), inset 0 2px 3px rgba(255,255,255,0.92), inset 0 -3px 8px rgba(0,0,0,0.34)'
                             : '0 12px 26px -10px rgba(0,0,0,0.44), inset 0 1.8px 2.5px rgba(255,255,255,0.78), inset 0 -3px 8px rgba(0,0,0,0.30)',
                         }}
@@ -1130,15 +1141,23 @@ export const IptvChannelWheel3D: React.FC<IptvChannelWheel3DProps> = ({
   };
 
   const handleWheel = (e: React.WheelEvent) => {
+    if (n <= 1) return;
     const now = performance.now();
-    if (now < wheelLockUntilRef.current) return;
     const delta = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
-    wheelAccumRef.current += delta;
-    if (Math.abs(wheelAccumRef.current) >= 28) {
-      const dir = wheelAccumRef.current > 0 ? 1 : -1;
+    if (delta === 0) return;
+    if (
+      now - lastWheelAtRef.current > 180 ||
+      (wheelAccumRef.current !== 0 && Math.sign(delta) !== Math.sign(wheelAccumRef.current))
+    ) {
       wheelAccumRef.current = 0;
-      wheelLockUntilRef.current = now + 95;
-      stepWheel(dir);
+    }
+    lastWheelAtRef.current = now;
+    wheelAccumRef.current += delta;
+    if (Math.abs(wheelAccumRef.current) >= 24) {
+      const dir = wheelAccumRef.current > 0 ? 1 : -1;
+      const steps = clamp(Math.floor(Math.abs(wheelAccumRef.current) / 24), 1, 5);
+      wheelAccumRef.current = (Math.abs(wheelAccumRef.current) % 24) * dir;
+      stepWheel(dir * steps);
     }
   };
 

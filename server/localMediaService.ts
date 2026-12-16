@@ -1,6 +1,7 @@
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
+import { spawn } from 'child_process';
 import express from 'express';
 
 const VIDEO_EXTS = new Set(['.mp4', '.mkv', '.webm', '.mov', '.avi', '.m4v', '.ts', '.ogv']);
@@ -268,6 +269,70 @@ export function createLocalMediaRouter(): express.Router {
     } catch {
       res.status(404).end();
     }
+  });
+
+  router.get('/remux', (req, res) => {
+    const rawPath = typeof req.query.p === 'string' ? req.query.p : '';
+    const check = isFileInsideApprovedRoot(rawPath);
+    if (!check.ok || !check.realPath) {
+      res.status(403).json({ error: 'File is outside approved media folders or unsupported type.' });
+      return;
+    }
+
+    const args = [
+      '-hide_banner',
+      '-loglevel',
+      'error',
+      '-i',
+      check.realPath,
+      '-c:v',
+      'libx264',
+      '-preset',
+      'ultrafast',
+      '-crf',
+      '22',
+      '-pix_fmt',
+      'yuv420p',
+      '-c:a',
+      'aac',
+      '-b:a',
+      '192k',
+      '-ac',
+      '2',
+      '-movflags',
+      'frag_keyframe+empty_moov+default_base_moof',
+      '-f',
+      'mp4',
+      'pipe:1',
+    ];
+
+    res.status(200);
+    res.setHeader('Content-Type', 'video/mp4');
+    res.setHeader('Cache-Control', 'no-store');
+
+    const child = spawn('ffmpeg', args, { stdio: ['ignore', 'pipe', 'pipe'] });
+    let hasEnded = false;
+
+    child.stdout.pipe(res);
+    child.on('error', () => {
+      if (!hasEnded && !res.headersSent) {
+        hasEnded = true;
+        res.status(500).json({ error: 'FFmpeg remux unavailable' });
+      }
+    });
+    child.on('close', () => {
+      hasEnded = true;
+      if (!res.writableEnded) res.end();
+    });
+    res.on('close', () => {
+      if (!hasEnded) {
+        try {
+          child.kill('SIGKILL');
+        } catch {
+          // ignore
+        }
+      }
+    });
   });
 
   return router;

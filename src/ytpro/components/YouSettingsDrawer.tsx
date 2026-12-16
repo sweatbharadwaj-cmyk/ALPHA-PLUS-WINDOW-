@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import {
   Ban,
   Check,
+  ChevronLeft,
   Clock,
   Cloud,
   Copy,
@@ -90,6 +91,10 @@ interface YouSettingsDrawerProps {
   onPlayQueueItem: (item: VideoItem) => void;
   onRemoveQueueItem: (id: string) => void;
   onClearQueue: () => void;
+  savedDownloads?: VideoItem[];
+  onPlayDownloadItem?: (item: VideoItem) => void;
+  onRemoveDownloadItem?: (id: string) => void;
+  onClearDownloads?: () => void;
   initialTab?: HubTab;
   activeView?: 'home' | 'watch' | 'music' | 'radio';
   onOpenSearch?: () => void;
@@ -101,7 +106,7 @@ interface YouSettingsDrawerProps {
   onBackHome?: () => void;
 }
 
-export type HubTab = 'account' | 'queue' | 'algorithm' | 'history' | 'dns';
+export type HubTab = 'account' | 'queue' | 'downloads' | 'algorithm' | 'history' | 'dns';
 
 function GoogleGIcon() {
   return (
@@ -157,6 +162,10 @@ export function YouSettingsDrawer({
   onPlayQueueItem,
   onRemoveQueueItem,
   onClearQueue,
+  savedDownloads = [],
+  onPlayDownloadItem,
+  onRemoveDownloadItem,
+  onClearDownloads,
   initialTab = 'account',
   activeView = 'home',
   onOpenSearch,
@@ -260,11 +269,12 @@ export function YouSettingsDrawer({
           </button>
         </div>
 
-        {/* Clean 5-Tab 3D Polished Crystal Switcher */}
+        {/* Clean 6-Tab 3D Polished Crystal Switcher */}
         <div className="px-5 sm:px-6 py-3 border-b border-white/45 flex items-center gap-2 overflow-x-auto no-scrollbar shrink-0">
           {[
-            { id: 'account' as const, label: 'Account & App', icon: SlidersHorizontal },
+            { id: 'account' as const, label: 'Controls & App', icon: SlidersHorizontal },
             { id: 'queue' as const, label: `Queue (${savedQueue.length})`, icon: ListVideo },
+            { id: 'downloads' as const, label: `Saved (${savedDownloads.length})`, icon: Download },
             { id: 'algorithm' as const, label: 'My Algorithm', icon: Sparkles },
             { id: 'history' as const, label: `History (${watchHistory.length})`, icon: History },
             { id: 'dns' as const, label: 'Private DNS', icon: GlobeLock },
@@ -309,7 +319,7 @@ export function YouSettingsDrawer({
                     </div>
                   </div>
 
-                  <div className="grid grid-cols-4 sm:grid-cols-7 gap-2.5 pt-0.5">
+                  <div className="grid grid-cols-4 sm:grid-cols-8 gap-2.5 pt-0.5">
                     {onOpenSearch && (
                       <button
                         type="button"
@@ -320,7 +330,7 @@ export function YouSettingsDrawer({
                         }}
                         className="flex flex-col items-center gap-1.5 cursor-pointer group"
                       >
-                        <span className="w-11 h-11 rounded-full crystal-orb text-white flex items-center justify-center transition-transform active:scale-95">
+                        <span className="w-11 h-11 rounded-full crystal-orb text-cyan-200 flex items-center justify-center transition-transform active:scale-95">
                           <Search className="w-4 h-4" />
                         </span>
                         <span className="text-[10px] font-extrabold text-[#0F172A]">Search</span>
@@ -340,8 +350,8 @@ export function YouSettingsDrawer({
                         <span
                           className={`w-11 h-11 rounded-full flex items-center justify-center transition-transform active:scale-95 ${
                             activeView === 'home' || activeView === 'watch'
-                              ? 'crystal-orb-active text-white'
-                              : 'crystal-orb text-white'
+                              ? 'crystal-orb-active text-rose-200'
+                              : 'crystal-orb text-rose-200'
                           }`}
                         >
                           <Play className="w-4 h-4 fill-current" />
@@ -363,8 +373,8 @@ export function YouSettingsDrawer({
                         <span
                           className={`w-11 h-11 rounded-full flex items-center justify-center transition-transform active:scale-95 ${
                             activeView === 'music'
-                              ? 'crystal-orb-active text-white'
-                              : 'crystal-orb text-white'
+                              ? 'crystal-orb-active text-fuchsia-200'
+                              : 'crystal-orb text-fuchsia-200'
                           }`}
                         >
                           <Music className="w-4 h-4" />
@@ -383,7 +393,7 @@ export function YouSettingsDrawer({
                         }}
                         className="flex flex-col items-center gap-1.5 cursor-pointer group"
                       >
-                        <span className="w-11 h-11 rounded-full crystal-orb text-white flex items-center justify-center transition-transform active:scale-95">
+                        <span className="w-11 h-11 rounded-full crystal-orb text-sky-200 flex items-center justify-center transition-transform active:scale-95">
                           <Monitor className="w-4 h-4" />
                         </span>
                         <span className="text-[10px] font-extrabold text-[#0F172A]">Web App</span>
@@ -400,7 +410,7 @@ export function YouSettingsDrawer({
                         }}
                         className="flex flex-col items-center gap-1.5 cursor-pointer group"
                       >
-                        <span className="w-11 h-11 rounded-full crystal-orb text-white flex items-center justify-center transition-transform active:scale-95">
+                        <span className="w-11 h-11 rounded-full crystal-orb text-emerald-200 flex items-center justify-center transition-transform active:scale-95">
                           <Settings className="w-4 h-4" />
                         </span>
                         <span className="text-[10px] font-extrabold text-[#0F172A]">Themes</span>
@@ -417,7 +427,7 @@ export function YouSettingsDrawer({
                         }}
                         className="flex flex-col items-center gap-1.5 cursor-pointer group"
                       >
-                        <span className="w-11 h-11 rounded-full crystal-orb text-white flex items-center justify-center transition-transform active:scale-95">
+                        <span className="w-11 h-11 rounded-full crystal-orb text-amber-200 flex items-center justify-center transition-transform active:scale-95">
                           <RefreshCw className="w-4 h-4" />
                         </span>
                         <span className="text-[10px] font-extrabold text-[#0F172A]">Refresh</span>
@@ -425,211 +435,40 @@ export function YouSettingsDrawer({
                     )}
 
                     {onBackHome && (
-                      <button
-                        type="button"
-                        data-testid="yttv-home-btn"
-                        onClick={() => {
-                          onClose();
-                          onBackHome();
-                        }}
-                        className="flex flex-col items-center gap-1.5 cursor-pointer group"
-                      >
-                        <span className="w-11 h-11 rounded-full crystal-orb text-white flex items-center justify-center transition-transform active:scale-95">
-                          <Home className="w-4 h-4" />
-                        </span>
-                        <span className="text-[10px] font-extrabold text-[#0F172A]">Home</span>
-                      </button>
+                      <>
+                        <button
+                          type="button"
+                          data-testid="yttv-back-btn"
+                          onClick={() => {
+                            onClose();
+                            onBackHome();
+                          }}
+                          className="flex flex-col items-center gap-1.5 cursor-pointer group"
+                        >
+                          <span className="w-11 h-11 rounded-full crystal-orb text-cyan-200 flex items-center justify-center transition-transform active:scale-95">
+                            <ChevronLeft className="w-4 h-4" />
+                          </span>
+                          <span className="text-[10px] font-extrabold text-[#0F172A]">Back</span>
+                        </button>
+                        <button
+                          type="button"
+                          data-testid="yttv-home-btn"
+                          onClick={() => {
+                            onClose();
+                            onBackHome();
+                          }}
+                          className="flex flex-col items-center gap-1.5 cursor-pointer group"
+                        >
+                          <span className="w-11 h-11 rounded-full crystal-orb-active text-amber-200 flex items-center justify-center transition-transform active:scale-95">
+                            <Home className="w-4 h-4" />
+                          </span>
+                          <span className="text-[10px] font-extrabold text-[#0F172A]">Home</span>
+                        </button>
+                      </>
                     )}
                   </div>
                 </section>
               )}
-
-              {/* Real Google Sign-In & Optional Guest Mode Card */}
-              <section className="crystal-glass rounded-2xl p-4 sm:p-5 space-y-3.5">
-                <div className="flex items-center justify-between gap-3">
-                  <div className="flex items-center gap-2 text-sm font-bold text-[#0F172A]">
-                    <User className="w-4 h-4 text-amber-600" />
-                    <span>Google Account &amp; Cloud Sync</span>
-                  </div>
-                  {account ? (
-                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full polish-3d-pill-active text-[10px] font-extrabold text-emerald-900">
-                      <Cloud className="w-3 h-3 text-emerald-700" />
-                      <span>{cloudSyncing ? 'Syncing...' : 'Cloud Synced'}</span>
-                    </span>
-                  ) : (
-                    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full polish-3d-pill text-[10px] font-bold text-slate-700">
-                      <span>Guest Mode</span>
-                    </span>
-                  )}
-                </div>
-
-                {account ? (
-                  <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-                    <div className="flex items-center gap-3 min-w-0">
-                      {account.photoURL ? (
-                        <img
-                          src={account.photoURL}
-                          alt={account.name}
-                          referrerPolicy="no-referrer"
-                          className="w-12 h-12 rounded-full border-2 border-white shadow-sm shrink-0 object-cover"
-                        />
-                      ) : (
-                        <div className="w-12 h-12 rounded-full crystal-orb-active flex items-center justify-center font-display font-extrabold text-base text-amber-900 shrink-0">
-                          {account.name.slice(0, 1).toUpperCase()}
-                        </div>
-                      )}
-                      <div className="min-w-0">
-                        <div className="text-sm font-extrabold text-[#0F172A] truncate">
-                          {account.name}
-                        </div>
-                        <div className="text-xs text-slate-700 truncate">{account.email}</div>
-                        <div className="text-[11px] text-emerald-800 font-semibold mt-0.5">
-                          History, Queue &amp; Algorithm synced across phone &amp; tablet
-                        </div>
-                      </div>
-                    </div>
-
-                    <button
-                      type="button"
-                      onClick={onSignOutGoogle}
-                      disabled={authLoading}
-                      className="min-h-[38px] px-4 rounded-full polish-3d-pill text-xs font-extrabold text-rose-800 inline-flex items-center gap-1.5 shrink-0 disabled:opacity-50"
-                    >
-                      <LogOut className="w-3.5 h-3.5" />
-                      <span>Sign Out</span>
-                    </button>
-                  </div>
-                ) : (
-                  <div className="space-y-3">
-                    <p className="text-xs text-slate-700 leading-relaxed">
-                      Real Google / Gmail account se sign in karein taaki aapki Watch History, Saved
-                      Queue, Resume Time aur Personal Algorithm aapke mobile aur tablet dono par
-                      automatically sync rahe — ya bina login ke Guest Mode mein use karte rahein.
-                    </p>
-                    <div className="flex flex-wrap items-center gap-2.5">
-                      <button
-                        type="button"
-                        onClick={onSignInGoogle}
-                        disabled={authLoading}
-                        className="min-h-[44px] px-5 rounded-full polish-3d-pill-active text-[#0F172A] text-xs font-extrabold inline-flex items-center gap-2.5 disabled:opacity-60"
-                      >
-                        {authLoading ? (
-                          <Loader2 className="w-4 h-4 animate-spin text-amber-800" />
-                        ) : (
-                          <GoogleGIcon />
-                        )}
-                        <span>{authLoading ? 'Signing in...' : 'Sign in with Google'}</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={onClose}
-                        className="min-h-[42px] px-4 rounded-full polish-3d-pill text-xs font-bold text-slate-800"
-                      >
-                        Continue as Guest
-                      </button>
-                    </div>
-                  </div>
-                )}
-
-                {authError && (
-                  <div className="rounded-xl bg-white/10 border border-white/35 px-3 py-2.5 text-xs font-semibold text-white space-y-2">
-                    <p>{authError}</p>
-                    {suggestNewTabSignIn && (
-                      <button
-                        type="button"
-                        onClick={onSignInGoogle}
-                        disabled={authLoading}
-                        className="inline-flex items-center gap-1.5 min-h-[34px] px-3.5 rounded-full polish-3d-pill-active text-white text-[11px] font-extrabold cursor-pointer"
-                      >
-                        <span>Retry In-App Sign In</span>
-                      </button>
-                    )}
-                  </div>
-                )}
-
-                {account && (loadingYtLibrary || youtubeSubs.length > 0 || youtubeLiked.length > 0 || !googleAccessToken) && (
-                  <div className="pt-3 border-t border-white/50 space-y-3">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-xs font-extrabold text-[#0F172A]">
-                        Live YouTube Library ({youtubeSubs.length} Channels · {youtubeLiked.length} Liked)
-                      </span>
-                      {!googleAccessToken && (
-                        <button
-                          type="button"
-                          onClick={onSignInGoogle}
-                          disabled={authLoading}
-                          className="px-3 py-1 rounded-full polish-3d-pill-active text-[11px] font-extrabold text-amber-950 cursor-pointer"
-                        >
-                          Sync YouTube Data
-                        </button>
-                      )}
-                    </div>
-
-                    {loadingYtLibrary && (
-                      <div className="flex items-center gap-2 text-xs font-semibold text-slate-700">
-                        <Loader2 className="w-3.5 h-3.5 animate-spin text-amber-700" />
-                        <span>Loading your subscribed channels &amp; liked videos...</span>
-                      </div>
-                    )}
-
-                    {youtubeSubs.length > 0 && (
-                      <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1">
-                        {youtubeSubs.map((sub) => (
-                          <button
-                            key={sub.id}
-                            type="button"
-                            onClick={() => onSelectYouTubeChannel?.(sub.title)}
-                            className="px-2.5 py-1.5 rounded-full polish-3d-pill flex items-center gap-1.5 shrink-0 cursor-pointer"
-                          >
-                            {sub.thumbnail && (
-                              <img
-                                src={sub.thumbnail}
-                                alt={sub.title}
-                                referrerPolicy="no-referrer"
-                                className="w-5 h-5 rounded-full object-cover"
-                              />
-                            )}
-                            <span className="text-[11px] font-bold text-[#0F172A] max-w-[120px] truncate">
-                              {sub.title}
-                            </span>
-                          </button>
-                        ))}
-                      </div>
-                    )}
-
-                    {youtubeLiked.length > 0 && (
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                        {youtubeLiked.slice(0, 6).map((vid) => (
-                          <button
-                            key={vid.id}
-                            type="button"
-                            onClick={() => {
-                              onClose();
-                              onSelectHistoryVideo(vid);
-                            }}
-                            className="p-2 rounded-xl bg-white/30 hover:bg-white/50 border border-white/60 flex items-center gap-2.5 text-left cursor-pointer"
-                          >
-                            <img
-                              src={vid.thumbnail}
-                              alt={vid.title}
-                              referrerPolicy="no-referrer"
-                              className="w-16 aspect-video rounded-lg object-cover shrink-0"
-                            />
-                            <div className="min-w-0 flex-1">
-                              <div className="text-[11px] font-bold text-[#0F172A] line-clamp-2">
-                                {vid.title}
-                              </div>
-                              <div className="text-[10px] text-slate-600 truncate">
-                                {vid.channel}
-                              </div>
-                            </div>
-                          </button>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                )}
-              </section>
 
               {/* Standalone Mobile App Install (PWA) Card */}
               {!isInstalled && (
@@ -1109,6 +948,79 @@ export function YouSettingsDrawer({
                       >
                         <X className="w-4 h-4" />
                       </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </section>
+          )}
+
+          {tab === 'downloads' && (
+            <section className="crystal-glass rounded-2xl p-4 sm:p-5 space-y-4">
+              <div className="flex items-center justify-between gap-3">
+                <div className="flex items-center gap-2 text-sm font-bold text-[#0F172A]">
+                  <Download className="w-4 h-4 text-cyan-700" />
+                  <span>Saved Downloads (Guest Library)</span>
+                </div>
+                {savedDownloads.length > 0 && onClearDownloads && (
+                  <button
+                    type="button"
+                    onClick={onClearDownloads}
+                    className="px-3 py-1.5 rounded-full crystal-orb text-xs font-semibold text-rose-700 inline-flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                    <span>Clear All</span>
+                  </button>
+                )}
+              </div>
+
+              {savedDownloads.length === 0 ? (
+                <div className="py-10 text-center text-xs text-slate-700">
+                  No saved items yet. Tap <strong>⋮ → Save / Download</strong> on any video to bookmark it locally for instant Guest Mode playback.
+                </div>
+              ) : (
+                <div className="divide-y divide-white/35">
+                  {savedDownloads.map((item) => (
+                    <div key={item.id} className="py-2.5 flex items-center gap-3">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          (onPlayDownloadItem || onPlayQueueItem)(item);
+                          onClose();
+                        }}
+                        className="flex items-center gap-3 flex-1 min-w-0 text-left group cursor-pointer"
+                      >
+                        <div className="relative w-24 aspect-video rounded-xl overflow-hidden border border-white/60 shrink-0">
+                          <img
+                            src={item.thumbnail}
+                            alt={item.title}
+                            referrerPolicy="no-referrer"
+                            className="w-full h-full object-cover"
+                          />
+                          <span className="absolute inset-0 bg-slate-950/15 opacity-0 group-hover:opacity-100 flex items-center justify-center transition-opacity">
+                            <Play className="w-4 h-4 text-white fill-current" />
+                          </span>
+                        </div>
+                        <div className="min-w-0 flex-1">
+                          <div className="text-xs font-bold text-[#0F172A] line-clamp-2">
+                            {item.title}
+                          </div>
+                          <div className="text-[11px] text-slate-600 truncate mt-0.5">
+                            {item.channel} · {item.duration}
+                          </div>
+                        </div>
+                      </button>
+
+                      {onRemoveDownloadItem && (
+                        <button
+                          type="button"
+                          onClick={() => onRemoveDownloadItem(item.id)}
+                          className="p-2 rounded-full hover:bg-white/30 text-slate-600 hover:text-rose-700 shrink-0 cursor-pointer"
+                          aria-label="Remove from saved downloads"
+                        >
+                          <X className="w-4 h-4" />
+                        </button>
+                      )}
                     </div>
                   ))}
                 </div>

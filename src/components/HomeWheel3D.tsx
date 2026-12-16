@@ -65,7 +65,7 @@ export const HomeWheel3D: React.FC<HomeWheel3DProps> = ({
   const suppressClickUntilRef = useRef(0);
   const velocitySamplesRef = useRef<{ x: number; t: number }[]>([]);
   const wheelAccumRef = useRef(0);
-  const wheelLockUntilRef = useRef(0);
+  const lastWheelAtRef = useRef(0);
 
   useEffect(() => {
     const el = stageRef.current;
@@ -208,7 +208,7 @@ export const HomeWheel3D: React.FC<HomeWheel3DProps> = ({
   // ENLARGED HERO + DRAMATIC 3D GEOMETRIC SLANT (SHARED ACROSS ALL 360° WHEELS)
   // ============================================================================
   const metrics = computeWheelMetrics(stage.w, stage.h, portrait, portrait ? 42 : 44, wheelStyle);
-  const { orbSize, itemW, itemH, iconSize, wheelOffsetY, perCardPx, localPerspectivePx } = metrics;
+  const { orbSize, labelZoneH, itemW, itemH, iconSize, wheelOffsetY, perCardPx, localPerspectivePx } = metrics;
 
   const handlePointerDown = (e: React.PointerEvent) => {
     if (disabled) return;
@@ -293,14 +293,18 @@ export const HomeWheel3D: React.FC<HomeWheel3DProps> = ({
   const handleWheel = (e: React.WheelEvent) => {
     if (disabled) return;
     const now = performance.now();
-    if (now < wheelLockUntilRef.current) return;
     const delta = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
-    wheelAccumRef.current += delta;
-    if (Math.abs(wheelAccumRef.current) >= 34) {
-      const dir = wheelAccumRef.current > 0 ? 1 : -1;
+    if (delta === 0) return;
+    if (now - lastWheelAtRef.current > 180 || (wheelAccumRef.current !== 0 && Math.sign(delta) !== Math.sign(wheelAccumRef.current))) {
       wheelAccumRef.current = 0;
-      wheelLockUntilRef.current = now + 130;
-      stepWheel(dir);
+    }
+    lastWheelAtRef.current = now;
+    wheelAccumRef.current += delta;
+    if (Math.abs(wheelAccumRef.current) >= 24) {
+      const dir = wheelAccumRef.current > 0 ? 1 : -1;
+      const steps = clamp(Math.floor(Math.abs(wheelAccumRef.current) / 24), 1, 5);
+      wheelAccumRef.current = (Math.abs(wheelAccumRef.current) % 24) * dir;
+      stepWheel(dir * steps);
     }
   };
 
@@ -391,68 +395,136 @@ export const HomeWheel3D: React.FC<HomeWheel3DProps> = ({
               }`}
             >
               {isClassic ? (
-                /* STYLE 3: CLASSIC ROUND — VERTICAL 3:4 LUMINOUS CRYSTAL GLASS CARDS */
+                /* STYLE 3: CLASSIC COVERFLOW — 3:4 ROUNDED-SQUARE TRANSLUCENT GLOWING CRYSTAL GLASS CARDS */
                 <div
                   style={{
                     width: itemW,
                     height: itemH,
                     background: isCenter
-                      ? `linear-gradient(155deg, rgba(255,255,255,0.22) 0%, ${tile.c1}36 45%, rgba(8,12,28,0.68) 100%)`
-                      : `linear-gradient(155deg, rgba(255,255,255,0.14) 0%, ${tile.c1}22 45%, rgba(8,12,28,0.58) 100%)`,
-                    backdropFilter: 'blur(20px) saturate(180%)',
-                    WebkitBackdropFilter: 'blur(20px) saturate(180%)',
+                      ? `linear-gradient(158deg, rgba(255,255,255,0.28) 0%, ${tile.c1}36 38%, rgba(15,23,42,0.28) 72%, ${tile.c2}34 100%)`
+                      : `linear-gradient(158deg, rgba(255,255,255,0.20) 0%, ${tile.c1}24 42%, rgba(10,16,34,0.34) 76%, ${tile.c2}22 100%)`,
+                    backdropFilter: 'blur(16px) saturate(190%) brightness(1.06)',
+                    WebkitBackdropFilter: 'blur(16px) saturate(190%) brightness(1.06)',
                     border: isCenter
-                      ? `2px solid ${r1}`
-                      : `1.4px solid rgba(255,255,255,0.58)`,
+                      ? '1.8px solid rgba(255,255,255,0.92)'
+                      : '1.2px solid rgba(255,255,255,0.52)',
                     boxShadow: isCenter
-                      ? `0 26px 56px -14px rgba(0,0,0,0.6), 0 0 24px -2px ${tile.c1}cc, inset 0 2px 3px rgba(255,255,255,0.92)`
-                      : `0 16px 32px -12px rgba(0,0,0,0.44), 0 0 12px -4px ${tile.c1}88, inset 0 1.5px 2px rgba(255,255,255,0.72)`,
+                      ? `0 26px 56px -14px rgba(0,0,0,0.62), 0 0 28px -2px ${tile.c1}c4, 0 0 46px -6px ${tile.c2}80, inset 0 1.5px 2.5px rgba(255,255,255,0.95), inset 0 -4px 10px rgba(0,0,0,0.26)`
+                      : `0 16px 32px -12px rgba(0,0,0,0.46), 0 0 14px -4px ${tile.c1}7a, inset 0 1.5px 2px rgba(255,255,255,0.78), inset 0 -3px 8px rgba(0,0,0,0.22)`,
                   }}
-                  className="relative rounded-[28px] flex flex-col items-center justify-between p-4 overflow-hidden shrink-0"
+                  className="relative rounded-[24px] sm:rounded-[28px] flex flex-col items-center justify-between overflow-hidden shrink-0"
                 >
-                  {/* Top Specular Edge */}
+                  {/* Prismatic Masked Crystal Rim */}
                   <span
                     aria-hidden="true"
-                    className="pointer-events-none absolute inset-x-4 top-[1px] h-[2px] rounded-full"
+                    className={`pointer-events-none absolute inset-0 rounded-[24px] sm:rounded-[28px] ${
+                      isCenter ? 'neon-ring-breathe' : ''
+                    }`}
                     style={{
-                      background: 'linear-gradient(90deg, transparent, rgba(255,255,255,0.92), transparent)',
+                      padding: isCenter ? '2.2px' : '1.5px',
+                      background: `conic-gradient(from 205deg, ${r0} 0deg, ${r1} 85deg, ${r2} 185deg, ${r3} 280deg, ${r0} 360deg)`,
+                      WebkitMask:
+                        'linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0)',
+                      WebkitMaskComposite: 'xor',
+                      maskComposite: 'exclude',
+                      filter: isCenter
+                        ? `drop-shadow(0 0 8px ${tile.c1}cc)`
+                        : `drop-shadow(0 0 5px ${tile.c1}88)`,
                     }}
                   />
-                  {/* Corner Badges (+ / Free) */}
-                  <div className="w-full flex items-center justify-between z-10">
-                    {isFreeBadge ? (
-                      <span className="px-2 py-0.5 rounded-md bg-emerald-400/25 border border-emerald-200/70 text-[9px] font-black uppercase tracking-wider text-emerald-100">
-                        FREE
-                      </span>
-                    ) : (
-                      <span className="w-2 h-2 rounded-full" style={{ background: tile.c1 }} />
-                    )}
-                    {hasPlusBadge && (
-                      <span
-                        className="w-6 h-6 rounded-lg flex items-center justify-center text-[12px] font-black text-white border border-white/60"
-                        style={{ background: `linear-gradient(135deg, ${tile.c1}cc, ${tile.c2}aa)` }}
-                      >
-                        +
-                      </span>
-                    )}
-                  </div>
 
-                  {/* Center Brand Emblem */}
-                  <div className="relative z-10 flex items-center justify-center my-auto">
-                    <BrandMark brand={tile.brand} size={iconSize} round />
-                  </div>
+                  {/* Curved Upper Liquid-Crystal Meniscus Specular Dome */}
+                  <span
+                    aria-hidden="true"
+                    className="pointer-events-none absolute top-[1.5%] left-[4%] right-[4%] h-[34%]"
+                    style={{
+                      borderRadius: '18px 18px 52% 52%',
+                      background:
+                        'linear-gradient(180deg, rgba(255,255,255,0.52) 0%, rgba(255,255,255,0.14) 54%, rgba(255,255,255,0) 100%)',
+                    }}
+                  />
 
-                  {/* Card Footer Title & Subtitle */}
-                  <div className="w-full text-center z-10 pt-2 border-t border-white/20">
+                  {/* Bottom Caustic Edge Glint */}
+                  <span
+                    aria-hidden="true"
+                    className="pointer-events-none absolute bottom-[1px] left-[8%] right-[8%] h-[1.5px]"
+                    style={{
+                      background:
+                        'linear-gradient(90deg, rgba(255,255,255,0) 0%, rgba(255,255,255,0.92) 50%, rgba(255,255,255,0) 100%)',
+                    }}
+                  />
+
+                  {isCenter && (
                     <div
-                      className="text-[13px] sm:text-[15px] font-extrabold uppercase tracking-wider text-white truncate"
-                      style={{ fontFamily: 'var(--font-display)', textShadow: '0 2px 8px rgba(0,0,0,0.75)' }}
+                      aria-hidden="true"
+                      className="luxury-center-sheen pointer-events-none absolute -inset-y-6 w-[28%]"
+                      style={{
+                        background:
+                          'linear-gradient(90deg, rgba(255,255,255,0) 0%, rgba(255,255,255,0.22) 50%, rgba(255,255,255,0) 100%)',
+                      }}
+                    />
+                  )}
+
+                  {/* Corner Diamond Star Glints */}
+                  <CrystalStarGlints
+                    variant="orb"
+                    accent={tile.c1}
+                    accent2={tile.c2}
+                    orbSize={itemW}
+                    isCenter={isCenter}
+                  />
+
+                  {/* Optional Top Corner Badges (+ / FREE) */}
+                  {(isFreeBadge || hasPlusBadge) && (
+                    <div className="relative z-10 w-full flex items-center justify-between px-3.5 pt-3 pointer-events-none">
+                      {isFreeBadge ? (
+                        <span className="px-2 py-0.5 rounded-lg bg-emerald-400/35 border border-emerald-200/80 text-[8.5px] font-black uppercase tracking-wider text-emerald-100 shadow">
+                          FREE
+                        </span>
+                      ) : (
+                        <span />
+                      )}
+                      {hasPlusBadge && (
+                        <span
+                          className="w-5 h-5 rounded-lg flex items-center justify-center text-[11px] font-black text-white border border-white/75 shadow"
+                          style={{ background: `linear-gradient(135deg, ${tile.c1}dd, ${tile.c2}cc)` }}
+                        >
+                          +
+                        </span>
+                      )}
+                    </div>
+                  )}
+
+                  {/* Centered 3D Rounded-Square Squircle Brand Artwork */}
+                  <div
+                    className={`relative z-10 flex-1 w-full flex items-center justify-center px-3 ${
+                      isCenter ? 'transition-transform duration-300 ease-out hover:scale-[1.03]' : ''
+                    }`}
+                  >
+                    <BrandMark brand={tile.brand} size={iconSize} />
+                  </div>
+
+                  {/* Frosted Bottom Card Title Zone */}
+                  <div
+                    style={{
+                      height: labelZoneH,
+                      background:
+                        'linear-gradient(180deg, rgba(255,255,255,0.06) 0%, rgba(8,12,28,0.44) 100%)',
+                      borderTop: '1px solid rgba(255,255,255,0.24)',
+                    }}
+                    className="relative z-10 w-full px-4 flex flex-col items-center justify-center text-center shrink-0 pointer-events-none"
+                  >
+                    <div
+                      className="text-[12px] sm:text-[13.5px] font-extrabold uppercase tracking-wider text-white truncate max-w-full leading-tight"
+                      style={{ fontFamily: 'var(--font-display)', textShadow: '0 2px 8px rgba(0,0,0,0.85)' }}
                     >
                       {tile.name}
                     </div>
-                    <div className="text-[10px] font-semibold text-white/80 truncate mt-0.5">
-                      {tile.subtitle}
-                    </div>
+                    {!compact && itemH >= 280 && (
+                      <div className="text-[9px] font-semibold text-white/75 truncate max-w-full leading-tight mt-0.5">
+                        {tile.subtitle}
+                      </div>
+                    )}
                   </div>
                 </div>
               ) : (
@@ -576,62 +648,68 @@ export const HomeWheel3D: React.FC<HomeWheel3DProps> = ({
         })}
       </div>
 
-      {/* Fixed-Width 100% Pure Transparent Water-Drop Crystal Hexagonal Mode Pill */}
+      {/* Fixed-Width Faceted Triangle-Pointed 3D Cut-Crystal Mode Pill (S.TV / IPTV / VIDEO PLAYER+) */}
       <div
         data-testid="home-wheel-fixed-pill"
         className="pointer-events-none absolute left-1/2 -translate-x-1/2 z-30 inline-flex items-center justify-center"
         style={{
           bottom: portrait || stage.w < 540 ? '10px' : '14px',
-          filter: 'drop-shadow(0 12px 24px rgba(0,0,0,0.44))',
+          filter: `drop-shadow(0 12px 24px rgba(0,0,0,0.52)) drop-shadow(0 0 18px ${activeTile.c1}88)`,
         }}
       >
         <div className="relative inline-flex items-center justify-center">
+          <CrystalStarGlints variant="pill" accent={activeTile.c1} accent2={activeTile.c2} />
           <div
-            data-testid="home-wheel-pill-surface"
-            className="relative w-[228px] sm:w-[282px] h-[44px] sm:h-[52px] px-6 flex items-center justify-center gap-3 overflow-hidden transition-all duration-300"
+            className="relative inline-flex items-center justify-center p-[2px]"
             style={{
               clipPath:
-                'polygon(16px 0%, calc(100% - 16px) 0%, 100% 50%, calc(100% - 16px) 100%, 16px 100%, 0% 50%)',
+                portrait || stage.w < 540
+                  ? 'polygon(18px 0%, calc(100% - 18px) 0%, 100% 50%, calc(100% - 18px) 100%, 18px 100%, 0% 50%)'
+                  : 'polygon(24px 0%, calc(100% - 24px) 0%, 100% 50%, calc(100% - 24px) 100%, 24px 100%, 0% 50%)',
               background:
-                'linear-gradient(180deg, rgba(255,255,255,0.20) 0%, rgba(255,255,255,0.06) 50%, rgba(0,0,0,0.24) 100%)',
-              backdropFilter: 'blur(12px) saturate(170%)',
-              WebkitBackdropFilter: 'blur(12px) saturate(170%)',
-              boxShadow:
-                'inset 0 2px 3px rgba(255,255,255,0.98), inset 0 -2px 5px rgba(255,255,255,0.38)',
+                'linear-gradient(135deg, #ffffff 0%, rgba(254,243,199,0.92) 50%, #ffffff 100%)',
             }}
           >
-            {/* Upper curved YT-TV glossy white specular capsule */}
+          <div
+            data-testid="home-wheel-pill-surface"
+            className="relative w-[240px] sm:w-[304px] h-[44px] sm:h-[52px] px-8 flex items-center justify-center gap-3 overflow-hidden transition-all duration-300"
+            style={{
+              clipPath:
+                portrait || stage.w < 540
+                  ? 'polygon(17px 0%, calc(100% - 17px) 0%, 100% 50%, calc(100% - 17px) 100%, 17px 100%, 0% 50%)'
+                  : 'polygon(23px 0%, calc(100% - 23px) 0%, 100% 50%, calc(100% - 23px) 100%, 23px 100%, 0% 50%)',
+              background: `linear-gradient(165deg, rgba(16,20,44,0.38) 0%, ${activeTile.c1}62 46%, rgba(10,14,34,0.68) 100%)`,
+              backdropFilter: 'blur(14px) saturate(195%)',
+              WebkitBackdropFilter: 'blur(14px) saturate(195%)',
+              boxShadow:
+                'inset 0 2px 3px rgba(255,255,255,0.96), inset 0 -2px 5px rgba(255,255,255,0.38)',
+            }}
+          >
+            {/* Upper curved translucent glossy white specular capsule */}
             <span
               aria-hidden="true"
-              className="pointer-events-none absolute inset-x-4 top-[2px] h-[48%] rounded-full"
+              className="pointer-events-none absolute inset-x-6 top-[2px] h-[44%] rounded-full"
               style={{
                 background:
-                  'linear-gradient(180deg, rgba(255,255,255,0.74) 0%, rgba(255,255,255,0.28) 54%, rgba(255,255,255,0.02) 100%)',
+                  'linear-gradient(180deg, rgba(255,255,255,0.54) 0%, rgba(255,255,255,0.16) 54%, rgba(255,255,255,0.01) 100%)',
               }}
             />
             {/* Bottom pure crystal caustic highlight */}
             <span
               aria-hidden="true"
-              className="pointer-events-none absolute inset-x-5 bottom-[1.5px] h-[2px]"
+              className="pointer-events-none absolute inset-x-8 bottom-[1px] h-[2px] rounded-full"
               style={{
                 background:
                   'linear-gradient(90deg, rgba(255,255,255,0) 0%, rgba(255,255,255,0.98) 50%, rgba(255,255,255,0) 100%)',
               }}
             />
-            {/* Hollow 3D Faceted Pure White Crystal Rim Outline */}
             <span
               aria-hidden="true"
-              className="pointer-events-none absolute inset-0"
+              className="relative z-10 w-[7px] h-[7px] rotate-45 shrink-0 border border-white/80"
               style={{
-                clipPath:
-                  'polygon(evenodd, 16px 0%, calc(100% - 16px) 0%, 100% 50%, calc(100% - 16px) 100%, 16px 100%, 0% 50%, 16px 0%, 16.8px 1.6px, calc(100% - 16.8px) 1.6px, calc(100% - 2.2px) 50%, calc(100% - 16.8px) calc(100% - 1.6px), 16.8px calc(100% - 1.6px), 2.2px 50%, 16.8px 1.6px)',
-                background:
-                  'linear-gradient(135deg, rgba(255,255,255,0.98) 0%, rgba(255,255,255,0.52) 48%, rgba(255,255,255,0.96) 100%)',
+                background: activeTile.c1,
+                boxShadow: `0 0 10px ${activeTile.c1}`,
               }}
-            />
-            <span
-              aria-hidden="true"
-              className="relative z-10 w-[6px] h-[6px] rotate-45 shrink-0 bg-white/90 shadow-[0_0_8px_rgba(255,255,255,0.85)]"
             />
             <span
               className="relative z-10 font-extrabold uppercase whitespace-nowrap truncate leading-none text-center"
@@ -647,8 +725,13 @@ export const HomeWheel3D: React.FC<HomeWheel3DProps> = ({
             </span>
             <span
               aria-hidden="true"
-              className="relative z-10 w-[6px] h-[6px] rotate-45 shrink-0 bg-white/90 shadow-[0_0_8px_rgba(255,255,255,0.85)]"
+              className="relative z-10 w-[7px] h-[7px] rotate-45 shrink-0 border border-white/80"
+              style={{
+                background: activeTile.c2,
+                boxShadow: `0 0 10px ${activeTile.c2}`,
+              }}
             />
+          </div>
           </div>
         </div>
       </div>

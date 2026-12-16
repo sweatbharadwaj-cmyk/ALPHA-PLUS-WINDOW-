@@ -552,7 +552,7 @@ export const HubModesView: React.FC<HubModesViewProps> = ({
     icon: React.ReactNode,
     extraRight?: React.ReactNode
   ) => (
-    <div className="relative z-20 px-3 pt-[calc(env(safe-area-inset-top,0px)+8px)] pb-2 flex items-center justify-between gap-2 shrink-0">
+    <div className="relative z-20 pl-3 sm:pl-5 pr-28 sm:pr-32 pt-[calc(env(safe-area-inset-top,0px)+8px)] pb-2 flex items-center justify-between gap-2 shrink-0">
       <div className="flex items-center gap-2 min-w-0">
         <button
           type="button"
@@ -1408,20 +1408,20 @@ export const HubModesView: React.FC<HubModesViewProps> = ({
           intensity={0.95}
         />
 
-        {/* MacBook-Style Translucent Corner Window & Back Controls */}
+        {/* MacBook-Style Translucent Top-Right Corner Window & Back Controls */}
         <MacWindowCornerControls
           onBack={onBackHome}
-          position="top-left"
+          position="top-right"
           testId="smusic-mac-corner-pill"
         />
 
         {musicTab === 'wheel' ? (
           <>
-            {/* Same Home Top Widgets aligned cleanly to left, clearing the Mac corner pill */}
+            {/* Same Home Top Widgets aligned cleanly */}
             {topWidgetsNode && (
               <div
                 data-testid="smusic-top-widgets"
-                className="relative z-30 shrink-0 pl-40 sm:pl-48 flex justify-start"
+                className="relative z-30 shrink-0 pl-2 sm:pl-4 pr-28 sm:pr-32 flex justify-start"
               >
                 {topWidgetsNode}
               </div>
@@ -1457,24 +1457,9 @@ export const HubModesView: React.FC<HubModesViewProps> = ({
               />
             </div>
 
-            {/* Bottom Corner Controls: Bottom-Left Home Glossy Orb (+ Audio Transport when playing) & Bottom-Right Flagship Menu Orb */}
+            {/* Bottom Corner Controls: Audio Transport when playing + Bottom-Right Flagship Menu Orb */}
             <div className="pointer-events-none absolute inset-x-0 bottom-0 z-30 px-3 sm:px-5 pb-[max(10px,env(safe-area-inset-bottom,0px))] flex items-end justify-between gap-2">
               <div className="pointer-events-auto flex items-center gap-2">
-                <button
-                  type="button"
-                  data-testid="smusic-home-orb"
-                  onClick={onBackHome}
-                  aria-label="Back to Home"
-                  title="Home"
-                  className="crystal-orb relative w-[52px] h-[52px] sm:w-[58px] sm:h-[58px] rounded-full flex flex-col items-center justify-center gap-0.5 text-white active:scale-90 cursor-pointer shrink-0 transition-transform hover:scale-105"
-                >
-                  <CrystalStarGlints variant="mini" />
-                  <Home className="w-4 h-4 sm:w-[18px] sm:h-[18px] relative z-10 text-white drop-shadow-[0_2px_6px_rgba(0,0,0,0.6)]" />
-                  <span className="relative z-10 text-[9px] font-black tracking-wide leading-none text-white/95">
-                    Home
-                  </span>
-                </button>
-
                 {(isRadioPlaying || centeredMusic.isAudioChannel) && (
                   <div className="flex items-center gap-1.5">
                     <button
@@ -1733,16 +1718,27 @@ export const HubModesView: React.FC<HubModesViewProps> = ({
                 </span>
               </button>
 
-              <div className="mt-auto grid grid-cols-2 gap-2 pt-2 border-t border-white/15">
+              <div className="mt-auto grid grid-cols-3 gap-2 pt-2 border-t border-white/15">
                 <button
                   type="button"
                   onClick={() => {
                     setMusicMenuOpen(false);
                     onBackHome();
                   }}
-                  className="crystal-3d-pill rounded-full px-3 py-2.5 flex items-center justify-center gap-1.5 text-xs font-black cursor-pointer"
+                  className="menu-blue-pill rounded-full px-2.5 py-2.5 flex items-center justify-center gap-1 text-xs font-black cursor-pointer"
                 >
-                  <Home className="w-3.5 h-3.5 relative z-10" />
+                  <ChevronLeft className="w-3.5 h-3.5 relative z-10 text-cyan-200" />
+                  <span className="relative z-10">Back</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMusicMenuOpen(false);
+                    onBackHome();
+                  }}
+                  className="menu-coral-pill menu-coral-pill-active rounded-full px-2.5 py-2.5 flex items-center justify-center gap-1 text-xs font-black cursor-pointer"
+                >
+                  <Home className="w-3.5 h-3.5 relative z-10 text-amber-200" />
                   <span className="relative z-10">Home</span>
                 </button>
                 <button
@@ -1751,10 +1747,10 @@ export const HubModesView: React.FC<HubModesViewProps> = ({
                     setMusicMenuOpen(false);
                     onOpenSettings();
                   }}
-                  className="crystal-3d-pill rounded-full px-3 py-2.5 flex items-center justify-center gap-1.5 text-xs font-black cursor-pointer"
+                  className="menu-teal-pill rounded-full px-2.5 py-2.5 flex items-center justify-center gap-1 text-xs font-black cursor-pointer"
                 >
-                  <Settings className="w-3.5 h-3.5 relative z-10" />
-                  <span className="relative z-10">App Settings</span>
+                  <Settings className="w-3.5 h-3.5 relative z-10 text-emerald-200" />
+                  <span className="relative z-10">Settings</span>
                 </button>
               </div>
             </div>
@@ -1804,20 +1800,20 @@ export const HubModesView: React.FC<HubModesViewProps> = ({
     >
       <CosmicStarfield accent={centeredOtt.color} accent2={centeredOtt.accent2} intensity={0.95} />
 
-      {/* MacBook-Style Translucent Corner Window & Back Controls */}
+      {/* MacBook-Style Translucent Top-Right Corner Window & Back Controls */}
       <MacWindowCornerControls
         onBack={onBackHome}
-        position="top-left"
+        position="top-right"
         testId="sott-mac-corner-pill"
       />
 
       {ottViewMode === 'wheel' ? (
         <>
-          {/* Same Home Top Widgets aligned cleanly to left, clearing the Mac corner pill */}
+          {/* Same Home Top Widgets aligned cleanly */}
           {topWidgetsNode && (
             <div
               data-testid="sott-top-widgets"
-              className="relative z-30 shrink-0 pl-40 sm:pl-48 flex justify-start"
+              className="relative z-30 shrink-0 pl-2 sm:pl-4 pr-28 sm:pr-32 flex justify-start"
             >
               {topWidgetsNode}
             </div>
@@ -1841,22 +1837,8 @@ export const HubModesView: React.FC<HubModesViewProps> = ({
             />
           </div>
 
-          {/* Bottom Corner Glossy Orbs: Bottom-Left Home Orb & Bottom-Right Flagship Menu Orb */}
-          <div className="pointer-events-none absolute inset-x-0 bottom-0 z-30 px-3 sm:px-5 pb-[max(10px,env(safe-area-inset-bottom,0px))] flex items-end justify-between gap-2">
-            <button
-              type="button"
-              data-testid="sott-home-orb"
-              onClick={onBackHome}
-              aria-label="Back to Home"
-              title="Home"
-              className="pointer-events-auto crystal-orb relative w-[52px] h-[52px] sm:w-[58px] sm:h-[58px] rounded-full flex flex-col items-center justify-center gap-0.5 text-white active:scale-90 cursor-pointer shrink-0 transition-transform hover:scale-105"
-            >
-              <CrystalStarGlints variant="mini" />
-              <Home className="w-4 h-4 sm:w-[18px] sm:h-[18px] relative z-10 text-white drop-shadow-[0_2px_6px_rgba(0,0,0,0.6)]" />
-              <span className="relative z-10 text-[9px] font-black tracking-wide leading-none text-white/95">
-                Home
-              </span>
-            </button>
+          {/* Bottom-Right Corner Flagship Menu Orb */}
+          <div className="pointer-events-none absolute inset-x-0 bottom-0 z-30 px-3 sm:px-5 pb-[max(10px,env(safe-area-inset-bottom,0px))] flex items-end justify-end gap-2">
 
             <button
               type="button"
@@ -1881,7 +1863,7 @@ export const HubModesView: React.FC<HubModesViewProps> = ({
         </>
       ) : (
         <>
-          <div className="shrink-0 z-20 flex items-center justify-between gap-3 pl-40 sm:pl-48 pr-4 sm:pr-6 pt-3 pb-2">
+          <div className="shrink-0 z-20 flex items-center justify-between gap-3 pl-3 sm:pl-5 pr-28 sm:pr-32 pt-3 pb-2">
             <div className="flex items-center gap-3 min-w-0">
               <div className="min-w-0">
                 <h1 className="text-base font-black tracking-tight flex items-center gap-2 truncate">
@@ -2093,16 +2075,27 @@ export const HubModesView: React.FC<HubModesViewProps> = ({
               </div>
             </div>
 
-            <div className="mt-auto grid grid-cols-2 gap-2 pt-2 border-t border-white/15">
+            <div className="mt-auto grid grid-cols-3 gap-2 pt-2 border-t border-white/15">
               <button
                 type="button"
                 onClick={() => {
                   setOttMenuOpen(false);
                   onBackHome();
                 }}
-                className="crystal-3d-pill rounded-full px-3 py-2.5 flex items-center justify-center gap-1.5 text-xs font-black cursor-pointer"
+                className="menu-blue-pill rounded-full px-2.5 py-2.5 flex items-center justify-center gap-1 text-xs font-black cursor-pointer"
               >
-                <Home className="w-3.5 h-3.5 relative z-10" />
+                <ChevronLeft className="w-3.5 h-3.5 relative z-10 text-cyan-200" />
+                <span className="relative z-10">Back</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setOttMenuOpen(false);
+                  onBackHome();
+                }}
+                className="menu-coral-pill menu-coral-pill-active rounded-full px-2.5 py-2.5 flex items-center justify-center gap-1 text-xs font-black cursor-pointer"
+              >
+                <Home className="w-3.5 h-3.5 relative z-10 text-amber-200" />
                 <span className="relative z-10">Home</span>
               </button>
               <button
@@ -2111,10 +2104,10 @@ export const HubModesView: React.FC<HubModesViewProps> = ({
                   setOttMenuOpen(false);
                   onOpenSettings();
                 }}
-                className="crystal-3d-pill rounded-full px-3 py-2.5 flex items-center justify-center gap-1.5 text-xs font-black cursor-pointer"
+                className="menu-teal-pill rounded-full px-2.5 py-2.5 flex items-center justify-center gap-1 text-xs font-black cursor-pointer"
               >
-                <Settings className="w-3.5 h-3.5 relative z-10" />
-                <span className="relative z-10">App Settings</span>
+                <Settings className="w-3.5 h-3.5 relative z-10 text-emerald-200" />
+                <span className="relative z-10">Settings</span>
               </button>
             </div>
           </div>

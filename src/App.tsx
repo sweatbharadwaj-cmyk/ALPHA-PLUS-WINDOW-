@@ -718,7 +718,7 @@ export function App() {
             }}
             className="pointer-events-none absolute inset-x-0 bottom-0 z-30 flex items-end justify-between"
           >
-            {/* LEFT CORNER: Previous Luxury Crystal Menu Orb (Restored per user request) */}
+            {/* LEFT CORNER: Previous Luxury Crystal Menu Orb */}
             <button
               type="button"
               data-testid="home-menu-btn"
@@ -727,30 +727,38 @@ export function App() {
                 setSettingsOpen(true);
               }}
               aria-label="Open Menu & Settings"
-              className="pointer-events-auto crystal-orb relative w-11 h-11 sm:w-12 sm:h-12 rounded-full flex items-center justify-center text-white hover:scale-108 active:scale-95 cursor-pointer transition-all !overflow-visible"
+              style={{
+                background:
+                  'radial-gradient(circle at 30% 25%, rgba(251,191,36,0.48) 0%, rgba(244,63,94,0.34) 55%, rgba(88,28,135,0.52) 100%)',
+              }}
+              className="pointer-events-auto crystal-orb relative w-12 h-12 sm:w-[52px] sm:h-[52px] rounded-full flex items-center justify-center text-white hover:scale-108 active:scale-95 cursor-pointer transition-all !overflow-visible"
             >
-              <CrystalStarGlints variant="orb" accent={accent} orbSize={48} />
+              <CrystalStarGlints variant="orb" accent={accent} orbSize={52} />
               <span className="relative z-10 flex items-center justify-center">
-                <LuxuryMenuCommandIcon size={22} />
+                <LuxuryMenuCommandIcon size={23} />
               </span>
             </button>
 
-            {/* RIGHT CORNER: 100% Pure Transparent Water-Drop Crystal Music Controls */}
+            {/* RIGHT CORNER: Enlarged Vibrant Translucent Jewel Crystal Music Controls */}
             {(prefs.widgets.showMusicMini ?? true) ? (
               <div
                 data-testid="home-music-controls"
-                className="pointer-events-auto flex items-center gap-1.5 pb-0.5"
+                className="pointer-events-auto flex items-center gap-2 pb-0.5"
               >
                 <button
                   type="button"
                   onClick={() => (activeYtVideo ? handleStepYtQueue(-1) : handleStepStation(-1))}
                   aria-label="Previous track"
-                  className="crystal-orb w-8 h-8 rounded-full flex items-center justify-center text-white active:scale-90 cursor-pointer"
+                  style={{
+                    background:
+                      'radial-gradient(circle at 32% 24%, rgba(125,211,252,0.48) 0%, rgba(14,165,233,0.34) 56%, rgba(12,74,110,0.56) 100%)',
+                  }}
+                  className="crystal-orb w-9 h-9 rounded-full flex items-center justify-center text-cyan-100 active:scale-90 cursor-pointer"
                 >
-                  <SkipBack className="w-3.5 h-3.5 fill-white" />
+                  <SkipBack className="w-4 h-4 fill-cyan-100 text-cyan-100 drop-shadow" />
                 </button>
 
-                {/* Pure Transparent Optical Crystal Hero Music Orb */}
+                {/* Hero Music Orb */}
                 <button
                   type="button"
                   onClick={() => {
@@ -772,24 +780,29 @@ export function App() {
                       : 'Play music (double tap to open Radio)'
                   }
                   title="Tap to Play/Pause · Double-tap to open Radio & Sports Audio"
-                  className="crystal-orb relative w-11 h-11 rounded-full flex items-center justify-center text-white active:scale-90 cursor-pointer !overflow-visible"
+                  style={{
+                    background: isHeroPlaying
+                      ? 'radial-gradient(circle at 30% 24%, rgba(253,224,71,0.55) 0%, rgba(236,72,153,0.42) 55%, rgba(107,33,168,0.62) 100%)'
+                      : 'radial-gradient(circle at 30% 24%, rgba(244,114,182,0.50) 0%, rgba(168,85,247,0.38) 55%, rgba(49,46,129,0.58) 100%)',
+                  }}
+                  className="crystal-orb relative w-12 h-12 rounded-full flex items-center justify-center text-white active:scale-90 cursor-pointer !overflow-visible"
                 >
                   {isHeroPlaying && (
                     <span
                       aria-hidden="true"
-                      className="pointer-events-none absolute -inset-[2.5px] rounded-full border border-white/75 animate-pulse"
+                      className="pointer-events-none absolute -inset-[2.5px] rounded-full border-2 border-amber-300/85 animate-pulse"
                     />
                   )}
 
                   <span
-                    className={`relative z-10 w-6 h-6 rounded-full flex items-center justify-center ${
+                    className={`relative z-10 w-7 h-7 rounded-full flex items-center justify-center ${
                       isAudioBuffering ? 'animate-pulse' : ''
                     }`}
                   >
                     {isHeroPlaying ? (
-                      <Pause className="w-4 h-4 fill-white text-white drop-shadow-[0_2px_6px_rgba(0,0,0,0.65)]" />
+                      <Pause className="w-4.5 h-4.5 fill-amber-200 text-amber-200 drop-shadow-[0_2px_6px_rgba(0,0,0,0.65)]" />
                     ) : (
-                      <Play className="w-4 h-4 ml-0.5 fill-white text-white drop-shadow-[0_2px_6px_rgba(0,0,0,0.65)]" />
+                      <Play className="w-4.5 h-4.5 ml-0.5 fill-amber-100 text-amber-100 drop-shadow-[0_2px_6px_rgba(0,0,0,0.65)]" />
                     )}
                   </span>
                 </button>
@@ -798,21 +811,29 @@ export function App() {
                   type="button"
                   onClick={() => (activeYtVideo ? handleStepYtQueue(1) : handleStepStation(1))}
                   aria-label="Next track"
-                  className="crystal-orb w-8 h-8 rounded-full flex items-center justify-center text-white active:scale-90 cursor-pointer"
+                  style={{
+                    background:
+                      'radial-gradient(circle at 32% 24%, rgba(125,211,252,0.48) 0%, rgba(14,165,233,0.34) 56%, rgba(12,74,110,0.56) 100%)',
+                  }}
+                  className="crystal-orb w-9 h-9 rounded-full flex items-center justify-center text-cyan-100 active:scale-90 cursor-pointer"
                 >
-                  <SkipForward className="w-3.5 h-3.5 fill-white" />
+                  <SkipForward className="w-4 h-4 fill-cyan-100 text-cyan-100 drop-shadow" />
                 </button>
 
-                {/* 4th Corner Orb: Direct Radio+ Shortcut Pure Transparent Crystal Orb */}
+                {/* 4th Corner Orb: Direct Radio+ Shortcut Luminous Crystal Orb */}
                 <button
                   type="button"
                   data-testid="home-radio-shortcut-btn"
                   onClick={() => handleNavigateMode('RADIO')}
                   aria-label="Open Radio+ Hub"
                   title="Open Radio+ & Live Music Audio"
-                  className="crystal-orb w-9 h-9 rounded-full flex items-center justify-center text-white active:scale-90 cursor-pointer"
+                  style={{
+                    background:
+                      'radial-gradient(circle at 32% 24%, rgba(110,231,183,0.50) 0%, rgba(20,184,166,0.36) 56%, rgba(6,78,59,0.56) 100%)',
+                  }}
+                  className="crystal-orb w-10 h-10 rounded-full flex items-center justify-center text-emerald-100 active:scale-90 cursor-pointer"
                 >
-                  <Music2 className="w-4 h-4 text-white drop-shadow" />
+                  <Music2 className="w-4.5 h-4.5 text-emerald-100 drop-shadow" />
                 </button>
               </div>
             ) : (

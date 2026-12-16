@@ -7,6 +7,7 @@ import path from 'path';
 import { Readable } from 'stream';
 import { fileURLToPath } from 'url';
 import { createGithubTvRouter } from './server/githubTvService.ts';
+import { createJioTvRouter } from './server/jioTvService.ts';
 import { createLocalMediaRouter } from './server/localMediaService.ts';
 import { inspectMpegTsBuffer, type SmartRemuxDecision } from './src/utils/mpegtsCodecProbe.ts';
 
@@ -218,7 +219,7 @@ async function fetchYouTubeInnertubeSearch(
   liveOnly = false
 ): Promise<MediaItemPayload[]> {
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 6500);
+  const timer = setTimeout(() => controller.abort(), 4500);
   try {
     const body: Record<string, unknown> = {
       context: {
@@ -260,6 +261,45 @@ async function fetchYouTubeInnertubeSearch(
   }
 }
 
+const YOUTUBE_RESILIENT_SEEDS: Array<{
+  id: string;
+  title: string;
+  channel: string;
+  views: string;
+  publishedAt: string;
+  duration: string;
+  category: string;
+  kind: 'video' | 'music';
+  isLive?: boolean;
+}> = [
+  { id: 'jfKfPfyJRdk', title: 'lofi hip hop radio - beats to relax/study to', channel: 'Lofi Girl', views: 'LIVE', publishedAt: 'Live', duration: 'LIVE', category: 'Music', kind: 'music', isLive: true },
+  { id: '21X5lGlDOfg', title: 'NASA Live: Official Stream of NASA TV & Earth Views', channel: 'NASA', views: 'LIVE', publishedAt: 'Live', duration: 'LIVE', category: 'Science & Space', kind: 'video', isLive: true },
+  { id: 'lxRwEPvL-mQ', title: '4K Tropical Rainforest & Waterfall Nature Relaxation', channel: 'Scenic Relaxation', views: '4.2M views', publishedAt: 'Featured', duration: '1:12:40', category: '4K Cinema', kind: 'video' },
+  { id: 'aqz-KE-bpKQ', title: 'Big Buck Bunny 60fps 4K Blender Open Movie', channel: 'Blender Foundation', views: '18M views', publishedAt: '4K HDR', duration: '10:35', category: '4K Cinema', kind: 'video' },
+  { id: 'LXb3EKWsInQ', title: 'COSTA RICA IN 4K 60fps HDR (Ultra HD)', channel: 'Jacob + Katie Schwarz', views: '98M views', publishedAt: '4K HDR', duration: '5:14', category: 'Travel & Food', kind: 'video' },
+  { id: 'tO01J-M3g0U', title: 'Alps Mountains 4K UHD Aerial Scenic Film', channel: '4K Relaxation Channel', views: '11M views', publishedAt: '4K', duration: '42:18', category: '4K Cinema', kind: 'video' },
+  { id: '5qap5aO4i9A', title: 'Chill Synthwave & Atmospheric Electronic Live Mix', channel: 'Lofi Girl', views: '3.1M views', publishedAt: 'Mix', duration: '58:00', category: 'Music', kind: 'music' },
+  { id: 'eKFTSSKCzWA', title: 'Relaxing Rain & Woodland Creek 4K Ambient Sounds', channel: 'Nature Sounds', views: '27M views', publishedAt: '4K', duration: '3:00:00', category: 'Bhakti & Devotional', kind: 'music' },
+  { id: 'ChOhcHD8fBA', title: 'Tokyo Japan 4K Night City Neon Ambience', channel: 'Tokyo Street View', views: '9.4M views', publishedAt: '4K', duration: '31:22', category: 'Travel & Food', kind: 'video' },
+  { id: 'rUxyKA_-grg', title: 'Chillhop Beats & Instrumental Coffee Shop Session', channel: 'Chillhop Music', views: 'LIVE', publishedAt: 'Live', duration: 'LIVE', category: 'Music', kind: 'music', isLive: true },
+  { id: 'BHACKCNDMW8', title: 'Wilderness Wildlife 4K Ultra HD Documentary Film', channel: '4K Relaxation', views: '24M views', publishedAt: 'Documentary', duration: '2:15:10', category: 'Documentaries', kind: 'video' },
+  { id: 'ysz5S6PUM-U', title: 'High Speed FPV Mountain Flight & AI Cinema Reel', channel: 'Vimeo Staff Picks', views: '1.8M views', publishedAt: 'Recent', duration: '4:12', category: 'AI & Tech', kind: 'video' },
+];
+
+function buildResilientYouTubeFallback(category: string, count = 12): MediaItemPayload[] {
+  const catLower = category.toLowerCase();
+  const sorted = [...YOUTUBE_RESILIENT_SEEDS].sort((a, b) => {
+    const aMatch = a.category.toLowerCase().includes(catLower) || catLower.includes(a.category.toLowerCase()) ? 0 : 1;
+    const bMatch = b.category.toLowerCase().includes(catLower) || catLower.includes(b.category.toLowerCase()) ? 0 : 1;
+    return aMatch - bMatch;
+  });
+  return sorted.slice(0, count).map((item) => ({
+    ...item,
+    category: category || item.category,
+    thumbnail: `https://i.ytimg.com/vi/${item.id}/hqdefault.jpg`,
+  }));
+}
+
 async function fetchLiveYouTubeVideos(
   query: string,
   category: string,
@@ -270,7 +310,7 @@ async function fetchLiveYouTubeVideos(
   if (innertubeItems.length > 0) return innertubeItems;
 
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 8000);
+  const timer = setTimeout(() => controller.abort(), 5000);
   try {
     const sp = liveOnly ? '&sp=EgJAAQ%253D%253D' : '';
     const url = `https://www.youtube.com/results?search_query=${encodeURIComponent(query)}&hl=en&gl=IN${sp}`;
@@ -294,7 +334,9 @@ async function fetchLiveYouTubeVideos(
 
   if (!liveOnly) {
     const musicFallback = await fetchYouTubeMusicSearch(query, category, false);
-    return musicFallback.map((item) => ({ ...item, kind: 'video' }));
+    if (musicFallback.length > 0) {
+      return musicFallback.map((item) => ({ ...item, kind: 'video' }));
+    }
   }
   return [];
 }
@@ -1080,7 +1122,144 @@ async function startServer() {
 
   // Mount desktop preview backend services
   app.use('/api/github-tv', createGithubTvRouter());
+  app.use('/api/jio', createJioTvRouter());
   app.use('/api/local-media', createLocalMediaRouter());
+
+  // Live Sports Scores (ESPNcricinfo RSS) & Breaking India/World Sports News RSS
+  interface LiveSportCard {
+    kind: 'cricket' | 'football' | 'news';
+    league: string;
+    badge: string;
+    teamA?: string;
+    scoreA?: string;
+    teamB?: string;
+    scoreB?: string;
+    headline?: string;
+    note: string;
+  }
+  let sportsCache: { at: number; items: LiveSportCard[] } = { at: 0, items: [] };
+
+  const cleanXmlTag = (raw: string): string =>
+    raw
+      .replace(/^<!\[CDATA\[([\s\S]*?)\]\]>$/i, '$1')
+      .replace(/<[^>]+>/g, ' ')
+      .replace(/&amp;/g, '&')
+      .replace(/&quot;/g, '"')
+      .replace(/&#39;|&apos;/g, "'")
+      .replace(/&lt;/g, '<')
+      .replace(/&gt;/g, '>')
+      .replace(/\s+/g, ' ')
+      .trim();
+
+  const extractRssItems = (xml: string): Array<{ title: string; desc: string; pubDate: string }> => {
+    const out: Array<{ title: string; desc: string; pubDate: string }> = [];
+    const itemMatches = xml.match(/<item\b[\s\S]*?<\/item>/gi) || [];
+    for (const block of itemMatches.slice(0, 12)) {
+      const tM = /<title[^>]*>([\s\S]*?)<\/title>/i.exec(block);
+      const dM = /<description[^>]*>([\s\S]*?)<\/description>/i.exec(block);
+      const pM = /<pubDate[^>]*>([\s\S]*?)<\/pubDate>/i.exec(block);
+      const title = tM ? cleanXmlTag(tM[1]) : '';
+      const desc = dM ? cleanXmlTag(dM[1]) : '';
+      const pubDate = pM ? cleanXmlTag(pM[1]) : '';
+      if (title) out.push({ title, desc, pubDate });
+    }
+    return out;
+  };
+
+  app.get('/api/sports-news/live', async (req, res) => {
+    const forceRefresh = req.query.refresh === '1';
+    if (!forceRefresh && sportsCache.items.length > 0 && Date.now() - sportsCache.at < 180000) {
+      res.json({ ok: true, source: 'live-rss-cache', items: sportsCache.items });
+      return;
+    }
+
+    const fetchTextSafe = async (url: string): Promise<string> => {
+      const ac = new AbortController();
+      const timer = setTimeout(() => ac.abort(), 5000);
+      try {
+        const r = await fetch(url, {
+          signal: ac.signal,
+          headers: { 'User-Agent': BROWSER_UA },
+        });
+        return r.ok ? await r.text() : '';
+      } catch {
+        return '';
+      } finally {
+        clearTimeout(timer);
+      }
+    };
+
+    const [cricXml, bbcSportXml, hinduSportXml] = await Promise.all([
+      fetchTextSafe('https://static.cricinfo.com/rss/livescores.xml'),
+      fetchTextSafe('https://feeds.bbci.co.uk/sport/rss.xml'),
+      fetchTextSafe('https://www.thehindu.com/sport/feeder/default.rss'),
+    ]);
+
+    const items: LiveSportCard[] = [];
+
+    for (const row of extractRssItems(cricXml).slice(0, 6)) {
+      const vsParts = row.title.split(/\s+v(?:s)?\s+/i);
+      const parseSide = (side: string): { team: string; score: string } => {
+        const m = /^(.+?)\s+(\d+\/\d+(?:\s*&\s*\d+\/\d+)?|\d+\s*(?:ov|runs?)?.*)$/i.exec(side.trim());
+        if (m) return { team: m[1].trim(), score: m[2].trim() };
+        return { team: side.trim(), score: 'LIVE' };
+      };
+      if (vsParts.length === 2) {
+        const a = parseSide(vsParts[0]);
+        const b = parseSide(vsParts[1]);
+        items.push({
+          kind: 'cricket',
+          league: 'CRICKET · LIVE SCORE',
+          badge: 'CRICKET',
+          teamA: a.team,
+          scoreA: a.score,
+          teamB: b.team,
+          scoreB: b.score,
+          note: row.desc && row.desc !== row.title ? row.desc : 'ESPNcricinfo Live Match Center',
+        });
+      } else {
+        items.push({
+          kind: 'cricket',
+          league: 'CRICKET · MATCH UPDATE',
+          badge: 'CRICKET',
+          headline: row.title,
+          note: row.desc || 'ESPNcricinfo Live',
+        });
+      }
+    }
+
+    for (const row of extractRssItems(hinduSportXml).slice(0, 5)) {
+      const isFootball = /football|fifa|premier league|isl|champions league|messi|ronaldo|goal/i.test(row.title);
+      items.push({
+        kind: isFootball ? 'football' : 'news',
+        league: isFootball ? 'FOOTBALL · THE HINDU' : 'INDIA SPORTS · THE HINDU',
+        badge: isFootball ? 'FOOTBALL' : 'NEWS',
+        headline: row.title,
+        note: row.desc ? row.desc.slice(0, 120) : 'The Hindu Sport · Live Feed',
+      });
+    }
+
+    for (const row of extractRssItems(bbcSportXml).slice(0, 5)) {
+      const isFootball = /football|premier league|champions league|arsenal|liverpool|man city|united|chelsea|goal/i.test(
+        row.title
+      );
+      items.push({
+        kind: isFootball ? 'football' : 'news',
+        league: isFootball ? 'FOOTBALL · BBC SPORT' : 'WORLD SPORT · BBC',
+        badge: isFootball ? 'FOOTBALL' : 'NEWS',
+        headline: row.title,
+        note: row.desc ? row.desc.slice(0, 120) : 'BBC Sport · Live Headlines',
+      });
+    }
+
+    if (items.length > 0) {
+      sportsCache = { at: Date.now(), items };
+      res.json({ ok: true, source: 'live-rss', items });
+      return;
+    }
+
+    res.json({ ok: false, source: 'offline', items: [] });
+  });
 
   // Safe iframe embed check for verified Message+, S.OTT, S.MUSIC, and YouTube hosts only
   const ALLOWED_EMBED_HOSTS = new Set([
@@ -1227,7 +1406,12 @@ async function startServer() {
         fetchLiveYouTubeVideos(q2, 'For You', 18),
       ]);
       const merged = interleaveUnique([b1, b2], 32);
-      const items = seed > 0 ? shuffleWithSeed(merged, seed + page) : merged;
+      const items =
+        merged.length > 0
+          ? seed > 0
+            ? shuffleWithSeed(merged, seed + page)
+            : merged
+          : buildResilientYouTubeFallback('For You', 12);
       setCached(fallbackKey, items);
       res.json({ personalized: false, page, hasMore: true, items });
       return;
@@ -1264,7 +1448,12 @@ async function startServer() {
 
     const batches = await Promise.all(topicFetchPromises);
     const merged = interleaveUnique(batches, 32);
-    const finalItems = seed > 0 ? shuffleWithSeed(merged, seed + page) : merged;
+    const finalItems =
+      merged.length > 0
+        ? seed > 0
+          ? shuffleWithSeed(merged, seed + page)
+          : merged
+        : buildResilientYouTubeFallback(selectedTopic1 || 'For You', 12);
     setCached(cacheKey, finalItems);
     res.json({ personalized: true, topics: topicList, page, hasMore: true, items: finalItems });
   });
@@ -1299,7 +1488,12 @@ async function startServer() {
         fetchLiveYouTubeVideos(q2, `Live · ${liveTopic}`, 18, true),
       ]);
       const merged = interleaveUnique([b1, b2], 32);
-      const items = seed > 0 ? shuffleWithSeed(merged, seed + page) : merged;
+      const items =
+        merged.length > 0
+          ? seed > 0
+            ? shuffleWithSeed(merged, seed + page)
+            : merged
+          : buildResilientYouTubeFallback(liveTopic, 8);
       setCached(cacheKey, items);
       res.json({ category, liveTopic, page, hasMore: true, items });
       return;
@@ -1321,7 +1515,12 @@ async function startServer() {
       fetchLiveYouTubeVideos(q2, category, 18, Boolean(config.liveOnly)),
     ]);
     const merged = interleaveUnique([b1, b2], 32);
-    const items = seed > 0 ? shuffleWithSeed(merged, seed + page) : merged;
+    const items =
+      merged.length > 0
+        ? seed > 0
+          ? shuffleWithSeed(merged, seed + page)
+          : merged
+        : buildResilientYouTubeFallback(category, 12);
     setCached(cacheKey, items);
     res.json({ category, page, hasMore: true, items });
   });
@@ -4296,6 +4495,7 @@ async function startServer() {
   interface CachedXtreamPortal {
     key: string;
     createdAt: number;
+    vodHydrationPromise?: Promise<void>;
     accountInfo: {
       status: string;
       expDate: string | null;
@@ -4627,7 +4827,7 @@ async function startServer() {
         username
       )}&password=${encodeURIComponent(password)}`;
 
-      const authRes = await fetchXtreamTextClean(candidateApi, 20000, 2 * 1024 * 1024);
+      const authRes = await fetchXtreamTextClean(candidateApi, 11000, 2 * 1024 * 1024);
       if (authRes.ok) {
         const parsed = safeParseXtreamJson(authRes.text) as XtreamAuthPayload | null;
         if (parsed && typeof parsed === 'object') {
@@ -4654,6 +4854,84 @@ async function startServer() {
       if (authRes.status) lastHttpStatus = authRes.status;
     }
 
+    const parseM3uFallbackCatalog = (m3uText: string) => {
+      const lines = m3uText.split(/\r?\n/);
+      const liveFallback: CachedXtreamItem[] = [];
+      const moviesFallback: CachedXtreamItem[] = [];
+      const seriesFallback: CachedXtreamItem[] = [];
+      const liveCatMap = new Map<string, string>();
+      const vodCatMap = new Map<string, string>();
+      const serCatMap = new Map<string, string>();
+      const liveCatOrder: string[] = [];
+      const vodCatOrder: string[] = [];
+      const serCatOrder: string[] = [];
+
+      let curName = '';
+      let curGroup = 'Live TV';
+      let curLogo: string | undefined;
+
+      for (let i = 0; i < lines.length; i++) {
+        const line = lines[i].trim();
+        if (!line) continue;
+        if (line.startsWith('#EXTINF')) {
+          const grpMatch = line.match(/group-title="([^"]*)"/i);
+          const logoMatch = line.match(/tvg-logo="([^"]*)"/i);
+          const commaIdx = line.lastIndexOf(',');
+          curGroup = (grpMatch?.[1] || 'Live TV').trim() || 'Live TV';
+          const logoRaw = logoMatch?.[1]?.trim();
+          curLogo = logoRaw && /^https?:\/\//i.test(logoRaw) ? logoRaw : undefined;
+          curName = (commaIdx >= 0 ? line.slice(commaIdx + 1) : '').trim() || `Channel ${i + 1}`;
+        } else if (/^https?:\/\//i.test(line)) {
+          const isMovie = /\/movie\//i.test(line);
+          const isSeries = /\/series\//i.test(line);
+          const catId = curGroup.toLowerCase().replace(/[^a-z0-9]+/g, '_').slice(0, 40) || 'general';
+          const targetItem: CachedXtreamItem = {
+            id: `xt_m3u_${isMovie ? 'vod' : isSeries ? 'ser' : 'live'}_${i}`,
+            number: (isMovie ? moviesFallback.length : isSeries ? seriesFallback.length : liveFallback.length) + 1,
+            name: curName || `Stream ${i}`,
+            nameLower: (curName || `Stream ${i}`).toLowerCase(),
+            categoryId: catId,
+            category: curGroup,
+            categoryLower: curGroup.toLowerCase(),
+            logoUrl: curLogo,
+            streamUrl: line,
+            mediaKind: isMovie ? 'movie' : isSeries ? 'series' : 'live',
+          };
+          if (isMovie) {
+            if (!vodCatMap.has(catId)) { vodCatMap.set(catId, curGroup); vodCatOrder.push(catId); }
+            moviesFallback.push(targetItem);
+          } else if (isSeries) {
+            if (!serCatMap.has(catId)) { serCatMap.set(catId, curGroup); serCatOrder.push(catId); }
+            seriesFallback.push(targetItem);
+          } else {
+            if (!liveCatMap.has(catId)) { liveCatMap.set(catId, curGroup); liveCatOrder.push(catId); }
+            liveFallback.push(targetItem);
+          }
+          curName = '';
+          curLogo = undefined;
+        }
+      }
+
+      const countCats = (items: CachedXtreamItem[], order: string[], map: Map<string, string>) => {
+        const cMap = new Map<string, number>();
+        for (const it of items) cMap.set(it.categoryId, (cMap.get(it.categoryId) || 0) + 1);
+        return order
+          .filter((id) => (cMap.get(id) || 0) > 0)
+          .map((id) => ({ id, name: map.get(id) || id, count: cMap.get(id) || 0 }));
+      };
+
+      return {
+        live: liveFallback,
+        movies: moviesFallback,
+        series: seriesFallback,
+        categories: {
+          live: countCats(liveFallback, liveCatOrder, liveCatMap),
+          movies: countCats(moviesFallback, vodCatOrder, vodCatMap),
+          series: countCats(seriesFallback, serCatOrder, serCatMap),
+        },
+      };
+    };
+
     // Fallback: Some IPTV providers disable player_api.php but allow /get.php M3U playlist with the same credentials!
     if (!authPayload) {
       const extFallback = format === 'ts' ? 'ts' : 'm3u8';
@@ -4663,85 +4941,15 @@ async function startServer() {
         const m3uUrl = `${candidate}/get.php?username=${encodeURIComponent(
           username
         )}&password=${encodeURIComponent(password)}&type=m3u_plus&output=${extFallback}`;
-        const m3uRes = await fetchXtreamTextClean(m3uUrl, 22000, 35 * 1024 * 1024);
+        const m3uRes = await fetchXtreamTextClean(m3uUrl, 16000, 35 * 1024 * 1024);
         if (m3uRes.ok && /#EXTINF:/i.test(m3uRes.text)) {
-          const lines = m3uRes.text.split(/\r?\n/);
-          const liveFallback: CachedXtreamItem[] = [];
-          const moviesFallback: CachedXtreamItem[] = [];
-          const seriesFallback: CachedXtreamItem[] = [];
-          const liveCatMap = new Map<string, string>();
-          const vodCatMap = new Map<string, string>();
-          const serCatMap = new Map<string, string>();
-          const liveCatOrder: string[] = [];
-          const vodCatOrder: string[] = [];
-          const serCatOrder: string[] = [];
-
-          let curName = '';
-          let curGroup = 'Live TV';
-          let curLogo: string | undefined;
-
-          for (let i = 0; i < lines.length; i++) {
-            const line = lines[i].trim();
-            if (!line) continue;
-            if (line.startsWith('#EXTINF')) {
-              const grpMatch = line.match(/group-title="([^"]*)"/i);
-              const logoMatch = line.match(/tvg-logo="([^"]*)"/i);
-              const commaIdx = line.lastIndexOf(',');
-              curGroup = (grpMatch?.[1] || 'Live TV').trim() || 'Live TV';
-              const logoRaw = logoMatch?.[1]?.trim();
-              curLogo = logoRaw && /^https?:\/\//i.test(logoRaw) ? logoRaw : undefined;
-              curName = (commaIdx >= 0 ? line.slice(commaIdx + 1) : '').trim() || `Channel ${i + 1}`;
-            } else if (/^https?:\/\//i.test(line)) {
-              const isMovie = /\/movie\//i.test(line);
-              const isSeries = /\/series\//i.test(line);
-              const catId = curGroup.toLowerCase().replace(/[^a-z0-9]+/g, '_').slice(0, 40) || 'general';
-              const targetItem: CachedXtreamItem = {
-                id: `xt_m3u_${isMovie ? 'vod' : isSeries ? 'ser' : 'live'}_${i}`,
-                number: (isMovie ? moviesFallback.length : isSeries ? seriesFallback.length : liveFallback.length) + 1,
-                name: curName || `Stream ${i}`,
-                nameLower: (curName || `Stream ${i}`).toLowerCase(),
-                categoryId: catId,
-                category: curGroup,
-                categoryLower: curGroup.toLowerCase(),
-                logoUrl: curLogo,
-                streamUrl: line,
-                mediaKind: isMovie ? 'movie' : isSeries ? 'series' : 'live',
-              };
-              if (isMovie) {
-                if (!vodCatMap.has(catId)) { vodCatMap.set(catId, curGroup); vodCatOrder.push(catId); }
-                moviesFallback.push(targetItem);
-              } else if (isSeries) {
-                if (!serCatMap.has(catId)) { serCatMap.set(catId, curGroup); serCatOrder.push(catId); }
-                seriesFallback.push(targetItem);
-              } else {
-                if (!liveCatMap.has(catId)) { liveCatMap.set(catId, curGroup); liveCatOrder.push(catId); }
-                liveFallback.push(targetItem);
-              }
-              curName = '';
-              curLogo = undefined;
-            }
-          }
-
-          if (liveFallback.length + moviesFallback.length + seriesFallback.length > 0) {
-            const countCats = (items: CachedXtreamItem[], order: string[], map: Map<string, string>) => {
-              const cMap = new Map<string, number>();
-              for (const it of items) cMap.set(it.categoryId, (cMap.get(it.categoryId) || 0) + 1);
-              return order
-                .filter((id) => (cMap.get(id) || 0) > 0)
-                .map((id) => ({ id, name: map.get(id) || id, count: cMap.get(id) || 0 }));
-            };
+          const parsedM3u = parseM3uFallbackCatalog(m3uRes.text);
+          if (parsedM3u.live.length + parsedM3u.movies.length + parsedM3u.series.length > 0) {
             const portal: CachedXtreamPortal = {
               key: catalogKey,
               createdAt: Date.now(),
               accountInfo: { status: 'Active', expDate: null, maxConnections: null, activeCons: null },
-              live: liveFallback,
-              movies: moviesFallback,
-              series: seriesFallback,
-              categories: {
-                live: countCats(liveFallback, liveCatOrder, liveCatMap),
-                movies: countCats(moviesFallback, vodCatOrder, vodCatMap),
-                series: countCats(seriesFallback, serCatOrder, serCatMap),
-              },
+              ...parsedM3u,
             };
             if (xtreamCatalogCache.size >= MAX_CACHED_XTREAM_PORTALS) {
               const oldestKey = xtreamCatalogCache.keys().next().value;
@@ -4783,27 +4991,13 @@ async function startServer() {
 
     const fetchXtreamJson = async (
       url: string,
-      timeoutMs = 45000,
+      timeoutMs = 30000,
       maxBytes = 140 * 1024 * 1024
     ): Promise<unknown> => {
       const res = await fetchXtreamTextClean(url, timeoutMs, maxBytes, winningUa);
       if (!res.ok) return null;
       return safeParseXtreamJson(res.text);
     };
-
-    // Fetch ALL Live, ALL Movies (VOD, 66K+ / 30MB+), and ALL Series (18K+) in parallel with generous 140MB caps!
-    const [liveCatsRaw, vodCatsRaw, seriesCatsRaw, liveRaw, vodRaw, seriesRaw] = await Promise.all([
-      fetchXtreamJson(`${baseApi}&action=get_live_categories`, 22000, 8 * 1024 * 1024),
-      fetchXtreamJson(`${baseApi}&action=get_vod_categories`, 22000, 8 * 1024 * 1024),
-      fetchXtreamJson(`${baseApi}&action=get_series_categories`, 22000, 8 * 1024 * 1024),
-      fetchXtreamJson(`${baseApi}&action=get_live_streams`, 50000, 140 * 1024 * 1024),
-      fetchXtreamJson(`${baseApi}&action=get_vod_streams`, 50000, 140 * 1024 * 1024),
-      fetchXtreamJson(`${baseApi}&action=get_series`, 50000, 140 * 1024 * 1024),
-    ]);
-
-    const liveCatMeta = buildCategoryList(liveCatsRaw);
-    const vodCatMeta = buildCategoryList(vodCatsRaw);
-    const seriesCatMeta = buildCategoryList(seriesCatsRaw);
 
     const ext = format === 'ts' ? 'ts' : 'm3u8';
     const uEnc = encodeURIComponent(username);
@@ -4816,105 +5010,6 @@ async function startServer() {
       const s = typeof val === 'string' ? val.trim().toLowerCase() : '';
       return /^[a-z0-9]{2,5}$/.test(s) ? s : fallback;
     };
-
-    const prioritizeLiveItems = (rawItems: Array<Record<string, unknown>>) => {
-      const priorityRegex =
-        /\b(in|ind|india|hindi|desi|bollywood|star|sony|zee|colors|aaj|abp|ndtv|sports|cricket|willow|ten|dd|dangal|bhojpuri|punjabi|marathi|tamil|telugu|bengali|gujarati|pak|urdu|hum|ary|geo|uk|usa|english|4k|uhd|fhd)\b/i;
-      const prioritized: Array<Record<string, unknown>> = [];
-      const rest: Array<Record<string, unknown>> = [];
-      for (const item of rawItems) {
-        const catId = item?.category_id != null ? String(item.category_id) : '';
-        const catName = liveCatMeta.map.get(catId) || '';
-        const label = `${String(item?.name || '')} ${catName}`;
-        if (priorityRegex.test(label)) prioritized.push(item);
-        else rest.push(item);
-      }
-      // ZERO CHOPPING: keep 100% of every single live channel!
-      return [...prioritized, ...rest];
-    };
-
-    const live: CachedXtreamItem[] = Array.isArray(liveRaw)
-      ? prioritizeLiveItems(liveRaw as Array<Record<string, unknown>>).map((item, idx) => {
-          const streamId = String(item?.stream_id ?? idx + 1).replace(/[^a-zA-Z0-9_-]/g, '');
-          const catId = item?.category_id != null ? String(item.category_id) : '0';
-          const catName = liveCatMeta.map.get(catId) || 'Live TV';
-          const name = String(item?.name || `Live Channel ${idx + 1}`).trim();
-          return {
-            id: `xt_live_${streamId}`,
-            number: Number(item?.num) || idx + 1,
-            name,
-            nameLower: name.toLowerCase(),
-            categoryId: catId,
-            category: catName,
-            categoryLower: catName.toLowerCase(),
-            logoUrl: safeLogo(item?.stream_icon),
-            streamUrl: `${normalizedServer}/live/${uEnc}/${pEnc}/${streamId}.${ext}`,
-            fallbackUrl:
-              ext === 'ts'
-                ? `${normalizedServer}/live/${uEnc}/${pEnc}/${streamId}.m3u8`
-                : `${normalizedServer}/live/${uEnc}/${pEnc}/${streamId}.ts`,
-            mediaKind: 'live' as const,
-          };
-        })
-      : [];
-
-    // ZERO CHOPPING: keep 100% of every single movie (66,921+)!
-    const movies: CachedXtreamItem[] = Array.isArray(vodRaw)
-      ? (vodRaw as Array<Record<string, unknown>>).map((item, idx) => {
-          const streamId = String(item?.stream_id ?? idx + 1).replace(/[^a-zA-Z0-9_-]/g, '');
-          const catId = item?.category_id != null ? String(item.category_id) : '0';
-          const catName = vodCatMeta.map.get(catId) || 'Movies';
-          const container = safeExt(item?.container_extension, 'mp4');
-          const name = String(item?.name || `Movie ${idx + 1}`).trim();
-          const rating =
-            item?.rating != null && String(item.rating).trim() !== '' && String(item.rating) !== '0'
-              ? String(item.rating).trim().slice(0, 6)
-              : undefined;
-          return {
-            id: `xt_vod_${streamId}`,
-            number: idx + 1,
-            name,
-            nameLower: name.toLowerCase(),
-            categoryId: catId,
-            category: catName,
-            categoryLower: catName.toLowerCase(),
-            logoUrl: safeLogo(item?.stream_icon),
-            streamUrl: `${normalizedServer}/movie/${uEnc}/${pEnc}/${streamId}.${container}`,
-            fallbackUrl: `${normalizedServer}/movie/${uEnc}/${pEnc}/${streamId}.mp4`,
-            rating,
-            container,
-            mediaKind: 'movie' as const,
-          };
-        })
-      : [];
-
-    // ZERO CHOPPING: keep 100% of every single web series (18,242+)!
-    const series: CachedXtreamItem[] = Array.isArray(seriesRaw)
-      ? (seriesRaw as Array<Record<string, unknown>>).map((item, idx) => {
-          const seriesId = String(item?.series_id ?? idx + 1).replace(/[^a-zA-Z0-9_-]/g, '');
-          const catId = item?.category_id != null ? String(item.category_id) : '0';
-          const catName = seriesCatMeta.map.get(catId) || 'Series';
-          const name = String(item?.name || `Series ${idx + 1}`).trim();
-          const rating =
-            item?.rating != null && String(item.rating).trim() !== '' && String(item.rating) !== '0'
-              ? String(item.rating).trim().slice(0, 6)
-              : undefined;
-          return {
-            id: `xt_ser_${seriesId}`,
-            seriesId,
-            number: idx + 1,
-            name,
-            nameLower: name.toLowerCase(),
-            categoryId: catId,
-            category: catName,
-            categoryLower: catName.toLowerCase(),
-            logoUrl: safeLogo(item?.cover),
-            streamUrl: `${normalizedServer}/series/${uEnc}/${pEnc}/${seriesId}.${ext}`,
-            rating,
-            mediaKind: 'series' as const,
-          };
-        })
-      : [];
 
     const summarizeCategories = (
       items: CachedXtreamItem[],
@@ -4943,6 +5038,61 @@ async function startServer() {
       return ordered;
     };
 
+    const prioritizeLiveItems = (rawItems: Array<Record<string, unknown>>, liveCatMeta: { map: Map<string, string> }) => {
+      const priorityRegex =
+        /\b(in|ind|india|hindi|desi|bollywood|star|sony|zee|colors|aaj|abp|ndtv|sports|cricket|willow|ten|dd|dangal|bhojpuri|punjabi|marathi|tamil|telugu|bengali|gujarati|pak|urdu|hum|ary|geo|uk|usa|english|4k|uhd|fhd)\b/i;
+      const prioritized: Array<Record<string, unknown>> = [];
+      const rest: Array<Record<string, unknown>> = [];
+      for (const item of rawItems) {
+        const catId = item?.category_id != null ? String(item.category_id) : '';
+        const catName = liveCatMeta.map.get(catId) || '';
+        const label = `${String(item?.name || '')} ${catName}`;
+        if (priorityRegex.test(label)) prioritized.push(item);
+        else rest.push(item);
+      }
+      return [...prioritized, ...rest];
+    };
+
+    // Start VOD & Series fetch in parallel right away, while awaiting ONLY Live TV + categories cleanly (<13s)
+    // so massive 66K+ movie portals NEVER cause a 504 gateway timeout during Xtream login!
+    const vodAndSeriesPromise = Promise.all([
+      fetchXtreamJson(`${baseApi}&action=get_vod_categories`, 18000, 8 * 1024 * 1024),
+      fetchXtreamJson(`${baseApi}&action=get_series_categories`, 18000, 8 * 1024 * 1024),
+      fetchXtreamJson(`${baseApi}&action=get_vod_streams`, 45000, 140 * 1024 * 1024),
+      fetchXtreamJson(`${baseApi}&action=get_series`, 45000, 140 * 1024 * 1024),
+    ]);
+
+    const [liveCatsRaw, liveRaw] = await Promise.all([
+      fetchXtreamJson(`${baseApi}&action=get_live_categories`, 10000, 8 * 1024 * 1024),
+      fetchXtreamJson(`${baseApi}&action=get_live_streams`, 13000, 80 * 1024 * 1024),
+    ]);
+
+    const liveCatMeta = buildCategoryList(liveCatsRaw);
+    let live: CachedXtreamItem[] = Array.isArray(liveRaw)
+      ? prioritizeLiveItems(liveRaw as Array<Record<string, unknown>>, liveCatMeta).map((item, idx) => {
+          const streamId = String(item?.stream_id ?? idx + 1).replace(/[^a-zA-Z0-9_-]/g, '');
+          const catId = item?.category_id != null ? String(item.category_id) : '0';
+          const catName = liveCatMeta.map.get(catId) || 'Live TV';
+          const name = String(item?.name || `Live Channel ${idx + 1}`).trim();
+          return {
+            id: `xt_live_${streamId}`,
+            number: Number(item?.num) || idx + 1,
+            name,
+            nameLower: name.toLowerCase(),
+            categoryId: catId,
+            category: catName,
+            categoryLower: catName.toLowerCase(),
+            logoUrl: safeLogo(item?.stream_icon),
+            streamUrl: `${normalizedServer}/live/${uEnc}/${pEnc}/${streamId}.${ext}`,
+            fallbackUrl:
+              ext === 'ts'
+                ? `${normalizedServer}/live/${uEnc}/${pEnc}/${streamId}.m3u8`
+                : `${normalizedServer}/live/${uEnc}/${pEnc}/${streamId}.ts`,
+            mediaKind: 'live' as const,
+          };
+        })
+      : [];
+
     const portal: CachedXtreamPortal = {
       key: catalogKey,
       createdAt: Date.now(),
@@ -4953,14 +5103,110 @@ async function startServer() {
         activeCons: authPayload.user_info?.active_cons || null,
       },
       live,
-      movies,
-      series,
+      movies: [],
+      series: [],
       categories: {
         live: summarizeCategories(live, liveCatMeta),
-        movies: summarizeCategories(movies, vodCatMeta),
-        series: summarizeCategories(series, seriesCatMeta),
+        movies: [],
+        series: [],
       },
     };
+
+    const hydrateVodAndSeries = vodAndSeriesPromise
+      .then(([vodCatsRaw, seriesCatsRaw, vodRaw, seriesRaw]) => {
+        const vodCatMeta = buildCategoryList(vodCatsRaw);
+        const seriesCatMeta = buildCategoryList(seriesCatsRaw);
+
+        const movies: CachedXtreamItem[] = Array.isArray(vodRaw)
+          ? (vodRaw as Array<Record<string, unknown>>).map((item, idx) => {
+              const streamId = String(item?.stream_id ?? idx + 1).replace(/[^a-zA-Z0-9_-]/g, '');
+              const catId = item?.category_id != null ? String(item.category_id) : '0';
+              const catName = vodCatMeta.map.get(catId) || 'Movies';
+              const container = safeExt(item?.container_extension, 'mp4');
+              const name = String(item?.name || `Movie ${idx + 1}`).trim();
+              const rating =
+                item?.rating != null && String(item.rating).trim() !== '' && String(item.rating) !== '0'
+                  ? String(item.rating).trim().slice(0, 6)
+                  : undefined;
+              return {
+                id: `xt_vod_${streamId}`,
+                number: idx + 1,
+                name,
+                nameLower: name.toLowerCase(),
+                categoryId: catId,
+                category: catName,
+                categoryLower: catName.toLowerCase(),
+                logoUrl: safeLogo(item?.stream_icon),
+                streamUrl: `${normalizedServer}/movie/${uEnc}/${pEnc}/${streamId}.${container}`,
+                fallbackUrl: `${normalizedServer}/movie/${uEnc}/${pEnc}/${streamId}.mp4`,
+                rating,
+                container,
+                mediaKind: 'movie' as const,
+              };
+            })
+          : [];
+
+        const series: CachedXtreamItem[] = Array.isArray(seriesRaw)
+          ? (seriesRaw as Array<Record<string, unknown>>).map((item, idx) => {
+              const seriesId = String(item?.series_id ?? idx + 1).replace(/[^a-zA-Z0-9_-]/g, '');
+              const catId = item?.category_id != null ? String(item.category_id) : '0';
+              const catName = seriesCatMeta.map.get(catId) || 'Series';
+              const name = String(item?.name || `Series ${idx + 1}`).trim();
+              const rating =
+                item?.rating != null && String(item.rating).trim() !== '' && String(item.rating) !== '0'
+                  ? String(item.rating).trim().slice(0, 6)
+                  : undefined;
+              return {
+                id: `xt_ser_${seriesId}`,
+                seriesId,
+                number: idx + 1,
+                name,
+                nameLower: name.toLowerCase(),
+                categoryId: catId,
+                category: catName,
+                categoryLower: catName.toLowerCase(),
+                logoUrl: safeLogo(item?.cover),
+                streamUrl: `${normalizedServer}/series/${uEnc}/${pEnc}/${seriesId}.${ext}`,
+                rating,
+                mediaKind: 'series' as const,
+              };
+            })
+          : [];
+
+        portal.movies = movies;
+        portal.series = series;
+        portal.categories.movies = summarizeCategories(movies, vodCatMeta);
+        portal.categories.series = summarizeCategories(series, seriesCatMeta);
+        portal.vodHydrationPromise = undefined;
+      })
+      .catch(() => {
+        portal.vodHydrationPromise = undefined;
+      });
+
+    portal.vodHydrationPromise = hydrateVodAndSeries;
+
+    // Wait up to 8s for VOD + Series to finish together; if huge 100MB library takes longer, return Live TV immediately while finishing in background!
+    await Promise.race([
+      hydrateVodAndSeries,
+      new Promise<void>((resolve) => setTimeout(resolve, 8000)),
+    ]);
+
+    // If get_live_streams returned 0 items AND VOD/Series also came back empty, try /get.php M3U before giving up
+    if (portal.live.length === 0 && portal.movies.length === 0 && portal.series.length === 0) {
+      const m3uUrl = `${normalizedServer}/get.php?username=${uEnc}&password=${pEnc}&type=m3u_plus&output=${ext}`;
+      const m3uRes = await fetchXtreamTextClean(m3uUrl, 12000, 35 * 1024 * 1024, winningUa);
+      if (m3uRes.ok && /#EXTINF:/i.test(m3uRes.text)) {
+        const parsedM3u = parseM3uFallbackCatalog(m3uRes.text);
+        if (parsedM3u.live.length > 0) portal.live = parsedM3u.live;
+        if (parsedM3u.movies.length > 0) portal.movies = parsedM3u.movies;
+        if (parsedM3u.series.length > 0) portal.series = parsedM3u.series;
+        portal.categories = {
+          live: parsedM3u.categories.live.length > 0 ? parsedM3u.categories.live : portal.categories.live,
+          movies: parsedM3u.categories.movies.length > 0 ? parsedM3u.categories.movies : portal.categories.movies,
+          series: parsedM3u.categories.series.length > 0 ? parsedM3u.categories.series : portal.categories.series,
+        };
+      }
+    }
 
     if (xtreamCatalogCache.size >= MAX_CACHED_XTREAM_PORTALS) {
       const oldestKey = xtreamCatalogCache.keys().next().value;
@@ -5168,6 +5414,13 @@ async function startServer() {
         return;
       }
       portal = rebuilt.portal;
+    }
+
+    if ((section === 'movie' || section === 'series') && portal.vodHydrationPromise) {
+      await Promise.race([
+        portal.vodHydrationPromise,
+        new Promise<void>((resolve) => setTimeout(resolve, 6500)),
+      ]);
     }
 
     const pool =

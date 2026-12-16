@@ -41,17 +41,18 @@
   position: relative;
   overflow: hidden;
   background: linear-gradient(
-    180deg,
-    rgba(255, 255, 255, 0.22) 0%,
-    rgba(0, 0, 0, 0.14) 50%,
-    rgba(0, 0, 0, 0.40) 100%
+    165deg,
+    rgba(255, 255, 255, 0.24) 0%,
+    rgba(139, 92, 246, 0.14) 36%,
+    rgba(14, 165, 233, 0.12) 68%,
+    rgba(15, 23, 42, 0.36) 100%
   );
-  backdrop-filter: blur(calc(10px + var(--alpha-glass-opacity, 0.35) * 16px)) saturate(175%) brightness(1.04);
-  -webkit-backdrop-filter: blur(calc(10px + var(--alpha-glass-opacity, 0.35) * 16px)) saturate(175%) brightness(1.04);
-  border: 1.8px solid rgba(255, 255, 255, 0.96);
+  backdrop-filter: blur(calc(10px + var(--alpha-glass-opacity, 0.35) * 16px)) saturate(190%) brightness(1.06);
+  -webkit-backdrop-filter: blur(calc(10px + var(--alpha-glass-opacity, 0.35) * 16px)) saturate(190%) brightness(1.06);
+  border: 1.8px solid rgba(255, 255, 255, 0.94);
   box-shadow:
     0 14px 32px -10px rgba(0, 0, 0, 0.56),
-    0 0 16px -3px rgba(255, 255, 255, 0.30),
+    0 0 18px -3px rgba(125, 211, 252, 0.36),
     inset 0 2px 3px rgba(255, 255, 255, 0.98),
     inset 1px 0 2px rgba(255, 255, 255, 0.45),
     inset -1px 0 2px rgba(255, 255, 255, 0.35),
@@ -314,17 +315,18 @@
   position: relative;
   overflow: hidden;
   background: linear-gradient(
-    180deg,
-    rgba(255, 255, 255, 0.22) 0%,
-    rgba(0, 0, 0, 0.14) 50%,
-    rgba(0, 0, 0, 0.38) 100%
+    165deg,
+    rgba(255, 255, 255, 0.26) 0%,
+    rgba(192, 132, 252, 0.20) 38%,
+    rgba(14, 165, 233, 0.18) 72%,
+    rgba(15, 23, 42, 0.36) 100%
   );
-  backdrop-filter: blur(12px) saturate(175%);
-  -webkit-backdrop-filter: blur(12px) saturate(175%);
+  backdrop-filter: blur(12px) saturate(190%);
+  -webkit-backdrop-filter: blur(12px) saturate(190%);
   border: 1.8px solid rgba(255, 255, 255, 0.96);
   box-shadow:
     0 10px 24px -6px rgba(0, 0, 0, 0.56),
-    0 0 14px -2px rgba(255, 255, 255, 0.32),
+    0 0 16px -2px rgba(168, 85, 247, 0.42),
     inset 0 2px 3px rgba(255, 255, 255, 0.98),
     inset 0 -2px 5px rgba(255, 255, 255, 0.42);
   transition: transform 150ms cubic-bezier(0.22, 1, 0.36, 1), background 160ms ease, box-shadow 160ms ease;
@@ -393,18 +395,19 @@
   position: relative;
   overflow: hidden;
   background: linear-gradient(
-    180deg,
-    rgba(255, 255, 255, 0.20) 0%,
-    rgba(0, 0, 0, 0.14) 48%,
-    rgba(0, 0, 0, 0.40) 100%
+    165deg,
+    rgba(255, 255, 255, 0.24) 0%,
+    rgba(168, 85, 247, 0.18) 40%,
+    rgba(14, 165, 233, 0.18) 72%,
+    rgba(15, 23, 42, 0.38) 100%
   );
-  backdrop-filter: blur(12px) saturate(175%);
-  -webkit-backdrop-filter: blur(12px) saturate(175%);
+  backdrop-filter: blur(12px) saturate(190%);
+  -webkit-backdrop-filter: blur(12px) saturate(190%);
   border: 1.8px solid rgba(255, 255, 255, 0.96);
   text-shadow: 0 1.5px 6px rgba(0, 0, 0, 0.85);
   box-shadow:
     0 10px 24px -6px rgba(0, 0, 0, 0.58),
-    0 0 14px -2px rgba(255, 255, 255, 0.30),
+    0 0 16px -2px rgba(56, 189, 248, 0.38),
     inset 0 2px 3px rgba(255, 255, 255, 0.98),
     inset 0 -2px 6px rgba(255, 255, 255, 0.40);
   transition: transform 150ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 180ms ease, background 180ms ease, border-color 180ms ease, filter 160ms ease;
@@ -483,18 +486,18 @@
   position: relative;
   overflow: hidden;
   background: linear-gradient(
-    180deg,
-    rgba(255, 255, 255, 0.34) 0%,
-    rgba(255, 255, 255, 0.08) 48%,
-    rgba(0, 0, 0, 0.26) 100%
+    165deg,
+    rgba(251, 191, 36, 0.36) 0%,
+    rgba(244, 63, 94, 0.26) 48%,
+    rgba(88, 28, 135, 0.42) 100%
   ) !important;
-  backdrop-filter: blur(12px) saturate(185%);
-  -webkit-backdrop-filter: blur(12px) saturate(185%);
-  border: 2px solid rgba(255, 255, 255, 1) !important;
+  backdrop-filter: blur(12px) saturate(200%);
+  -webkit-backdrop-filter: blur(12px) saturate(200%);
+  border: 2px solid rgba(254, 240, 138, 0.98) !important;
   text-shadow: 0 1.5px 6px rgba(0, 0, 0, 0.85);
   box-shadow:
     0 12px 26px -6px rgba(0, 0, 0, 0.60),
-    0 0 24px -2px rgba(255, 255, 255, 0.72),
+    0 0 24px -2px rgba(251, 191, 36, 0.72),
     inset 0 2px 3px rgba(255, 255, 255, 1),
     inset 0 -2.5px 6px rgba(255, 255, 255, 0.54) !important;
 }
@@ -649,41 +652,81 @@
 .menu-glass-shell {
   position: relative;
   background: linear-gradient(
-    165deg,
-    rgba(255, 255, 255, calc(0.14 + var(--alpha-glass-opacity, 0.35) * 0.14)) 0%,
-    rgba(255, 255, 255, calc(0.04 + var(--alpha-glass-opacity, 0.35) * 0.08)) 48%,
-    rgba(0, 0, 0, calc(0.32 + var(--alpha-glass-opacity, 0.35) * 0.30)) 100%
+    155deg,
+    rgba(168, 85, 247, calc(0.18 + var(--alpha-glass-opacity, 0.35) * 0.14)) 0%,
+    rgba(56, 189, 248, calc(0.11 + var(--alpha-glass-opacity, 0.35) * 0.08)) 46%,
+    rgba(15, 23, 42, calc(0.36 + var(--alpha-glass-opacity, 0.35) * 0.28)) 100%
   ) !important;
-  backdrop-filter: blur(calc(16px + var(--alpha-glass-opacity, 0.35) * 26px)) saturate(175%) brightness(1.04);
-  -webkit-backdrop-filter: blur(calc(16px + var(--alpha-glass-opacity, 0.35) * 26px)) saturate(175%) brightness(1.04);
+  backdrop-filter: blur(calc(16px + var(--alpha-glass-opacity, 0.35) * 26px)) saturate(195%) brightness(1.05);
+  -webkit-backdrop-filter: blur(calc(16px + var(--alpha-glass-opacity, 0.35) * 26px)) saturate(195%) brightness(1.05);
   border: 1.6px solid rgba(255, 255, 255, 0.88) !important;
   box-shadow:
     0 32px 76px -14px rgba(0, 0, 0, 0.62),
-    0 0 28px -6px rgba(255, 255, 255, 0.24),
+    0 0 34px -6px rgba(168, 85, 247, 0.34),
     inset 0 2px 2.5px rgba(255, 255, 255, 0.96),
     inset 0 -3px 8px rgba(255, 255, 255, 0.22);
 }
 
-.menu-coral-pill,
-.menu-blue-pill,
+.menu-coral-pill {
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(
+    165deg,
+    rgba(244, 63, 94, 0.28) 0%,
+    rgba(251, 146, 60, 0.18) 52%,
+    rgba(136, 19, 55, 0.42) 100%
+  );
+  backdrop-filter: blur(12px) saturate(190%);
+  -webkit-backdrop-filter: blur(12px) saturate(190%);
+  border: 1.8px solid rgba(253, 186, 116, 0.92);
+  text-shadow: 0 1.5px 6px rgba(0, 0, 0, 0.85);
+  box-shadow:
+    0 10px 24px -6px rgba(0, 0, 0, 0.56),
+    0 0 16px -2px rgba(244, 63, 94, 0.36),
+    inset 0 2px 3px rgba(255, 255, 255, 0.96),
+    inset 0 -2px 6px rgba(255, 255, 255, 0.36);
+  transition: transform 150ms cubic-bezier(0.22, 1, 0.36, 1), background 160ms ease, box-shadow 160ms ease, border-color 160ms ease;
+}
+
+.menu-blue-pill {
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(
+    165deg,
+    rgba(56, 189, 248, 0.34) 0%,
+    rgba(59, 130, 246, 0.22) 52%,
+    rgba(30, 58, 138, 0.44) 100%
+  );
+  backdrop-filter: blur(12px) saturate(190%);
+  -webkit-backdrop-filter: blur(12px) saturate(190%);
+  border: 1.8px solid rgba(125, 211, 252, 0.92);
+  text-shadow: 0 1.5px 6px rgba(0, 0, 0, 0.85);
+  box-shadow:
+    0 10px 24px -6px rgba(0, 0, 0, 0.56),
+    0 0 16px -2px rgba(56, 189, 248, 0.40),
+    inset 0 2px 3px rgba(255, 255, 255, 0.96),
+    inset 0 -2px 6px rgba(255, 255, 255, 0.36);
+  transition: transform 150ms cubic-bezier(0.22, 1, 0.36, 1), background 160ms ease, box-shadow 160ms ease, border-color 160ms ease;
+}
+
 .menu-teal-pill {
   position: relative;
   overflow: hidden;
   background: linear-gradient(
-    180deg,
-    rgba(255, 255, 255, 0.20) 0%,
-    rgba(0, 0, 0, 0.14) 48%,
-    rgba(0, 0, 0, 0.40) 100%
+    165deg,
+    rgba(45, 212, 191, 0.34) 0%,
+    rgba(16, 185, 129, 0.22) 52%,
+    rgba(6, 78, 59, 0.44) 100%
   );
-  backdrop-filter: blur(12px) saturate(175%);
-  -webkit-backdrop-filter: blur(12px) saturate(175%);
-  border: 1.8px solid rgba(255, 255, 255, 0.96);
+  backdrop-filter: blur(12px) saturate(190%);
+  -webkit-backdrop-filter: blur(12px) saturate(190%);
+  border: 1.8px solid rgba(110, 231, 183, 0.92);
   text-shadow: 0 1.5px 6px rgba(0, 0, 0, 0.85);
   box-shadow:
     0 10px 24px -6px rgba(0, 0, 0, 0.56),
-    0 0 14px -2px rgba(255, 255, 255, 0.28),
-    inset 0 2px 3px rgba(255, 255, 255, 0.98),
-    inset 0 -2px 6px rgba(255, 255, 255, 0.40);
+    0 0 16px -2px rgba(20, 184, 166, 0.40),
+    inset 0 2px 3px rgba(255, 255, 255, 0.96),
+    inset 0 -2px 6px rgba(255, 255, 255, 0.36);
   transition: transform 150ms cubic-bezier(0.22, 1, 0.36, 1), background 160ms ease, box-shadow 160ms ease, border-color 160ms ease;
 }
 
@@ -701,8 +744,8 @@
   z-index: 1;
   background: linear-gradient(
     180deg,
-    rgba(255, 255, 255, 0.84) 0%,
-    rgba(255, 255, 255, 0.34) 55%,
+    rgba(255, 255, 255, 0.78) 0%,
+    rgba(255, 255, 255, 0.30) 55%,
     rgba(255, 255, 255, 0.02) 100%
   );
 }
@@ -732,32 +775,104 @@
 .menu-blue-pill:hover,
 .menu-teal-pill:hover {
   transform: translateY(-1px);
-  background: linear-gradient(
-    180deg,
-    rgba(255, 255, 255, 0.30) 0%,
-    rgba(255, 255, 255, 0.06) 48%,
-    rgba(0, 0, 0, 0.28) 100%
-  );
+  filter: brightness(1.12);
   border-color: rgba(255, 255, 255, 1);
   box-shadow:
     0 12px 26px -6px rgba(0, 0, 0, 0.62),
-    0 0 20px -2px rgba(255, 255, 255, 0.54),
+    0 0 22px -2px rgba(255, 255, 255, 0.56),
     inset 0 2px 3px rgba(255, 255, 255, 1);
 }
 
 .menu-coral-pill-active {
   background: linear-gradient(
-    180deg,
-    rgba(255, 255, 255, 0.34) 0%,
-    rgba(255, 255, 255, 0.08) 48%,
-    rgba(0, 0, 0, 0.26) 100%
-  );
-  border-color: rgba(255, 255, 255, 1);
+    165deg,
+    rgba(251, 191, 36, 0.42) 0%,
+    rgba(244, 63, 94, 0.34) 50%,
+    rgba(88, 28, 135, 0.52) 100%
+  ) !important;
+  border-color: rgba(254, 240, 138, 1) !important;
   box-shadow:
-    0 0 24px -2px rgba(255, 255, 255, 0.68),
+    0 0 24px -2px rgba(251, 191, 36, 0.72),
     0 10px 24px -6px rgba(0, 0, 0, 0.60),
     inset 0 2px 3px rgba(255, 255, 255, 1),
     inset 0 -2px 6px rgba(255, 255, 255, 0.50);
+}
+
+/* Square-Rounded Crystal Glass Polish inside Menu & Settings Drawer */
+[data-testid="crystal-settings-drawer"] .menu-coral-pill,
+[data-testid="crystal-settings-drawer"] .menu-blue-pill,
+[data-testid="crystal-settings-drawer"] .menu-teal-pill,
+[data-testid="crystal-settings-drawer"] .crystal-3d-pill,
+[data-testid="crystal-settings-drawer"] .crystal-3d-input,
+[data-testid="crystal-settings-drawer"] .menu-square-pill {
+  border-radius: 10px !important;
+  border: 1.5px solid rgba(255, 255, 255, 0.88);
+  backdrop-filter: blur(16px) saturate(195%) brightness(1.04);
+  -webkit-backdrop-filter: blur(16px) saturate(195%) brightness(1.04);
+  box-shadow:
+    0 10px 22px -8px rgba(0, 0, 0, 0.54),
+    0 0 16px -4px rgba(232, 121, 249, 0.34),
+    inset 0 1.5px 2px rgba(255, 255, 255, 0.92),
+    inset 0 -2px 5px rgba(255, 255, 255, 0.28);
+}
+
+[data-testid="crystal-settings-drawer"] .menu-coral-pill {
+  background: linear-gradient(
+    158deg,
+    rgba(255, 255, 255, 0.20) 0%,
+    rgba(232, 121, 249, 0.24) 38%,
+    rgba(244, 63, 94, 0.22) 72%,
+    rgba(15, 23, 42, 0.44) 100%
+  );
+  border-color: rgba(255, 255, 255, 0.86);
+}
+
+[data-testid="crystal-settings-drawer"] .menu-coral-pill-active {
+  background: linear-gradient(
+    158deg,
+    rgba(255, 255, 255, 0.26) 0%,
+    rgba(251, 191, 36, 0.34) 36%,
+    rgba(236, 72, 153, 0.34) 72%,
+    rgba(88, 28, 135, 0.50) 100%
+  ) !important;
+  border-color: rgba(254, 240, 138, 0.98) !important;
+  box-shadow:
+    0 12px 26px -8px rgba(0, 0, 0, 0.58),
+    0 0 22px -2px rgba(251, 191, 36, 0.70),
+    inset 0 1.5px 2.5px rgba(255, 255, 255, 0.98),
+    inset 0 -2px 5px rgba(255, 255, 255, 0.44) !important;
+}
+
+[data-testid="crystal-settings-drawer"] .menu-coral-pill::before,
+[data-testid="crystal-settings-drawer"] .menu-blue-pill::before,
+[data-testid="crystal-settings-drawer"] .menu-teal-pill::before,
+[data-testid="crystal-settings-drawer"] .crystal-3d-pill::before,
+[data-testid="crystal-settings-drawer"] .crystal-3d-pill-active::before,
+[data-testid="crystal-settings-drawer"] .crystal-3d-input::before {
+  left: 3px;
+  right: 3px;
+  top: 1.5px;
+  height: 38%;
+  border-radius: 7px 7px 48% 48% !important;
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.48) 0%,
+    rgba(255, 255, 255, 0.12) 55%,
+    rgba(255, 255, 255, 0) 100%
+  );
+}
+
+[data-testid="crystal-settings-drawer"] .menu-coral-pill::after,
+[data-testid="crystal-settings-drawer"] .menu-blue-pill::after,
+[data-testid="crystal-settings-drawer"] .menu-teal-pill::after,
+[data-testid="crystal-settings-drawer"] .crystal-3d-pill::after,
+[data-testid="crystal-settings-drawer"] .crystal-3d-pill-active::after,
+[data-testid="crystal-settings-drawer"] .crystal-3d-input::after {
+  left: 8%;
+  right: 8%;
+  bottom: 0;
+  height: 1.8px;
+  border-radius: 9999px;
 }
 
 .no-scrollbar::-webkit-scrollbar {
@@ -868,18 +983,19 @@
   position: relative;
   overflow: hidden;
   background: linear-gradient(
-    180deg,
-    rgba(255, 255, 255, 0.20) 0%,
-    rgba(0, 0, 0, 0.14) 48%,
-    rgba(0, 0, 0, 0.40) 100%
+    165deg,
+    rgba(255, 255, 255, 0.24) 0%,
+    rgba(168, 85, 247, 0.18) 42%,
+    rgba(14, 165, 233, 0.18) 74%,
+    rgba(15, 23, 42, 0.38) 100%
   );
-  backdrop-filter: blur(12px) saturate(175%);
-  -webkit-backdrop-filter: blur(12px) saturate(175%);
+  backdrop-filter: blur(12px) saturate(190%);
+  -webkit-backdrop-filter: blur(12px) saturate(190%);
   border: 1.8px solid rgba(255, 255, 255, 0.96);
   text-shadow: 0 1.5px 6px rgba(0, 0, 0, 0.85);
   box-shadow:
     0 10px 24px -6px rgba(0, 0, 0, 0.58),
-    0 0 14px -2px rgba(255, 255, 255, 0.30),
+    0 0 16px -2px rgba(56, 189, 248, 0.36),
     inset 0 2px 3px rgba(255, 255, 255, 0.98),
     inset 0 -2px 6px rgba(255, 255, 255, 0.40);
   transition: transform 150ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 180ms ease, filter 160ms ease, background 180ms ease;
@@ -925,15 +1041,10 @@
 .crystal-3d-btn:hover {
   transform: translateY(-1px) scale(1.03);
   border-color: rgba(255, 255, 255, 1);
-  background: linear-gradient(
-    180deg,
-    rgba(255, 255, 255, 0.30) 0%,
-    rgba(255, 255, 255, 0.06) 48%,
-    rgba(0, 0, 0, 0.28) 100%
-  );
+  filter: brightness(1.1);
   box-shadow:
     0 12px 26px -6px rgba(0, 0, 0, 0.62),
-    0 0 20px -2px rgba(255, 255, 255, 0.54),
+    0 0 22px -2px rgba(255, 255, 255, 0.56),
     inset 0 2px 3px rgba(255, 255, 255, 1);
 }
 
@@ -943,24 +1054,24 @@
 
 .crystal-3d-btn-active {
   background: linear-gradient(
-    180deg,
-    rgba(255, 255, 255, 0.34) 0%,
-    rgba(255, 255, 255, 0.08) 48%,
-    rgba(0, 0, 0, 0.26) 100%
+    165deg,
+    rgba(251, 191, 36, 0.36) 0%,
+    rgba(244, 63, 94, 0.28) 48%,
+    rgba(88, 28, 135, 0.46) 100%
   );
-  border-color: rgba(255, 255, 255, 1);
+  border-color: rgba(254, 240, 138, 1);
   box-shadow:
     0 12px 26px -6px rgba(0, 0, 0, 0.60),
-    0 0 24px -2px rgba(255, 255, 255, 0.72),
+    0 0 24px -2px rgba(251, 191, 36, 0.72),
     inset 0 2px 3px rgba(255, 255, 255, 1),
     inset 0 -2px 6px rgba(255, 255, 255, 0.52);
 }
 
 /* Pure Transparent Crystal Vertical Gesture Meter */
 .mx-side-pill {
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.20) 0%, rgba(0, 0, 0, 0.34) 100%);
-  backdrop-filter: blur(12px) saturate(165%);
-  -webkit-backdrop-filter: blur(12px) saturate(165%);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.22) 0%, rgba(56, 189, 248, 0.16) 50%, rgba(15, 23, 42, 0.38) 100%);
+  backdrop-filter: blur(12px) saturate(180%);
+  -webkit-backdrop-filter: blur(12px) saturate(180%);
   border: 1.6px solid rgba(255, 255, 255, 0.92);
   box-shadow:
     0 12px 28px -6px rgba(0, 0, 0, 0.52),
@@ -973,16 +1084,18 @@
   overflow: hidden;
   border-radius: 9999px;
   background: linear-gradient(
-    180deg,
-    rgba(255, 255, 255, 0.22) 0%,
-    rgba(0, 0, 0, 0.14) 50%,
-    rgba(0, 0, 0, 0.38) 100%
+    165deg,
+    rgba(255, 255, 255, 0.26) 0%,
+    rgba(192, 132, 252, 0.20) 40%,
+    rgba(14, 165, 233, 0.18) 74%,
+    rgba(15, 23, 42, 0.36) 100%
   );
-  backdrop-filter: blur(10px) saturate(170%);
-  -webkit-backdrop-filter: blur(10px) saturate(170%);
+  backdrop-filter: blur(10px) saturate(185%);
+  -webkit-backdrop-filter: blur(10px) saturate(185%);
   border: 1.8px solid rgba(255, 255, 255, 0.95);
   box-shadow:
     0 8px 20px -5px rgba(0, 0, 0, 0.52),
+    0 0 14px -3px rgba(168, 85, 247, 0.38),
     inset 0 2px 3px rgba(255, 255, 255, 0.96),
     inset 0 -2px 5px rgba(255, 255, 255, 0.36);
   transition: transform 150ms cubic-bezier(0.22, 1, 0.36, 1), border-color 150ms ease, box-shadow 150ms ease;
@@ -1019,17 +1132,17 @@
   overflow: hidden;
   border-radius: 9999px;
   background: linear-gradient(
-    180deg,
-    rgba(255, 255, 255, 0.34) 0%,
-    rgba(255, 255, 255, 0.08) 50%,
-    rgba(0, 0, 0, 0.26) 100%
+    165deg,
+    rgba(251, 191, 36, 0.38) 0%,
+    rgba(244, 63, 94, 0.28) 50%,
+    rgba(88, 28, 135, 0.44) 100%
   );
-  backdrop-filter: blur(10px) saturate(175%);
-  -webkit-backdrop-filter: blur(10px) saturate(175%);
-  border: 2px solid rgba(255, 255, 255, 1);
+  backdrop-filter: blur(10px) saturate(190%);
+  -webkit-backdrop-filter: blur(10px) saturate(190%);
+  border: 2px solid rgba(254, 240, 138, 1);
   box-shadow:
     0 10px 24px -4px rgba(0, 0, 0, 0.56),
-    0 0 22px -2px rgba(255, 255, 255, 0.68),
+    0 0 22px -2px rgba(251, 191, 36, 0.72),
     inset 0 2.5px 3px rgba(255, 255, 255, 1);
   transition: transform 150ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 150ms ease;
 }

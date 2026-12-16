@@ -2,9 +2,11 @@ import React, { useMemo, useState } from 'react';
 import {
   ChevronLeft,
   Grid2x2,
+  Home,
   MessageCircle,
   Orbit,
   Search,
+  Settings,
   Sparkles,
   X,
 } from 'lucide-react';
@@ -17,7 +19,6 @@ import {
 import type { HubAppItem } from '../data/stvCatalog';
 import type { CrystalTheme500 } from '../utils/themeCatalog';
 import { PlatformBrandMedallion, PlatformWheel3D } from './PlatformWheel3D';
-import { WindowsMouseScrollRow } from './WindowsMouseScrollRow';
 import { InAppNativeBrowserStage } from './InAppNativeBrowserStage';
 import { CosmicStarfield } from './CosmicStarfield';
 import { LuxuryMenuCommandIcon } from './BrandMarks';
@@ -57,7 +58,7 @@ export const MessagePlusHubView: React.FC<MessagePlusHubViewProps> = ({
 }) => {
   const [group, setGroup] = useState<MessageGroup>('Message 1');
   const [searchQuery, setSearchQuery] = useState('');
-  const [searchOpen, setSearchOpen] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
   const [viewMode, setViewMode] = useState<'wheel' | 'grid'>('wheel');
   const [selectedIdx, setSelectedIdx] = useState(0);
   const [activeApp, setActiveApp] = useState<MessageAppItem | null>(null);
@@ -200,220 +201,214 @@ export const MessagePlusHubView: React.FC<MessagePlusHubViewProps> = ({
         )}
       </div>
 
-      {/* Expandable Glossy Crystal Search Bar right above the Bottom Dock */}
-      {searchOpen && (
-        <div className="shrink-0 z-30 px-4 sm:px-6 pb-2 flex justify-center">
-          <div className="crystal-3d-pill w-full max-w-md rounded-full px-4 py-2 flex items-center gap-2.5">
-            <Search className="w-4 h-4 text-white/95 shrink-0 relative z-10" />
-            <input
-              type="text"
-              value={searchQuery}
-              onChange={(e) => {
-                setSearchQuery(e.target.value);
-                setSelectedIdx(0);
-              }}
-              placeholder={`Search ${group} (WhatsApp, Telegram, X, Gmail…)`}
-              aria-label="Search messaging apps"
-              className="relative z-10 flex-1 bg-transparent text-xs sm:text-sm font-bold text-white placeholder:text-white/80 focus:outline-none"
-            />
-            {searchQuery && (
-              <button
-                type="button"
-                onClick={() => setSearchQuery('')}
-                aria-label="Clear search"
-                className="relative z-10 crystal-orb w-7 h-7 rounded-full flex items-center justify-center text-white cursor-pointer active:scale-90 shrink-0"
-              >
-                <X className="w-3.5 h-3.5 relative z-10" />
-              </button>
-            )}
-          </div>
-        </div>
-      )}
-
-      {/* Unified Bottom Glossy Crystal Control Dock — ALL Buttons Polished Identically + Home Menu Orb */}
+      {/* Clean Single Corner Menu Orb — Keeps Top Widgets 100% Untouched & Dock Zero-Clutter */}
       <div
         data-testid="message-bottom-dock"
         style={{
           paddingLeft: 'calc(env(safe-area-inset-left, 0px) + 14px)',
           paddingRight: 'calc(env(safe-area-inset-right, 0px) + 14px)',
-          paddingBottom: 'calc(env(safe-area-inset-bottom, 0px) + 10px)',
+          paddingBottom: 'calc(env(safe-area-inset-bottom, 0px) + 12px)',
         }}
-        className="shrink-0 z-30 flex items-end justify-between gap-2 sm:gap-3 pt-1.5"
+        className="pointer-events-none absolute inset-x-0 bottom-0 z-30 flex items-end justify-end"
       >
-        {/* Left: Glossy Crystal Home Orb + Message+ Brand Title */}
-        <div className="flex items-center gap-3 shrink-0">
-          <div className="flex flex-col items-center gap-1">
-            <button
-              type="button"
-              data-testid="message-home-orb"
-              onClick={onBackHome}
-              aria-label="Back to Home"
-              title="Back to Home"
-              className="crystal-orb w-10 h-10 sm:w-11 sm:h-11 rounded-full flex items-center justify-center text-white cursor-pointer active:scale-95"
-            >
-              <ChevronLeft className="w-5 h-5 relative z-10 drop-shadow-[0_2px_6px_rgba(0,0,0,0.8)]" />
-            </button>
-            <span
-              className="text-[10px] font-extrabold tracking-wide leading-none text-white/95"
-              style={{ textShadow: '0 1.5px 6px rgba(0,0,0,0.88)' }}
-            >
-              Home
-            </span>
-          </div>
-
-          <h1
-            className="hidden md:block text-base font-extrabold tracking-tight drop-shadow pb-3.5"
-            style={{ fontFamily: 'var(--font-display)' }}
+        <div className="pointer-events-auto flex flex-col items-center gap-1">
+          <button
+            type="button"
+            data-testid="message-menu-orb"
+            onClick={() => setMenuOpen(true)}
+            aria-label="Open Message+ Menu"
+            title="Message+ Menu"
+            className="crystal-orb relative w-12 h-12 sm:w-14 sm:h-14 rounded-full flex items-center justify-center text-white hover:scale-108 active:scale-95 cursor-pointer transition-all !overflow-visible"
+            style={{
+              background:
+                'radial-gradient(circle at 30% 24%, rgba(255,255,255,0.42) 0%, rgba(56,189,248,0.42) 45%, rgba(244,63,94,0.48) 100%)',
+            }}
           >
-            Message<span className="text-amber-200">+</span>
-          </h1>
-        </div>
-
-        {/* Center: Glossy Crystal Message 1 & Message 2 Pill Tabs (Exact Same Crystal Polish + Golden Active Glow) */}
-        <WindowsMouseScrollRow
-          ariaLabel="Message groups"
-          innerClassName="flex items-center gap-2.5 sm:gap-3 py-1 px-0.5"
-          className="max-w-full pb-1"
-        >
-          {GROUP_TABS.map((tab) => {
-            const isActive = group === tab.id;
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                data-testid={`message-tab-${tab.id.toLowerCase().replace(/\s+/g, '-')}`}
-                aria-label={tab.label}
-                aria-pressed={isActive}
-                onClick={() => {
-                  setGroup(tab.id);
-                  setSelectedIdx(0);
-                  setSearchQuery('');
-                }}
-                style={
-                  isActive
-                    ? {
-                        borderColor: '#fef08a',
-                        boxShadow:
-                          '0 10px 26px -6px rgba(0,0,0,0.6), 0 0 20px -2px rgba(253,224,71,0.62), inset 0 2px 3px rgba(255,255,255,0.98), inset 0 -2px 6px rgba(254,240,138,0.52)',
-                      }
-                    : undefined
-                }
-                className={`crystal-3d-pill h-10 sm:h-11 px-4 sm:px-5 rounded-full inline-flex items-center gap-2 text-xs font-extrabold tracking-wide text-white whitespace-nowrap cursor-pointer active:scale-95 shrink-0 ${
-                  isActive ? 'scale-[1.03]' : 'opacity-92 hover:opacity-100'
-                }`}
-              >
-                <MessageCircle
-                  className={`w-3.5 h-3.5 relative z-10 shrink-0 ${
-                    isActive ? 'text-amber-200' : 'text-white'
-                  }`}
-                />
-                <span className="relative z-10">{tab.label}</span>
-                <span
-                  className={`relative z-10 text-[10.5px] font-black tabular-nums px-1.5 py-0.5 rounded-full ${
-                    isActive
-                      ? 'bg-amber-300/25 text-amber-100 border border-amber-200/60'
-                      : 'bg-white/15 text-white/95 border border-white/30'
-                  }`}
-                >
-                  {tab.badge}
-                </span>
-              </button>
-            );
-          })}
-        </WindowsMouseScrollRow>
-
-        {/* Right: Search Orb + Grid/Wheel Orb + Exact Home Luxury Menu Orb (All Unified Glossy Crystal Polish) */}
-        <div className="flex items-end gap-2.5 sm:gap-3 shrink-0">
-          <div className="flex flex-col items-center gap-1">
-            <button
-              type="button"
-              data-testid="message-search-orb"
-              onClick={() => setSearchOpen((s) => !s)}
-              aria-label="Toggle search messaging apps"
-              aria-pressed={searchOpen || Boolean(searchQuery)}
-              title="Search messaging apps"
-              style={
-                searchOpen || Boolean(searchQuery)
-                  ? {
-                      borderColor: '#fef08a',
-                      boxShadow:
-                        '0 10px 24px -6px rgba(0,0,0,0.58), 0 0 18px -2px rgba(253,224,71,0.58), inset 0 2px 3px rgba(255,255,255,0.98)',
-                    }
-                  : undefined
-              }
-              className="crystal-orb w-10 h-10 sm:w-11 sm:h-11 rounded-full flex items-center justify-center text-white cursor-pointer active:scale-95"
-            >
-              <Search className="w-4 h-4 sm:w-[18px] sm:h-[18px] relative z-10 drop-shadow-[0_2px_6px_rgba(0,0,0,0.8)]" />
-            </button>
-            <span
-              className="text-[10px] font-extrabold tracking-wide leading-none text-white/95"
-              style={{ textShadow: '0 1.5px 6px rgba(0,0,0,0.88)' }}
-            >
-              Search
+            <CrystalStarGlints variant="orb" accent={accent} orbSize={52} />
+            <span className="relative z-10 flex items-center justify-center">
+              <LuxuryMenuCommandIcon size={21} />
             </span>
-          </div>
-
-          <div className="flex flex-col items-center gap-1">
-            <button
-              type="button"
-              data-testid="message-view-toggle"
-              onClick={() => setViewMode((v) => (v === 'wheel' ? 'grid' : 'wheel'))}
-              aria-label={
-                viewMode === 'wheel'
-                  ? 'Switch to Circular Crystal Grid'
-                  : 'Switch to 3D Wheel View'
-              }
-              aria-pressed={viewMode === 'grid'}
-              title={viewMode === 'wheel' ? 'Grid View' : '3D Wheel View'}
-              style={
-                viewMode === 'grid'
-                  ? {
-                      borderColor: '#fef08a',
-                      boxShadow:
-                        '0 10px 24px -6px rgba(0,0,0,0.58), 0 0 18px -2px rgba(253,224,71,0.58), inset 0 2px 3px rgba(255,255,255,0.98)',
-                    }
-                  : undefined
-              }
-              className="crystal-orb w-10 h-10 sm:w-11 sm:h-11 rounded-full flex items-center justify-center text-white cursor-pointer active:scale-95"
-            >
-              {viewMode === 'wheel' ? (
-                <Grid2x2 className="w-4 h-4 sm:w-[18px] sm:h-[18px] relative z-10 text-amber-200 drop-shadow-[0_2px_6px_rgba(0,0,0,0.8)]" />
-              ) : (
-                <Orbit className="w-4 h-4 sm:w-[18px] sm:h-[18px] relative z-10 text-sky-200 drop-shadow-[0_2px_6px_rgba(0,0,0,0.8)]" />
-              )}
-            </button>
-            <span
-              className="text-[10px] font-extrabold tracking-wide leading-none text-white/95"
-              style={{ textShadow: '0 1.5px 6px rgba(0,0,0,0.88)' }}
-            >
-              {viewMode === 'wheel' ? 'Grid' : 'Wheel'}
-            </span>
-          </div>
-
-          {/* Exact Home Luxury Crystal Menu Orb (Replaces old plain Menu corner button!) */}
-          <div className="flex flex-col items-center gap-1">
-            <button
-              type="button"
-              data-testid="message-menu-orb"
-              onClick={onOpenSettings}
-              aria-label="Open Menu & Settings"
-              title="Open Menu & Settings"
-              className="crystal-orb relative w-10 h-10 sm:w-11 sm:h-11 rounded-full flex items-center justify-center text-white hover:scale-108 active:scale-95 cursor-pointer transition-all !overflow-visible"
-            >
-              <CrystalStarGlints variant="orb" accent={accent} orbSize={44} />
-              <span className="relative z-10 flex items-center justify-center">
-                <LuxuryMenuCommandIcon size={21} />
-              </span>
-            </button>
-            <span
-              className="text-[10px] font-extrabold tracking-wide leading-none text-white/95"
-              style={{ textShadow: '0 1.5px 6px rgba(0,0,0,0.88)' }}
-            >
-              Menu
-            </span>
-          </div>
+          </button>
+          <span
+            className="text-[10px] font-extrabold tracking-wide leading-none text-white/95"
+            style={{ textShadow: '0 1.5px 6px rgba(0,0,0,0.88)' }}
+          >
+            Menu
+          </span>
         </div>
       </div>
+
+      {/* Unified Message+ Crystal Menu Drawer (Search · Collections · Grid/Wheel · Settings · Back · Home) */}
+      {menuOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Message+ Menu"
+          data-testid="message-menu-drawer"
+          className="fixed inset-0 z-[85] flex justify-end p-2.5 sm:p-4 bg-black/45 backdrop-blur-md"
+          onClick={() => setMenuOpen(false)}
+          onWheel={(e) => e.stopPropagation()}
+          onPointerDown={(e) => e.stopPropagation()}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="menu-glass-shell crystal-scroll h-full w-full max-w-[340px] rounded-[28px] p-4 flex flex-col gap-4 overflow-y-auto overscroll-contain text-white"
+          >
+            <div className="flex items-center justify-between pb-2.5 border-b border-white/20 shrink-0">
+              <div className="flex items-center gap-2">
+                <LuxuryMenuCommandIcon size={18} />
+                <span className="text-sm font-black tracking-wide">Message+ Menu</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setMenuOpen(false)}
+                aria-label="Close Message+ menu"
+                className="crystal-orb w-8 h-8 rounded-full flex items-center justify-center cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="space-y-1.5">
+              <div className="text-[10.5px] font-black text-white/75 uppercase tracking-widest">
+                Search Messaging Apps
+              </div>
+              <div className="crystal-3d-input rounded-full flex items-center gap-2 h-10 px-3.5">
+                <Search className="w-3.5 h-3.5 text-cyan-200 relative z-10 shrink-0" />
+                <input
+                  type="text"
+                  value={searchQuery}
+                  onChange={(e) => {
+                    setSearchQuery(e.target.value);
+                    setSelectedIdx(0);
+                  }}
+                  placeholder={`Search ${group} (WhatsApp, Telegram, X, Gmail…)`}
+                  aria-label="Search messaging apps"
+                  className="relative z-10 flex-1 min-w-0 bg-transparent text-xs font-bold text-white placeholder:text-white/75 focus:outline-none"
+                />
+                {searchQuery && (
+                  <button
+                    type="button"
+                    onClick={() => setSearchQuery('')}
+                    aria-label="Clear search"
+                    className="relative z-10 text-white/80 hover:text-white cursor-pointer"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                )}
+              </div>
+            </div>
+
+            <div className="space-y-1.5">
+              <div className="text-[10.5px] font-black text-white/75 uppercase tracking-widest">
+                Message Collections
+              </div>
+              <div className="space-y-1.5">
+                {GROUP_TABS.map((tab) => {
+                  const isActive = group === tab.id;
+                  return (
+                    <button
+                      key={tab.id}
+                      type="button"
+                      data-testid={`message-tab-${tab.id.toLowerCase().replace(/\s+/g, '-')}`}
+                      aria-label={tab.label}
+                      aria-pressed={isActive}
+                      onClick={() => {
+                        setGroup(tab.id);
+                        setSelectedIdx(0);
+                        setSearchQuery('');
+                        setMenuOpen(false);
+                      }}
+                      className={`w-full rounded-full px-3.5 py-2.5 flex items-center justify-between text-xs font-black cursor-pointer transition ${
+                        isActive ? 'menu-coral-pill menu-coral-pill-active text-white' : 'menu-blue-pill text-white/95'
+                      }`}
+                    >
+                      <span className="flex items-center gap-2 relative z-10">
+                        <MessageCircle className="w-3.5 h-3.5 text-amber-200" />
+                        <span>{tab.label}</span>
+                      </span>
+                      <span className="text-[10.5px] opacity-90 relative z-10">{tab.badge}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="space-y-1.5">
+              <div className="text-[10.5px] font-black text-white/75 uppercase tracking-widest">
+                Layout Mode
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  data-testid="message-view-wheel"
+                  onClick={() => {
+                    setViewMode('wheel');
+                    setMenuOpen(false);
+                  }}
+                  className={`rounded-full py-2.5 text-xs font-black flex items-center justify-center gap-1.5 cursor-pointer ${
+                    viewMode === 'wheel' ? 'menu-coral-pill menu-coral-pill-active text-white' : 'menu-teal-pill text-white/90'
+                  }`}
+                >
+                  <Orbit className="w-3.5 h-3.5 relative z-10 text-cyan-200" />
+                  <span className="relative z-10">3D Wheel</span>
+                </button>
+                <button
+                  type="button"
+                  data-testid="message-view-toggle"
+                  onClick={() => {
+                    setViewMode('grid');
+                    setMenuOpen(false);
+                  }}
+                  className={`rounded-full py-2.5 text-xs font-black flex items-center justify-center gap-1.5 cursor-pointer ${
+                    viewMode === 'grid' ? 'menu-coral-pill menu-coral-pill-active text-white' : 'menu-teal-pill text-white/90'
+                  }`}
+                >
+                  <Grid2x2 className="w-3.5 h-3.5 relative z-10 text-amber-200" />
+                  <span className="relative z-10">Crystal Grid</span>
+                </button>
+              </div>
+            </div>
+
+            <div className="mt-auto grid grid-cols-3 gap-2 pt-2 border-t border-white/15">
+              <button
+                type="button"
+                data-testid="message-home-orb"
+                onClick={() => {
+                  setMenuOpen(false);
+                  onBackHome();
+                }}
+                className="menu-blue-pill rounded-full px-2.5 py-2.5 flex items-center justify-center gap-1 text-xs font-black cursor-pointer"
+              >
+                <ChevronLeft className="w-3.5 h-3.5 relative z-10 text-cyan-200" />
+                <span className="relative z-10">Back</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setMenuOpen(false);
+                  onBackHome();
+                }}
+                className="menu-coral-pill menu-coral-pill-active rounded-full px-2.5 py-2.5 flex items-center justify-center gap-1 text-xs font-black cursor-pointer"
+              >
+                <Home className="w-3.5 h-3.5 relative z-10 text-amber-200" />
+                <span className="relative z-10">Home</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setMenuOpen(false);
+                  onOpenSettings();
+                }}
+                className="menu-teal-pill rounded-full px-2.5 py-2.5 flex items-center justify-center gap-1 text-xs font-black cursor-pointer"
+              >
+                <Settings className="w-3.5 h-3.5 relative z-10 text-emerald-200" />
+                <span className="relative z-10">Settings</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

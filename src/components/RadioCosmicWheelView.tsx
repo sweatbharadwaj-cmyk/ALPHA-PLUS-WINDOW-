@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Check,
+  ChevronLeft,
   Disc3,
   Headphones,
   Heart,
@@ -691,7 +692,7 @@ export const RadioCosmicWheelView: React.FC<RadioCosmicWheelViewProps> = ({
   const suppressClickUntilRef = useRef(0);
   const velocitySamplesRef = useRef<{ x: number; t: number }[]>([]);
   const wheelAccumRef = useRef(0);
-  const wheelLockUntilRef = useRef(0);
+  const lastWheelAtRef = useRef(0);
 
   const isPlayingRef = useRef(isPlaying);
   isPlayingRef.current = isPlaying;
@@ -940,14 +941,21 @@ export const RadioCosmicWheelView: React.FC<RadioCosmicWheelViewProps> = ({
   const handleWheel = (e: React.WheelEvent) => {
     if (menuOpen || n <= 1) return;
     const now = performance.now();
-    if (now < wheelLockUntilRef.current) return;
     const delta = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
-    wheelAccumRef.current += delta;
-    if (Math.abs(wheelAccumRef.current) >= 28) {
-      const dir = wheelAccumRef.current > 0 ? 1 : -1;
+    if (delta === 0) return;
+    if (
+      now - lastWheelAtRef.current > 180 ||
+      (wheelAccumRef.current !== 0 && Math.sign(delta) !== Math.sign(wheelAccumRef.current))
+    ) {
       wheelAccumRef.current = 0;
-      wheelLockUntilRef.current = now + 95;
-      stepWheel(dir);
+    }
+    lastWheelAtRef.current = now;
+    wheelAccumRef.current += delta;
+    if (Math.abs(wheelAccumRef.current) >= 24) {
+      const dir = wheelAccumRef.current > 0 ? 1 : -1;
+      const steps = clamp(Math.floor(Math.abs(wheelAccumRef.current) / 24), 1, 5);
+      wheelAccumRef.current = (Math.abs(wheelAccumRef.current) % 24) * dir;
+      stepWheel(dir * steps);
     }
   };
 
@@ -1031,12 +1039,12 @@ export const RadioCosmicWheelView: React.FC<RadioCosmicWheelViewProps> = ({
         embedded ? 'h-[calc(100vh-130px)] min-h-[540px] rounded-[28px]' : 'h-full'
       } flex flex-col overflow-hidden text-white select-none`}
     >
-      {/* TINY TRANSLUCENT MACBOOK-STYLE TOP CORNER WINDOW & BACK PILL */}
+      {/* TINY TRANSLUCENT MACBOOK-STYLE TOP-RIGHT CORNER WINDOW & BACK PILL */}
       {!embedded && (
         <MacWindowCornerControls
           onBack={onBackHome}
           backLabel={backLabel || 'Back to Home'}
-          position="top-left"
+          position="top-right"
           testId="radio-mac-corner-pill"
         />
       )}
@@ -1058,7 +1066,7 @@ export const RadioCosmicWheelView: React.FC<RadioCosmicWheelViewProps> = ({
       {/* OPEN VISUAL STAGE SPACER (lets the glowing headphone & round pulse shine unobstructed!) */}
       <div className="flex-1 min-h-0 pointer-events-none" />
 
-      {/* BOTTOM DOCK ROW: [HOME ORB (LEFT)] · [COMPACT 3D HORIZONTAL RADIO WHEEL (CENTER)] · [MENU ORB (RIGHT)] */}
+      {/* BOTTOM DOCK ROW: [COMPACT 3D HORIZONTAL RADIO WHEEL] · [MENU ORB (RIGHT)] */}
       <div
         style={{
           paddingLeft: 'calc(env(safe-area-inset-left, 0px) + 12px)',
@@ -1067,25 +1075,6 @@ export const RadioCosmicWheelView: React.FC<RadioCosmicWheelViewProps> = ({
         }}
         className="relative z-30 shrink-0 w-full flex items-end justify-between gap-2 sm:gap-3"
       >
-        {/* Left Corner: Home Glossy Crystal Orb */}
-        {onBackHome ? (
-          <button
-            type="button"
-            data-testid="radio-home-btn"
-            onClick={onBackHome}
-            aria-label={backLabel || 'Back to Home'}
-            title={backLabel || 'Home'}
-            className="crystal-orb relative w-12 h-12 sm:w-14 sm:h-14 rounded-full flex flex-col items-center justify-center gap-0.5 text-white hover:scale-105 active:scale-95 cursor-pointer transition-all shrink-0 mb-2 !overflow-visible"
-          >
-            <CrystalStarGlints variant="orb" accent="#fde047" orbSize={52} />
-            <Home className="relative z-10 w-4 h-4 sm:w-5 sm:h-5 text-white drop-shadow-[0_2px_6px_rgba(0,0,0,0.65)]" />
-            <span className="relative z-10 text-[8.5px] font-extrabold text-white/95 leading-none">
-              Home
-            </span>
-          </button>
-        ) : (
-          <div className="w-12 shrink-0" />
-        )}
 
         {/* CENTER (Between Home & Menu): Compact 3D Horizontal Radio Wheel with Station Info INSIDE Each Orb */}
         <div
@@ -1612,21 +1601,34 @@ export const RadioCosmicWheelView: React.FC<RadioCosmicWheelViewProps> = ({
               </div>
             )}
 
-            {/* 6. Footer Navigation */}
+            {/* 6. Footer Navigation (Back · Home · Settings) */}
             {(onBackHome || onOpenSettings) && (
-              <div className="mt-auto grid grid-cols-2 gap-2 pt-2 border-t border-white/15">
+              <div className="mt-auto grid grid-cols-3 gap-2 pt-2 border-t border-white/15">
                 {onBackHome && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setMenuOpen(false);
-                      onBackHome();
-                    }}
-                    className="menu-coral-pill rounded-full px-3 py-2.5 flex items-center justify-center gap-1.5 text-xs font-black text-white cursor-pointer"
-                  >
-                    <Home className="w-3.5 h-3.5" />
-                    <span>{backLabel || 'Home'}</span>
-                  </button>
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMenuOpen(false);
+                        onBackHome();
+                      }}
+                      className="menu-blue-pill rounded-full px-2.5 py-2.5 flex items-center justify-center gap-1 text-xs font-black text-white cursor-pointer"
+                    >
+                      <ChevronLeft className="w-3.5 h-3.5 text-cyan-200" />
+                      <span>Back</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMenuOpen(false);
+                        onBackHome();
+                      }}
+                      className="menu-coral-pill menu-coral-pill-active rounded-full px-2.5 py-2.5 flex items-center justify-center gap-1 text-xs font-black text-white cursor-pointer"
+                    >
+                      <Home className="w-3.5 h-3.5 text-amber-200" />
+                      <span>{backLabel || 'Home'}</span>
+                    </button>
+                  </>
                 )}
                 {onOpenSettings && (
                   <button
@@ -1635,9 +1637,9 @@ export const RadioCosmicWheelView: React.FC<RadioCosmicWheelViewProps> = ({
                       setMenuOpen(false);
                       onOpenSettings();
                     }}
-                    className="menu-coral-pill rounded-full px-3 py-2.5 flex items-center justify-center gap-1.5 text-xs font-black text-white cursor-pointer"
+                    className="menu-teal-pill rounded-full px-2.5 py-2.5 flex items-center justify-center gap-1 text-xs font-black text-white cursor-pointer"
                   >
-                    <Settings className="w-3.5 h-3.5" />
+                    <Settings className="w-3.5 h-3.5 text-emerald-200" />
                     <span>Settings</span>
                   </button>
                 )}

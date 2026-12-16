@@ -133,14 +133,14 @@ const GlossyToggle: React.FC<{ checked: boolean; color?: 'orange' | 'green' }> =
   checked,
 }) => (
   <span
-    className={`w-12 h-6 rounded-full p-0.5 border flex items-center transition-all shrink-0 ${
+    className={`w-12 h-6 rounded-[9px] p-0.5 border flex items-center transition-all shrink-0 ${
       checked
-        ? 'bg-white/24 border-white/90 justify-end shadow-[inset_0_1px_2px_rgba(255,255,255,0.85)]'
+        ? 'bg-white/26 border-white/95 justify-end shadow-[inset_0_1px_2px_rgba(255,255,255,0.9)]'
         : 'bg-white/8 border-white/45 justify-start'
     }`}
   >
     <span
-      className={`w-[18px] h-[18px] rounded-full transition-all shadow-[0_2px_6px_rgba(0,0,0,0.38)] ${
+      className={`w-[18px] h-[18px] rounded-[6px] transition-all shadow-[0_2px_6px_rgba(0,0,0,0.38)] ${
         checked ? 'bg-white' : 'bg-white/65'
       }`}
     />
@@ -326,21 +326,22 @@ export const CrystalSettingsDrawer: React.FC<CrystalSettingsDrawerProps> = ({
   const sidebarItems: {
     id: MenuTab;
     label: string;
+    orbTint: string;
     icon: React.ReactNode;
   }[] = [
-    { id: 'CONTROLS', label: 'Controls', icon: <Home className="w-3.5 h-3.5 text-white" /> },
-    { id: 'MODULES', label: 'Modules', icon: <LayoutGrid className="w-3.5 h-3.5 text-white" /> },
-    { id: 'IPTV', label: 'IPTV & GitHub', icon: <Tv className="w-3.5 h-3.5 text-white" /> },
-    { id: 'IPTV_CATS', label: 'IPTV Categories', icon: <Globe className="w-3.5 h-3.5 text-white" /> },
-    { id: 'YTTV', label: 'YouTube & YTTV', icon: <Youtube className="w-3.5 h-3.5 text-white" /> },
-    { id: 'JIOTV', label: 'JioTV', icon: <Smartphone className="w-3.5 h-3.5 text-white" /> },
-    { id: 'SOTT_MUSIC', label: 'S.OTT & Music', icon: <Film className="w-3.5 h-3.5 text-white" /> },
-    { id: 'RADIO', label: 'Radio & Audio', icon: <Radio className="w-3.5 h-3.5 text-white" /> },
-    { id: 'OFFLINE', label: 'Offline Player+', icon: <Music className="w-3.5 h-3.5 text-white" /> },
-    { id: 'PLAYBACK', label: 'Playback & Engine', icon: <Settings className="w-3.5 h-3.5 text-white" /> },
-    { id: 'PARENTAL', label: 'Parental PIN', icon: <Lock className="w-3.5 h-3.5 text-white" /> },
-    { id: 'THEMES', label: 'Themes & Weather', icon: <Heart className="w-3.5 h-3.5 text-white" /> },
-    { id: 'ABOUT', label: 'About & Reset', icon: <Info className="w-3.5 h-3.5 text-white" /> },
+    { id: 'CONTROLS', label: 'Controls', orbTint: 'linear-gradient(135deg, rgba(251,191,36,0.55), rgba(245,158,11,0.35))', icon: <Home className="w-3.5 h-3.5 text-amber-200" /> },
+    { id: 'MODULES', label: 'Modules', orbTint: 'linear-gradient(135deg, rgba(168,85,247,0.55), rgba(236,72,153,0.35))', icon: <LayoutGrid className="w-3.5 h-3.5 text-fuchsia-200" /> },
+    { id: 'IPTV', label: 'IPTV & GitHub', orbTint: 'linear-gradient(135deg, rgba(250,204,21,0.55), rgba(234,88,12,0.35))', icon: <Tv className="w-3.5 h-3.5 text-yellow-200" /> },
+    { id: 'IPTV_CATS', label: 'IPTV Categories', orbTint: 'linear-gradient(135deg, rgba(56,189,248,0.55), rgba(37,99,235,0.35))', icon: <Globe className="w-3.5 h-3.5 text-sky-200" /> },
+    { id: 'YTTV', label: 'YouTube & YTTV', orbTint: 'linear-gradient(135deg, rgba(244,63,94,0.55), rgba(220,38,38,0.35))', icon: <Youtube className="w-3.5 h-3.5 text-rose-200" /> },
+    { id: 'JIOTV', label: 'JioTV', orbTint: 'linear-gradient(135deg, rgba(236,72,153,0.55), rgba(190,24,93,0.35))', icon: <Smartphone className="w-3.5 h-3.5 text-pink-200" /> },
+    { id: 'SOTT_MUSIC', label: 'S.OTT & Music', orbTint: 'linear-gradient(135deg, rgba(245,158,11,0.55), rgba(16,185,129,0.35))', icon: <Film className="w-3.5 h-3.5 text-amber-200" /> },
+    { id: 'RADIO', label: 'Radio & Audio', orbTint: 'linear-gradient(135deg, rgba(251,113,133,0.55), rgba(139,92,246,0.35))', icon: <Radio className="w-3.5 h-3.5 text-rose-200" /> },
+    { id: 'OFFLINE', label: 'Offline Player+', orbTint: 'linear-gradient(135deg, rgba(14,165,233,0.55), rgba(192,38,211,0.35))', icon: <Music className="w-3.5 h-3.5 text-cyan-200" /> },
+    { id: 'PLAYBACK', label: 'Playback & Engine', orbTint: 'linear-gradient(135deg, rgba(20,184,166,0.55), rgba(59,130,246,0.35))', icon: <Settings className="w-3.5 h-3.5 text-teal-200" /> },
+    { id: 'PARENTAL', label: 'Parental PIN', orbTint: 'linear-gradient(135deg, rgba(249,115,22,0.55), rgba(239,68,68,0.35))', icon: <Lock className="w-3.5 h-3.5 text-orange-200" /> },
+    { id: 'THEMES', label: 'Themes & Weather', orbTint: 'linear-gradient(135deg, rgba(244,114,182,0.55), rgba(168,85,247,0.35))', icon: <Heart className="w-3.5 h-3.5 text-pink-200" /> },
+    { id: 'ABOUT', label: 'About & Reset', orbTint: 'linear-gradient(135deg, rgba(99,102,241,0.55), rgba(56,189,248,0.35))', icon: <Info className="w-3.5 h-3.5 text-indigo-200" /> },
   ];
 
   const themeIdx = Math.max(0, GLASS_THEMES.findIndex((g) => g.id === theme.id));
@@ -372,7 +373,7 @@ export const CrystalSettingsDrawer: React.FC<CrystalSettingsDrawerProps> = ({
                 <span className="text-xs font-black text-white truncate">
                   {googleUser.displayName}
                 </span>
-                <span className="crystal-3d-pill crystal-3d-pill-active rounded-full px-2.5 py-0.5 text-[9px] font-black text-white shrink-0">
+                <span className="crystal-3d-pill crystal-3d-pill-active rounded-xl px-2.5 py-0.5 text-[9px] font-black text-white shrink-0">
                   <span className="relative z-10">CONNECTED</span>
                 </span>
               </div>
@@ -385,7 +386,7 @@ export const CrystalSettingsDrawer: React.FC<CrystalSettingsDrawerProps> = ({
           <button
             type="button"
             onClick={onGoogleSignOut}
-            className="menu-coral-pill h-9 px-3.5 rounded-full flex items-center gap-1.5 text-[11px] font-black text-white cursor-pointer active:scale-95 shrink-0"
+            className="menu-coral-pill h-9 px-3.5 rounded-2xl flex items-center gap-1.5 text-[11px] font-black text-white cursor-pointer active:scale-95 shrink-0"
           >
             <LogOut className="w-3.5 h-3.5" />
             <span>Sign Out</span>
@@ -405,6 +406,7 @@ export const CrystalSettingsDrawer: React.FC<CrystalSettingsDrawerProps> = ({
             onClick={onGoogleSignIn}
             loading={isSigningIn}
             compact
+            squareRound
             label={googleUser ? 'Reconnect Google' : 'Sign in with Google'}
           />
         </>
@@ -455,7 +457,7 @@ export const CrystalSettingsDrawer: React.FC<CrystalSettingsDrawerProps> = ({
                     onSwitchMode('HOME');
                     onClose();
                   }}
-                  className="menu-coral-pill h-8 px-2.5 rounded-full flex items-center gap-1 text-[11px] font-black text-white cursor-pointer active:scale-95"
+                  className="menu-coral-pill h-8 px-2.5 rounded-xl flex items-center gap-1 text-[11px] font-black text-white cursor-pointer active:scale-95"
                 >
                   <Home className="w-3.5 h-3.5" />
                   <span>Home</span>
@@ -465,7 +467,7 @@ export const CrystalSettingsDrawer: React.FC<CrystalSettingsDrawerProps> = ({
                 type="button"
                 onClick={onClose}
                 aria-label="Close Menu"
-                className="menu-coral-pill w-8 h-8 rounded-full flex items-center justify-center text-white cursor-pointer active:scale-95"
+                className="menu-coral-pill w-8 h-8 rounded-xl flex items-center justify-center text-white cursor-pointer active:scale-95"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -473,7 +475,7 @@ export const CrystalSettingsDrawer: React.FC<CrystalSettingsDrawerProps> = ({
           </div>
 
           {/* Scrollable Tab Rail (Horizontal on mobile portrait, Vertical crystal-scroll on sm+) */}
-          <div className="flex sm:flex-col sm:flex-1 min-h-0 overflow-x-auto sm:overflow-x-hidden sm:overflow-y-auto crystal-scroll gap-1.5 sm:space-y-1.5 sm:gap-0 sm:pr-1 rounded-[18px] sm:rounded-[22px] border border-white/25 p-1.5 sm:p-2 bg-white/[0.03]">
+          <div className="flex sm:flex-col sm:flex-1 min-h-0 overflow-x-auto sm:overflow-x-hidden sm:overflow-y-auto crystal-scroll gap-1.5 sm:space-y-1.5 sm:gap-0 sm:pr-1 rounded-[18px] sm:rounded-[22px] border border-white/30 p-1.5 sm:p-2 bg-gradient-to-b from-fuchsia-500/10 via-sky-500/5 to-transparent">
             {sidebarItems.map((item) => {
               const active = tab === item.id;
               return (
@@ -481,11 +483,14 @@ export const CrystalSettingsDrawer: React.FC<CrystalSettingsDrawerProps> = ({
                   key={item.id}
                   type="button"
                   onClick={() => setTab(item.id)}
-                  className={`menu-coral-pill shrink-0 sm:w-full h-9 rounded-full px-2.5 flex items-center gap-2 text-left cursor-pointer ${
+                  className={`menu-coral-pill shrink-0 sm:w-full h-9 rounded-2xl px-2.5 flex items-center gap-2 text-left cursor-pointer ${
                     active ? 'menu-coral-pill-active' : ''
                   }`}
                 >
-                  <span className="w-6 h-6 rounded-full crystal-orb flex items-center justify-center shrink-0">
+                  <span
+                    className="w-6 h-6 rounded-[9px] border border-white/60 flex items-center justify-center shrink-0 shadow-sm"
+                    style={{ background: item.orbTint }}
+                  >
                     {item.icon}
                   </span>
                   <span className="text-[11.5px] sm:text-[12px] font-extrabold text-white whitespace-nowrap sm:truncate drop-shadow">
@@ -509,7 +514,7 @@ export const CrystalSettingsDrawer: React.FC<CrystalSettingsDrawerProps> = ({
                   onClose();
                 }
               }}
-              className="menu-coral-pill h-9 rounded-full flex items-center justify-center gap-1 text-[12px] font-black text-white cursor-pointer active:scale-95"
+              className="menu-coral-pill h-9 rounded-2xl flex items-center justify-center gap-1 text-[12px] font-black text-white cursor-pointer active:scale-95"
             >
               <ChevronLeft className="w-3.5 h-3.5" />
               <span>{tab !== 'CONTROLS' ? 'Back' : 'Home'}</span>
@@ -517,7 +522,7 @@ export const CrystalSettingsDrawer: React.FC<CrystalSettingsDrawerProps> = ({
             <button
               type="button"
               onClick={onClose}
-              className="menu-coral-pill h-9 rounded-full flex items-center justify-center gap-1 text-[12px] font-black text-white cursor-pointer active:scale-95"
+              className="menu-coral-pill h-9 rounded-2xl flex items-center justify-center gap-1 text-[12px] font-black text-white cursor-pointer active:scale-95"
             >
               <X className="w-3.5 h-3.5" />
               <span>Close</span>
@@ -549,11 +554,11 @@ export const CrystalSettingsDrawer: React.FC<CrystalSettingsDrawerProps> = ({
 
             <div className="flex items-center gap-1.5 shrink-0">
               {memFreeGb !== null && (
-                <span className="crystal-3d-pill rounded-full px-2.5 py-0.5 text-[10.5px] font-extrabold text-white tabular-nums">
+                <span className="crystal-3d-pill rounded-xl px-2.5 py-0.5 text-[10.5px] font-extrabold text-white tabular-nums">
                   <span className="relative z-10">{memFreeGb.toFixed(1)} GB free</span>
                 </span>
               )}
-              <span className="crystal-3d-pill rounded-full px-2.5 py-0.5 text-[10.5px] font-extrabold text-white tabular-nums">
+              <span className="crystal-3d-pill rounded-xl px-2.5 py-0.5 text-[10.5px] font-extrabold text-white tabular-nums">
                 <span className="relative z-10">{githubChannelCount} Audio Ch</span>
               </span>
             </div>
@@ -568,9 +573,9 @@ export const CrystalSettingsDrawer: React.FC<CrystalSettingsDrawerProps> = ({
                   <button
                     type="button"
                     onClick={handleBoostRam}
-                    className="menu-blue-pill h-10 rounded-full px-3.5 flex items-center gap-2.5 text-left cursor-pointer active:scale-[0.98]"
+                    className="menu-blue-pill h-10 rounded-2xl px-3.5 flex items-center gap-2.5 text-left cursor-pointer active:scale-[0.98]"
                   >
-                    <span className="w-6 h-6 rounded-full crystal-orb flex items-center justify-center shrink-0">
+                    <span className="w-6 h-6 rounded-[9px] border border-white/60 bg-white/15 flex items-center justify-center shrink-0">
                       <Cpu className="w-3.5 h-3.5 text-white" />
                     </span>
                     <span className="text-xs sm:text-[13px] font-black text-white tabular-nums">
@@ -580,8 +585,8 @@ export const CrystalSettingsDrawer: React.FC<CrystalSettingsDrawerProps> = ({
                     </span>
                   </button>
 
-                  <div className="menu-teal-pill h-10 rounded-full px-3.5 flex items-center gap-2.5">
-                    <span className="w-6 h-6 rounded-full crystal-orb flex items-center justify-center shrink-0">
+                  <div className="menu-teal-pill h-10 rounded-2xl px-3.5 flex items-center gap-2.5">
+                    <span className="w-6 h-6 rounded-[9px] border border-white/60 bg-white/15 flex items-center justify-center shrink-0">
                       <Gauge className="w-3.5 h-3.5 text-white" />
                     </span>
                     <span className="text-xs sm:text-[13px] font-black text-white tabular-nums">
@@ -591,15 +596,15 @@ export const CrystalSettingsDrawer: React.FC<CrystalSettingsDrawerProps> = ({
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                  <div className="rounded-[20px] border border-white/50 bg-white/8 p-3 flex flex-col justify-between gap-2">
+                  <div className="rounded-[20px] border border-sky-300/45 bg-gradient-to-br from-sky-500/20 via-indigo-500/12 to-slate-900/35 p-3 flex flex-col justify-between gap-2">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-[10.5px] font-extrabold tracking-wider text-white/85 uppercase">
+                      <span className="text-[10.5px] font-extrabold tracking-wider text-sky-200 uppercase">
                         SYSTEM MEMORY
                       </span>
                       <button
                         type="button"
                         onClick={handleBoostRam}
-                        className="menu-coral-pill rounded-full px-2.5 py-0.5 text-[10px] font-black text-white cursor-pointer active:scale-95"
+                        className="menu-blue-pill rounded-xl px-2.5 py-0.5 text-[10px] font-black text-white cursor-pointer active:scale-95"
                       >
                         {boosting ? 'CLEANING…' : 'CLEAR CACHE'}
                       </button>
@@ -609,7 +614,7 @@ export const CrystalSettingsDrawer: React.FC<CrystalSettingsDrawerProps> = ({
                     </div>
                     <div className="h-1.5 rounded-full bg-white/15 overflow-hidden">
                       <div
-                        className="h-full rounded-full transition-all duration-500 bg-white/85"
+                        className="h-full rounded-full transition-all duration-500 bg-gradient-to-r from-cyan-300 to-sky-400"
                         style={{
                           width: `${memPct !== null ? Math.min(96, Math.max(8, memPct)) : 12}%`,
                         }}
@@ -617,12 +622,12 @@ export const CrystalSettingsDrawer: React.FC<CrystalSettingsDrawerProps> = ({
                     </div>
                   </div>
 
-                  <div className="rounded-[20px] border border-white/50 bg-white/8 p-3 flex flex-col justify-between gap-1.5">
+                  <div className="rounded-[20px] border border-emerald-300/45 bg-gradient-to-br from-emerald-500/20 via-teal-500/12 to-slate-900/35 p-3 flex flex-col justify-between gap-1.5">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-[10.5px] font-extrabold tracking-wider text-white/85 uppercase">
+                      <span className="text-[10.5px] font-extrabold tracking-wider text-emerald-200 uppercase">
                         ADBLOCK &amp; FAST AUDIO
                       </span>
-                      <span className="crystal-3d-pill crystal-3d-pill-active rounded-full px-2.5 py-0.5 text-[10px] font-black text-white">
+                      <span className="crystal-3d-pill crystal-3d-pill-active rounded-xl px-2.5 py-0.5 text-[10px] font-black text-white">
                         <span className="relative z-10">ACTIVE</span>
                       </span>
                     </div>
@@ -644,9 +649,9 @@ export const CrystalSettingsDrawer: React.FC<CrystalSettingsDrawerProps> = ({
                       onClose();
                       onOpenVoiceSearch();
                     }}
-                    className="menu-coral-pill rounded-[20px] px-3 py-2.5 flex items-center gap-2 text-left cursor-pointer active:scale-[0.98]"
+                    className="menu-coral-pill rounded-2xl px-3 py-2.5 flex items-center gap-2 text-left cursor-pointer active:scale-[0.98]"
                   >
-                    <span className="w-8 h-8 rounded-full crystal-orb flex items-center justify-center shrink-0">
+                    <span className="w-8 h-8 rounded-xl border border-white/60 bg-white/18 flex items-center justify-center shrink-0">
                       <Mic className="w-3.5 h-3.5 text-white" />
                     </span>
                     <div className="min-w-0">
@@ -661,9 +666,9 @@ export const CrystalSettingsDrawer: React.FC<CrystalSettingsDrawerProps> = ({
                       onSwitchMode('IPTV');
                       onClose();
                     }}
-                    className="menu-coral-pill rounded-[20px] px-3 py-2.5 flex items-center gap-2 text-left cursor-pointer active:scale-[0.98]"
+                    className="menu-coral-pill rounded-2xl px-3 py-2.5 flex items-center gap-2 text-left cursor-pointer active:scale-[0.98]"
                   >
-                    <span className="w-8 h-8 rounded-full crystal-orb flex items-center justify-center shrink-0">
+                    <span className="w-8 h-8 rounded-xl border border-white/60 bg-white/18 flex items-center justify-center shrink-0">
                       <Search className="w-3.5 h-3.5 text-white" />
                     </span>
                     <div className="min-w-0">
@@ -678,9 +683,9 @@ export const CrystalSettingsDrawer: React.FC<CrystalSettingsDrawerProps> = ({
                       onSwitchMode('HOME');
                       onClose();
                     }}
-                    className="col-span-2 sm:col-span-1 menu-coral-pill rounded-[20px] px-3 py-2.5 flex items-center gap-2 text-left cursor-pointer active:scale-[0.98]"
+                    className="col-span-2 sm:col-span-1 menu-coral-pill rounded-2xl px-3 py-2.5 flex items-center gap-2 text-left cursor-pointer active:scale-[0.98]"
                   >
-                    <span className="w-8 h-8 rounded-full crystal-orb flex items-center justify-center shrink-0">
+                    <span className="w-8 h-8 rounded-xl border border-white/60 bg-white/18 flex items-center justify-center shrink-0">
                       <Home className="w-3.5 h-3.5 text-white" />
                     </span>
                     <div className="min-w-0">
@@ -712,8 +717,8 @@ export const CrystalSettingsDrawer: React.FC<CrystalSettingsDrawerProps> = ({
                             }`}
                           >
                             <div className="text-[11px] font-black text-white truncate">{st.shortLabel}</div>
-                            <div className="text-[9.5px] font-semibold text-white/75 truncate">
-                              {st.id === 'golden3d' ? '3D Spheres' : st.id === 'h9' ? 'Gold Bar' : '3:4 Cards'}
+                            <div className="text-[9.5px] font-semibold text-amber-200/90 truncate">
+                              {st.id === 'golden3d' ? '3D Spheres' : st.id === 'h9' ? 'Gold Bar' : '3:4 Glass Cards'}
                             </div>
                           </button>
                         );
@@ -761,7 +766,7 @@ export const CrystalSettingsDrawer: React.FC<CrystalSettingsDrawerProps> = ({
                                 onUpdateExtended({ fontScale: sc });
                                 onToast(`Font Scale · ${ALPHA_FONT_SCALE_LABELS[sc]}`);
                               }}
-                              className={`h-8 rounded-full text-[11px] font-black cursor-pointer ${
+                              className={`h-8 rounded-xl text-[11px] font-black cursor-pointer ${
                                 active
                                   ? 'crystal-3d-pill-active text-amber-200'
                                   : 'crystal-3d-pill text-white/95'
@@ -791,10 +796,10 @@ export const CrystalSettingsDrawer: React.FC<CrystalSettingsDrawerProps> = ({
                           showTopBar: !(widgetPrefs.showTopBar ?? true),
                         })
                       }
-                      className="menu-coral-pill w-full h-11 rounded-full px-4 flex items-center justify-between cursor-pointer"
+                      className="menu-coral-pill w-full h-11 rounded-2xl px-4 flex items-center justify-between cursor-pointer"
                     >
                       <span className="flex items-center gap-2.5 text-xs font-extrabold text-white">
-                        <span className="w-2 h-2 rounded-full bg-white/70 border border-white" />
+                        <span className="w-2 h-2 rotate-45 rounded-[2px] bg-white/80 border border-white" />
                         <span>Top Widgets Bar</span>
                       </span>
                       <GlossyToggle checked={widgetPrefs.showTopBar ?? true} color="orange" />
@@ -808,10 +813,10 @@ export const CrystalSettingsDrawer: React.FC<CrystalSettingsDrawerProps> = ({
                           showClockWeather: !widgetPrefs.showClockWeather,
                         })
                       }
-                      className="menu-coral-pill w-full h-11 rounded-full px-4 flex items-center justify-between cursor-pointer"
+                      className="menu-coral-pill w-full h-11 rounded-2xl px-4 flex items-center justify-between cursor-pointer"
                     >
                       <span className="flex items-center gap-2.5 text-xs font-extrabold text-white">
-                        <span className="w-2 h-2 rounded-full bg-white/70 border border-white" />
+                        <span className="w-2 h-2 rotate-45 rounded-[2px] bg-white/80 border border-white" />
                         <span>Weather &amp; 24K Watch Widget</span>
                       </span>
                       <GlossyToggle checked={widgetPrefs.showClockWeather} color="orange" />
@@ -825,10 +830,10 @@ export const CrystalSettingsDrawer: React.FC<CrystalSettingsDrawerProps> = ({
                           showSports: !widgetPrefs.showSports,
                         })
                       }
-                      className="menu-coral-pill w-full h-11 rounded-full px-4 flex items-center justify-between cursor-pointer"
+                      className="menu-coral-pill w-full h-11 rounded-2xl px-4 flex items-center justify-between cursor-pointer"
                     >
                       <span className="flex items-center gap-2.5 text-xs font-extrabold text-white">
-                        <span className="w-2 h-2 rounded-full bg-white/70 border border-white" />
+                        <span className="w-2 h-2 rotate-45 rounded-[2px] bg-white/80 border border-white" />
                         <span>Cricket &amp; Sports Live Score</span>
                       </span>
                       <GlossyToggle checked={widgetPrefs.showSports} color="green" />
@@ -842,10 +847,10 @@ export const CrystalSettingsDrawer: React.FC<CrystalSettingsDrawerProps> = ({
                           showFest: !widgetPrefs.showFest,
                         })
                       }
-                      className="menu-coral-pill w-full h-11 rounded-full px-4 flex items-center justify-between cursor-pointer"
+                      className="menu-coral-pill w-full h-11 rounded-2xl px-4 flex items-center justify-between cursor-pointer"
                     >
                       <span className="flex items-center gap-2.5 text-xs font-extrabold text-white">
-                        <span className="w-2 h-2 rounded-full bg-white/70 border border-white" />
+                        <span className="w-2 h-2 rotate-45 rounded-[2px] bg-white/80 border border-white" />
                         <span>Festival Calendar (त्योहार)</span>
                       </span>
                       <GlossyToggle checked={widgetPrefs.showFest} color="green" />
@@ -859,10 +864,10 @@ export const CrystalSettingsDrawer: React.FC<CrystalSettingsDrawerProps> = ({
                           showStats: !widgetPrefs.showStats,
                         })
                       }
-                      className="menu-coral-pill w-full h-11 rounded-full px-4 flex items-center justify-between cursor-pointer"
+                      className="menu-coral-pill w-full h-11 rounded-2xl px-4 flex items-center justify-between cursor-pointer"
                     >
                       <span className="flex items-center gap-2.5 text-xs font-extrabold text-white">
-                        <span className="w-2 h-2 rounded-full bg-white/70 border border-white" />
+                        <span className="w-2 h-2 rotate-45 rounded-[2px] bg-white/80 border border-white" />
                         <span>RAM, CPU, Storage &amp; Net Gauges</span>
                       </span>
                       <GlossyToggle checked={widgetPrefs.showStats} color="orange" />
@@ -876,10 +881,10 @@ export const CrystalSettingsDrawer: React.FC<CrystalSettingsDrawerProps> = ({
                           showMusicMini: !(widgetPrefs.showMusicMini ?? true),
                         })
                       }
-                      className="menu-coral-pill w-full h-11 rounded-full px-4 flex items-center justify-between cursor-pointer"
+                      className="menu-coral-pill w-full h-11 rounded-2xl px-4 flex items-center justify-between cursor-pointer"
                     >
                       <span className="flex items-center gap-2.5 text-xs font-extrabold text-white">
-                        <span className="w-2 h-2 rounded-full bg-white/70 border border-white" />
+                        <span className="w-2 h-2 rotate-45 rounded-[2px] bg-white/80 border border-white" />
                         <span>Bottom Crystal Music Control Orb</span>
                       </span>
                       <GlossyToggle checked={widgetPrefs.showMusicMini ?? true} color="orange" />
@@ -890,10 +895,10 @@ export const CrystalSettingsDrawer: React.FC<CrystalSettingsDrawerProps> = ({
                       onClick={() =>
                         onUpdateExtended({ swipeBackEnabled: !extended.swipeBackEnabled })
                       }
-                      className="menu-coral-pill w-full h-11 rounded-full px-4 flex items-center justify-between cursor-pointer"
+                      className="menu-coral-pill w-full h-11 rounded-2xl px-4 flex items-center justify-between cursor-pointer"
                     >
                       <span className="flex items-center gap-2.5 text-xs font-extrabold text-white">
-                        <span className="w-2 h-2 rounded-full bg-white/70 border border-white" />
+                        <span className="w-2 h-2 rotate-45 rounded-[2px] bg-white/80 border border-white" />
                         <span>Edge Swipe-Back to Home</span>
                       </span>
                       <GlossyToggle checked={extended.swipeBackEnabled} color="green" />
@@ -902,10 +907,10 @@ export const CrystalSettingsDrawer: React.FC<CrystalSettingsDrawerProps> = ({
                     <button
                       type="button"
                       onClick={cycleTheme}
-                      className="menu-coral-pill w-full h-11 rounded-full px-4 flex items-center justify-between cursor-pointer"
+                      className="menu-coral-pill w-full h-11 rounded-2xl px-4 flex items-center justify-between cursor-pointer"
                     >
                       <span className="flex items-center gap-2.5 text-xs font-extrabold text-white">
-                        <span className="w-2 h-2 rounded-full bg-white/70 border border-white" />
+                        <span className="w-2 h-2 rotate-45 rounded-[2px] bg-white/80 border border-white" />
                         <span>Crystal Theme</span>
                       </span>
                       <span className="text-xs font-black text-amber-100">
@@ -980,7 +985,7 @@ export const CrystalSettingsDrawer: React.FC<CrystalSettingsDrawerProps> = ({
                       type="button"
                       onClick={onSyncGithubM3u}
                       disabled={isSyncingGithub}
-                      className="menu-coral-pill menu-coral-pill-active h-9 px-3.5 rounded-full flex items-center gap-1.5 text-xs font-black cursor-pointer shrink-0 disabled:opacity-60"
+                      className="menu-coral-pill menu-coral-pill-active h-9 px-3.5 rounded-2xl flex items-center gap-1.5 text-xs font-black cursor-pointer shrink-0 disabled:opacity-60"
                     >
                       <RefreshCw className={`w-3.5 h-3.5 ${isSyncingGithub ? 'animate-spin' : ''}`} />
                       <span>{isSyncingGithub ? 'Syncing…' : 'Sync Now'}</span>
@@ -992,7 +997,7 @@ export const CrystalSettingsDrawer: React.FC<CrystalSettingsDrawerProps> = ({
                     onClick={() =>
                       onUpdateExtended({ githubM3uAutoSync: !extended.githubM3uAutoSync })
                     }
-                    className="menu-coral-pill w-full h-11 rounded-full px-4 flex items-center justify-between text-xs font-black cursor-pointer"
+                    className="menu-coral-pill w-full h-11 rounded-2xl px-4 flex items-center justify-between text-xs font-black cursor-pointer"
                   >
                     <span>Auto-Sync GitHub IPTV on Startup</span>
                     <GlossyToggle checked={extended.githubM3uAutoSync} color="green" />
@@ -1004,7 +1009,7 @@ export const CrystalSettingsDrawer: React.FC<CrystalSettingsDrawerProps> = ({
                       <span>Import Custom GitHub M3U / Stream URL</span>
                     </div>
                     <div className="flex items-center gap-2">
-                      <div className="crystal-3d-input rounded-full flex items-center flex-1 min-w-0 h-10 px-3.5">
+                      <div className="crystal-3d-input rounded-2xl flex items-center flex-1 min-w-0 h-10 px-3.5">
                         <input
                           type="text"
                           value={m3uUrlDraft}
@@ -1017,7 +1022,7 @@ export const CrystalSettingsDrawer: React.FC<CrystalSettingsDrawerProps> = ({
                         type="button"
                         onClick={handleImportM3uSubmit}
                         disabled={importingM3u}
-                        className="menu-coral-pill menu-coral-pill-active h-10 px-4 rounded-full text-xs font-black cursor-pointer shrink-0 disabled:opacity-60"
+                        className="menu-coral-pill menu-coral-pill-active h-10 px-4 rounded-2xl text-xs font-black cursor-pointer shrink-0 disabled:opacity-60"
                       >
                         {importingM3u ? 'Loading…' : 'Import'}
                       </button>
@@ -1032,7 +1037,7 @@ export const CrystalSettingsDrawer: React.FC<CrystalSettingsDrawerProps> = ({
                       onSwitchMode('IPTV');
                       onClose();
                     }}
-                    className="menu-coral-pill menu-coral-pill-active h-11 rounded-full px-4 text-xs font-black cursor-pointer"
+                    className="menu-coral-pill menu-coral-pill-active h-11 rounded-2xl px-4 text-xs font-black cursor-pointer"
                   >
                     Open IPTV Pro Video Grid
                   </button>
@@ -1042,7 +1047,7 @@ export const CrystalSettingsDrawer: React.FC<CrystalSettingsDrawerProps> = ({
                       onSwitchMode('RADIO');
                       onClose();
                     }}
-                    className="menu-coral-pill h-11 rounded-full px-4 text-xs font-black cursor-pointer"
+                    className="menu-coral-pill h-11 rounded-2xl px-4 text-xs font-black cursor-pointer"
                   >
                     Open Fast Audio-Only Channels
                   </button>
@@ -1095,7 +1100,7 @@ export const CrystalSettingsDrawer: React.FC<CrystalSettingsDrawerProps> = ({
                   <button
                     type="button"
                     onClick={() => onUpdateExtended({ sponsorBlock: !extended.sponsorBlock })}
-                    className="menu-coral-pill w-full h-11 rounded-full px-4 flex items-center justify-between text-xs font-black cursor-pointer"
+                    className="menu-coral-pill w-full h-11 rounded-2xl px-4 flex items-center justify-between text-xs font-black cursor-pointer"
                   >
                     <span className="flex items-center gap-2">
                       <ShieldCheck className="w-4 h-4 text-emerald-300" />
@@ -1107,7 +1112,7 @@ export const CrystalSettingsDrawer: React.FC<CrystalSettingsDrawerProps> = ({
                   <button
                     type="button"
                     onClick={() => onUpdateExtended({ ytAutoPip: !extended.ytAutoPip })}
-                    className="menu-coral-pill w-full h-11 rounded-full px-4 flex items-center justify-between text-xs font-black cursor-pointer"
+                    className="menu-coral-pill w-full h-11 rounded-2xl px-4 flex items-center justify-between text-xs font-black cursor-pointer"
                   >
                     <span>Auto Floating Mini PiP on Mode Switch</span>
                     <GlossyToggle checked={extended.ytAutoPip} color="orange" />
@@ -1126,7 +1131,7 @@ export const CrystalSettingsDrawer: React.FC<CrystalSettingsDrawerProps> = ({
                             onUpdateExtended({ ytQuality: q });
                             onToast(`YT TV Quality: ${q}`);
                           }}
-                          className={`menu-coral-pill h-9 rounded-full text-[11px] font-black cursor-pointer ${
+                          className={`menu-coral-pill h-9 rounded-xl text-[11px] font-black cursor-pointer ${
                             extended.ytQuality === q ? 'menu-coral-pill-active' : ''
                           }`}
                         >
@@ -1143,7 +1148,7 @@ export const CrystalSettingsDrawer: React.FC<CrystalSettingsDrawerProps> = ({
                     onSwitchMode('YTTV');
                     onClose();
                   }}
-                  className="menu-coral-pill menu-coral-pill-active w-full h-11 rounded-full text-xs font-black cursor-pointer"
+                  className="menu-coral-pill menu-coral-pill-active w-full h-11 rounded-2xl text-xs font-black cursor-pointer"
                 >
                   Launch YT TV Ad-Free Pro
                 </button>
@@ -1157,7 +1162,7 @@ export const CrystalSettingsDrawer: React.FC<CrystalSettingsDrawerProps> = ({
                 <button
                   type="button"
                   onClick={() => onUpdateExtended({ jioEpgAuto: !extended.jioEpgAuto })}
-                  className="menu-coral-pill w-full h-11 rounded-full px-4 flex items-center justify-between text-xs font-black cursor-pointer"
+                  className="menu-coral-pill w-full h-11 rounded-2xl px-4 flex items-center justify-between text-xs font-black cursor-pointer"
                 >
                   <span>Auto-Sync Live EPG Program Guide</span>
                   <GlossyToggle checked={extended.jioEpgAuto} color="green" />
@@ -1177,7 +1182,7 @@ export const CrystalSettingsDrawer: React.FC<CrystalSettingsDrawerProps> = ({
                             onUpdateExtended({ jioLang: lang });
                             onToast(`JioTV Pack: ${lang}`);
                           }}
-                          className={`menu-coral-pill h-10 rounded-full text-xs font-black cursor-pointer ${
+                          className={`menu-coral-pill h-10 rounded-2xl text-xs font-black cursor-pointer ${
                             extended.jioLang === lang ? 'menu-coral-pill-active' : ''
                           }`}
                         >
@@ -1194,7 +1199,7 @@ export const CrystalSettingsDrawer: React.FC<CrystalSettingsDrawerProps> = ({
                     onSwitchMode('JIOTV');
                     onClose();
                   }}
-                  className="menu-coral-pill menu-coral-pill-active w-full h-11 rounded-full text-xs font-black cursor-pointer"
+                  className="menu-coral-pill menu-coral-pill-active w-full h-11 rounded-2xl text-xs font-black cursor-pointer"
                 >
                   Launch Jio TV+ Live
                 </button>
@@ -1212,7 +1217,7 @@ export const CrystalSettingsDrawer: React.FC<CrystalSettingsDrawerProps> = ({
                         includeGithubMusicTv: !extended.includeGithubMusicTv,
                       })
                     }
-                    className="menu-coral-pill w-full h-11 rounded-full px-4 flex items-center justify-between text-xs font-black cursor-pointer"
+                    className="menu-coral-pill w-full h-11 rounded-2xl px-4 flex items-center justify-between text-xs font-black cursor-pointer"
                   >
                     <span>Show GitHub Live Music TV inside S.Music</span>
                     <GlossyToggle checked={extended.includeGithubMusicTv} color="green" />
@@ -1233,7 +1238,7 @@ export const CrystalSettingsDrawer: React.FC<CrystalSettingsDrawerProps> = ({
                               onUpdateExtended({ audioEq: eq });
                               onToast(`Equalizer: ${eq}`);
                             }}
-                            className={`menu-coral-pill h-9 rounded-full text-[11px] font-black cursor-pointer ${
+                            className={`menu-coral-pill h-9 rounded-xl text-[11px] font-black cursor-pointer ${
                               extended.audioEq === eq ? 'menu-coral-pill-active' : ''
                             }`}
                           >
@@ -1252,7 +1257,7 @@ export const CrystalSettingsDrawer: React.FC<CrystalSettingsDrawerProps> = ({
                       onSwitchMode('SOTT');
                       onClose();
                     }}
-                    className="menu-coral-pill menu-coral-pill-active h-11 rounded-full px-4 text-xs font-black cursor-pointer"
+                    className="menu-coral-pill menu-coral-pill-active h-11 rounded-2xl px-4 text-xs font-black cursor-pointer"
                   >
                     Open S.OTT+ (30 Platforms)
                   </button>
@@ -1262,7 +1267,7 @@ export const CrystalSettingsDrawer: React.FC<CrystalSettingsDrawerProps> = ({
                       onSwitchMode('SMUSIC');
                       onClose();
                     }}
-                    className="menu-coral-pill menu-coral-pill-active h-11 rounded-full px-4 text-xs font-black cursor-pointer"
+                    className="menu-coral-pill menu-coral-pill-active h-11 rounded-2xl px-4 text-xs font-black cursor-pointer"
                   >
                     Open S.Music+ &amp; Music TV
                   </button>
@@ -1287,7 +1292,7 @@ export const CrystalSettingsDrawer: React.FC<CrystalSettingsDrawerProps> = ({
                   <button
                     type="button"
                     onClick={() => onUpdateExtended({ fastAudioZap: !extended.fastAudioZap })}
-                    className="menu-coral-pill w-full h-11 rounded-full px-4 flex items-center justify-between text-xs font-black cursor-pointer"
+                    className="menu-coral-pill w-full h-11 rounded-2xl px-4 flex items-center justify-between text-xs font-black cursor-pointer"
                   >
                     <span>Zero-Lag Audio-Only Mode (Skip Video)</span>
                     <GlossyToggle checked={extended.fastAudioZap} color="green" />
@@ -1307,7 +1312,7 @@ export const CrystalSettingsDrawer: React.FC<CrystalSettingsDrawerProps> = ({
                             onUpdateExtended({ sleepTimerMin: min });
                             onToast(min === 0 ? 'Sleep Timer Off' : `Sleep Timer set: ${min} min`);
                           }}
-                          className={`menu-coral-pill h-9 rounded-full text-[11px] font-black cursor-pointer ${
+                          className={`menu-coral-pill h-9 rounded-xl text-[11px] font-black cursor-pointer ${
                             extended.sleepTimerMin === min ? 'menu-coral-pill-active' : ''
                           }`}
                         >
@@ -1323,7 +1328,7 @@ export const CrystalSettingsDrawer: React.FC<CrystalSettingsDrawerProps> = ({
                     type="button"
                     onClick={onSyncGithubM3u}
                     disabled={isSyncingGithub}
-                    className="menu-coral-pill h-11 rounded-full px-4 flex items-center justify-center gap-2 text-xs font-black cursor-pointer disabled:opacity-60"
+                    className="menu-coral-pill h-11 rounded-2xl px-4 flex items-center justify-center gap-2 text-xs font-black cursor-pointer disabled:opacity-60"
                   >
                     <RefreshCw className={`w-3.5 h-3.5 ${isSyncingGithub ? 'animate-spin' : ''}`} />
                     <span>{isSyncingGithub ? 'Syncing GitHub…' : 'Sync GitHub Music & News'}</span>
@@ -1334,7 +1339,7 @@ export const CrystalSettingsDrawer: React.FC<CrystalSettingsDrawerProps> = ({
                       onSwitchMode('RADIO');
                       onClose();
                     }}
-                    className="menu-coral-pill menu-coral-pill-active h-11 rounded-full px-4 text-xs font-black cursor-pointer"
+                    className="menu-coral-pill menu-coral-pill-active h-11 rounded-2xl px-4 text-xs font-black cursor-pointer"
                   >
                     Open Radio &amp; News Audio
                   </button>
@@ -1351,7 +1356,7 @@ export const CrystalSettingsDrawer: React.FC<CrystalSettingsDrawerProps> = ({
                     onClick={() =>
                       onUpdateExtended({ offlineGestures: !extended.offlineGestures })
                     }
-                    className="menu-coral-pill w-full h-11 rounded-full px-4 flex items-center justify-between text-xs font-black cursor-pointer"
+                    className="menu-coral-pill w-full h-11 rounded-2xl px-4 flex items-center justify-between text-xs font-black cursor-pointer"
                   >
                     <span>Swipe Volume / Brightness &amp; Double-Tap Seek</span>
                     <GlossyToggle checked={extended.offlineGestures} color="green" />
@@ -1370,7 +1375,7 @@ export const CrystalSettingsDrawer: React.FC<CrystalSettingsDrawerProps> = ({
                             onUpdateExtended({ subtitleSize: sz });
                             onToast(`Subtitles: ${sz}`);
                           }}
-                          className={`menu-coral-pill h-9 rounded-full text-xs font-black cursor-pointer ${
+                          className={`menu-coral-pill h-9 rounded-xl text-xs font-black cursor-pointer ${
                             extended.subtitleSize === sz ? 'menu-coral-pill-active' : ''
                           }`}
                         >
@@ -1388,7 +1393,7 @@ export const CrystalSettingsDrawer: React.FC<CrystalSettingsDrawerProps> = ({
                       onSwitchMode('OFFVIDEO');
                       onClose();
                     }}
-                    className="menu-coral-pill menu-coral-pill-active h-11 rounded-full px-4 text-xs font-black cursor-pointer"
+                    className="menu-coral-pill menu-coral-pill-active h-11 rounded-2xl px-4 text-xs font-black cursor-pointer"
                   >
                     Open Video Player+ HD
                   </button>
@@ -1398,7 +1403,7 @@ export const CrystalSettingsDrawer: React.FC<CrystalSettingsDrawerProps> = ({
                       onSwitchMode('OFFMUSIC');
                       onClose();
                     }}
-                    className="menu-coral-pill menu-coral-pill-active h-11 rounded-full px-4 text-xs font-black cursor-pointer"
+                    className="menu-coral-pill menu-coral-pill-active h-11 rounded-2xl px-4 text-xs font-black cursor-pointer"
                   >
                     Open Music Player+ 3D
                   </button>
@@ -1426,7 +1431,7 @@ export const CrystalSettingsDrawer: React.FC<CrystalSettingsDrawerProps> = ({
                         onSelectDecoder(eng);
                         onToast(`iMPlayer Engine: ${eng}`);
                       }}
-                      className={`menu-coral-pill w-full h-10 rounded-full px-4 flex items-center justify-between text-xs font-black cursor-pointer ${
+                      className={`menu-coral-pill w-full h-10 rounded-2xl px-4 flex items-center justify-between text-xs font-black cursor-pointer ${
                         decoder === eng ? 'menu-coral-pill-active' : ''
                       }`}
                     >
@@ -1452,7 +1457,7 @@ export const CrystalSettingsDrawer: React.FC<CrystalSettingsDrawerProps> = ({
                           onSelectAspect(ar);
                           onToast(`Aspect Ratio: ${ar}`);
                         }}
-                        className={`menu-coral-pill h-10 rounded-full text-xs font-black cursor-pointer ${
+                        className={`menu-coral-pill h-10 rounded-2xl text-xs font-black cursor-pointer ${
                           aspectRatio === ar ? 'menu-coral-pill-active' : ''
                         }`}
                       >
@@ -1475,7 +1480,7 @@ export const CrystalSettingsDrawer: React.FC<CrystalSettingsDrawerProps> = ({
                           onUpdateExtended({ iptvQuality: q });
                           onToast(`IPTV Quality · ${q}`);
                         }}
-                        className={`menu-coral-pill h-10 rounded-full text-xs font-black cursor-pointer ${
+                        className={`menu-coral-pill h-10 rounded-2xl text-xs font-black cursor-pointer ${
                           (extended.iptvQuality || 'Auto (Best)') === q ? 'menu-coral-pill-active' : ''
                         }`}
                       >
@@ -1507,7 +1512,7 @@ export const CrystalSettingsDrawer: React.FC<CrystalSettingsDrawerProps> = ({
                       setPinEntry('');
                       setPinMode((m) => (m === 'verify' ? 'change' : 'verify'));
                     }}
-                    className="crystal-3d-pill rounded-full px-3.5 py-1 text-[10.5px] font-black text-white cursor-pointer"
+                    className="crystal-3d-pill rounded-xl px-3.5 py-1 text-[10.5px] font-black text-white cursor-pointer"
                   >
                     <span className="relative z-10">{pinMode === 'change' ? 'Cancel' : 'Change PIN'}</span>
                   </button>
@@ -1544,7 +1549,7 @@ export const CrystalSettingsDrawer: React.FC<CrystalSettingsDrawerProps> = ({
                 <button
                   type="button"
                   onClick={onToggleParental}
-                  className="menu-coral-pill menu-coral-pill-active w-full h-11 rounded-full px-4 flex items-center justify-between text-xs font-black cursor-pointer"
+                  className="menu-coral-pill menu-coral-pill-active w-full h-11 rounded-2xl px-4 flex items-center justify-between text-xs font-black cursor-pointer"
                 >
                   <span>{parentalLocked ? 'Parental Lock Active' : 'Parental Lock Disabled'}</span>
                   <GlossyToggle checked={parentalLocked} color="orange" />
@@ -1576,7 +1581,7 @@ export const CrystalSettingsDrawer: React.FC<CrystalSettingsDrawerProps> = ({
                         onSelectAppTheme?.(DEFAULT_CRYSTAL_THEME_561.id);
                         onToast(`Restored ${DEFAULT_CRYSTAL_THEME_561.code} ${DEFAULT_CRYSTAL_THEME_561.name}`);
                       }}
-                      className="menu-coral-pill rounded-full px-3 py-1 text-[10px] font-black cursor-pointer"
+                      className="menu-coral-pill rounded-xl px-3 py-1 text-[10px] font-black cursor-pointer"
                     >
                       Default #001
                     </button>
@@ -1602,7 +1607,7 @@ export const CrystalSettingsDrawer: React.FC<CrystalSettingsDrawerProps> = ({
                     </span>
                   </div>
 
-                  <div className="crystal-3d-input rounded-full flex items-center px-3.5 py-1.5">
+                  <div className="crystal-3d-input rounded-2xl flex items-center px-3.5 py-1.5">
                     <input
                       type="text"
                       value={drawerThemeSearch}
@@ -1622,7 +1627,7 @@ export const CrystalSettingsDrawer: React.FC<CrystalSettingsDrawerProps> = ({
                         setDrawerThemeFamily('ALL');
                         setDrawerThemeLimit(48);
                       }}
-                      className={`px-3 py-1 rounded-full text-[10px] font-black whitespace-nowrap cursor-pointer ${
+                      className={`px-3 py-1 rounded-xl text-[10px] font-black whitespace-nowrap cursor-pointer ${
                         drawerThemeFamily === 'ALL'
                           ? 'crystal-3d-pill crystal-3d-pill-active text-white'
                           : 'crystal-3d-pill text-white/90'
@@ -1638,7 +1643,7 @@ export const CrystalSettingsDrawer: React.FC<CrystalSettingsDrawerProps> = ({
                           setDrawerThemeFamily(fam);
                           setDrawerThemeLimit(48);
                         }}
-                        className={`px-3 py-1 rounded-full text-[10px] font-bold whitespace-nowrap cursor-pointer ${
+                        className={`px-3 py-1 rounded-xl text-[10px] font-bold whitespace-nowrap cursor-pointer ${
                           drawerThemeFamily === fam
                             ? 'crystal-3d-pill crystal-3d-pill-active text-white'
                             : 'crystal-3d-pill text-white/90'
@@ -1683,7 +1688,7 @@ export const CrystalSettingsDrawer: React.FC<CrystalSettingsDrawerProps> = ({
                               {th.code}
                             </span>
                             {active && (
-                              <span className="w-4 h-4 rounded-full bg-white text-slate-900 flex items-center justify-center shadow">
+                              <span className="w-4 h-4 rounded-md bg-white text-slate-900 flex items-center justify-center shadow">
                                 <Check className="w-2.5 h-2.5 stroke-[3]" />
                               </span>
                             )}
@@ -1702,7 +1707,7 @@ export const CrystalSettingsDrawer: React.FC<CrystalSettingsDrawerProps> = ({
                     <button
                       type="button"
                       onClick={() => setDrawerThemeLimit((n) => n + 72)}
-                      className="crystal-3d-pill w-full py-2 rounded-full text-[11px] font-black text-white cursor-pointer"
+                      className="crystal-3d-pill w-full py-2 rounded-2xl text-[11px] font-black text-white cursor-pointer"
                     >
                       <span className="relative z-10">
                         Load More ({matched561.length - drawerThemeLimit} more themes)
@@ -1745,9 +1750,9 @@ export const CrystalSettingsDrawer: React.FC<CrystalSettingsDrawerProps> = ({
                         key={pa.name}
                         type="button"
                         onClick={() => onSelectPillAccent(idx)}
-                        style={{ background: `linear-gradient(90deg, ${pa.c1}, ${pa.c2})` }}
-                        className={`h-9 rounded-full px-3 text-xs font-black border-2 cursor-pointer ${
-                          pillAccentIdx === idx ? 'border-white' : 'border-white/40 opacity-85'
+                        style={{ background: `linear-gradient(135deg, ${pa.c1}, ${pa.c2})` }}
+                        className={`menu-square-pill h-9 rounded-2xl px-3 text-xs font-black border-2 cursor-pointer ${
+                          pillAccentIdx === idx ? 'border-white' : 'border-white/50 opacity-90'
                         }`}
                       >
                         {pa.name}
@@ -1766,7 +1771,7 @@ export const CrystalSettingsDrawer: React.FC<CrystalSettingsDrawerProps> = ({
                     <RainbowCrystalAppIcon size={28} />
                     <span className="text-sm font-black">Alpha + (Windows Edition)</span>
                   </div>
-                  <span className="crystal-3d-pill rounded-full px-3 py-0.5 text-[10px] font-black text-white">
+                  <span className="crystal-3d-pill rounded-xl px-3 py-0.5 text-[10px] font-black text-white">
                     <span className="relative z-10">Made by Shwett Kumar</span>
                   </span>
                 </div>
@@ -1774,7 +1779,7 @@ export const CrystalSettingsDrawer: React.FC<CrystalSettingsDrawerProps> = ({
                   All-in-One Desktop Crystal Glass Entertainment Suite · 3 Home Wheel Styles · 561 Themes · 4K/2K IPTV+ · YouTube+ · S.Cinema+ · Offline Media+
                 </div>
                 <div className="space-y-1.5 text-white/90 leading-relaxed">
-                  <p>• Use mouse wheel, arrow keys, or drag on the Home screen to spin Golden 3D, Horizontal 9, or Classic Round cards.</p>
+                  <p>• Use mouse wheel, arrow keys, or drag on the Home screen to spin Golden 3D, Horizontal 9, or Classic 3:4 glass cards.</p>
                   <p>• होम स्क्रीन पर माउस व्हील, कीबोर्ड एरो या ड्रैग करके 3D व्हील घुमाएँ और किसी भी ऐप पर क्लिक करके तुरंत खोलें।</p>
                   <p>• IPTV+ &amp; Offline Video+ default to Stretch edge-to-edge playback with 4K (2160p) &amp; 2K (1440p) quality modes.</p>
                   <p>• Message+ में WhatsApp, Telegram, Discord, Instagram, Facebook, X और सभी ऐप्स एक साथ चलते हैं।</p>
@@ -1782,7 +1787,7 @@ export const CrystalSettingsDrawer: React.FC<CrystalSettingsDrawerProps> = ({
                 <button
                   type="button"
                   onClick={onResetDefaults}
-                  className="menu-coral-pill w-full h-10 rounded-full flex items-center justify-center gap-2 text-xs font-black text-white cursor-pointer"
+                  className="menu-coral-pill w-full h-10 rounded-2xl flex items-center justify-center gap-2 text-xs font-black text-white cursor-pointer"
                 >
                   <RotateCcw className="w-3.5 h-3.5" />
                   <span>Restore All Settings to Default</span>

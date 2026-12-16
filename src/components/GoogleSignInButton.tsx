@@ -5,6 +5,7 @@ interface GoogleSignInButtonProps {
   loading?: boolean;
   label?: string;
   compact?: boolean;
+  squareRound?: boolean;
 }
 
 /**
@@ -15,12 +16,15 @@ export const GoogleSignInButton: React.FC<GoogleSignInButtonProps> = ({
   loading = false,
   label = 'Sign in with Google',
   compact = false,
+  squareRound = false,
 }) => (
   <button
     type="button"
     onClick={onClick}
     disabled={loading}
-    className={`gsi-material-button inline-flex items-center justify-center gap-2.5 rounded-full bg-white text-[#1f1f1f] border border-[#747775]/40 shadow-[0_6px_18px_rgba(0,0,0,0.28)] hover:bg-[#f8faff] active:scale-[0.98] transition-all cursor-pointer disabled:opacity-65 shrink-0 ${
+    className={`gsi-material-button inline-flex items-center justify-center gap-2.5 ${
+      squareRound ? 'rounded-[10px]' : 'rounded-full'
+    } bg-white text-[#1f1f1f] border border-[#747775]/40 shadow-[0_6px_18px_rgba(0,0,0,0.28)] hover:bg-[#f8faff] active:scale-[0.98] transition-all cursor-pointer disabled:opacity-65 shrink-0 ${
       compact ? 'h-9 px-3.5 text-xs' : 'h-10 px-4 text-[13px]'
     }`}
   >

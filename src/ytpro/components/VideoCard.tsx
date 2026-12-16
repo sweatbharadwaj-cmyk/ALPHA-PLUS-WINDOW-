@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import {
   Ban,
   Check,
+  Download,
   EyeOff,
   Headphones,
   ListPlus,
@@ -18,6 +19,8 @@ interface VideoCardProps {
   onListenAudio?: (video: VideoItem) => void;
   onToggleQueue?: (video: VideoItem) => void;
   inQueue?: boolean;
+  onToggleDownload?: (video: VideoItem) => void;
+  inDownloads?: boolean;
   onNotInterested?: (video: VideoItem) => void;
   onBlockChannel?: (channel: string) => void;
   compact?: boolean;
@@ -57,6 +60,8 @@ export function VideoCard({
   onListenAudio,
   onToggleQueue,
   inQueue = false,
+  onToggleDownload,
+  inDownloads = false,
   onNotInterested,
   onBlockChannel,
   compact = false,
@@ -342,8 +347,8 @@ export function VideoCard({
           )}
         </button>
 
-        {/* Top-Right Compact Transparent Actions: Hover Audio/Queue + Always-Accessible 3-Dot Menu */}
-        {(onListenAudio || onToggleQueue || onNotInterested || onBlockChannel) && (
+        {/* Top-Right Compact Transparent Actions: Hover Audio/Queue/Save + Always-Accessible 3-Dot Menu */}
+        {(onListenAudio || onToggleQueue || onToggleDownload || onNotInterested || onBlockChannel) && (
           <div className="absolute top-1.5 right-1.5 flex items-center gap-1 z-10">
             {onListenAudio && (
               <button
@@ -356,7 +361,29 @@ export function VideoCard({
                 title="Listen as Background Audio (YT Music)"
                 aria-label="Listen as Audio"
               >
-                <Headphones className="w-3 h-3 mx-icon-shadow" />
+                <Headphones className="w-3 h-3 text-amber-200 mx-icon-shadow" />
+              </button>
+            )}
+            {onToggleDownload && (
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onToggleDownload(video);
+                }}
+                className={`hidden sm:flex opacity-0 group-hover:opacity-100 transition-opacity w-7 h-7 rounded-full items-center justify-center ${
+                  inDownloads
+                    ? 'vision-3d-orb-active text-white'
+                    : 'vision-3d-orb text-white'
+                }`}
+                title={inDownloads ? 'Saved Offline' : 'Save / Download'}
+                aria-label={inDownloads ? 'Saved Offline' : 'Save / Download'}
+              >
+                {inDownloads ? (
+                  <Check className="w-3 h-3 text-emerald-200 mx-icon-shadow" />
+                ) : (
+                  <Download className="w-3 h-3 text-cyan-200 mx-icon-shadow" />
+                )}
               </button>
             )}
             {onToggleQueue && (
@@ -416,6 +443,23 @@ export function VideoCard({
               >
                 <Headphones className="w-3.5 h-3.5 text-amber-700 shrink-0" />
                 <span>Play as Audio (YT Music)</span>
+              </button>
+            )}
+            {onToggleDownload && (
+              <button
+                type="button"
+                onClick={() => {
+                  setMenuOpen(false);
+                  onToggleDownload(video);
+                }}
+                className="w-full px-3 py-2 rounded-xl hover:bg-white/40 text-left font-semibold text-[#0F172A] flex items-center gap-2"
+              >
+                {inDownloads ? (
+                  <Check className="w-3.5 h-3.5 text-emerald-700 shrink-0" />
+                ) : (
+                  <Download className="w-3.5 h-3.5 text-cyan-700 shrink-0" />
+                )}
+                <span>{inDownloads ? 'Remove from Saved' : 'Save / Download'}</span>
               </button>
             )}
             {onToggleQueue && (

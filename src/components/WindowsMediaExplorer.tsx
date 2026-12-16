@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   ArrowUpDown,
   Camera,
+  ChevronLeft,
   Disc3,
   Eye,
   EyeOff,
@@ -158,6 +159,7 @@ export const WindowsMediaExplorer: React.FC<WindowsMediaExplorerProps> = ({
   const isVideo = kind === 'video';
   const [files, setFiles] = useState<WindowsMediaFile[]>([]);
   const [activeId, setActiveId] = useState<string | null>(null);
+  const [remuxIds, setRemuxIds] = useState<Set<string>>(() => new Set());
   const [scanning, setScanning] = useState(false);
   const [folderFilter, setFolderFilter] = useState('All Folders');
   const [libraryTab, setLibraryTab] = useState<'folders' | 'all' | 'favorites'>('all');
@@ -177,8 +179,7 @@ export const WindowsMediaExplorer: React.FC<WindowsMediaExplorerProps> = ({
   const [viewMode, setViewMode] = useState<'list' | 'grid'>(isVideo ? 'grid' : 'list');
   const [isDragOver, setIsDragOver] = useState(false);
 
-  // Corner Drawers (Bottom-Left Sort/Filter Drawer & Bottom-Right Settings/EQ/Controls Menu Drawer)
-  const [sortMenuOpen, setSortMenuOpen] = useState(false);
+  // Unified Corner Menu Drawer (Library, Sort, Search, EQ / Video Controls, Back & Home)
   const [rightMenuOpen, setRightMenuOpen] = useState(false);
 
   // Playback controls
@@ -787,11 +788,11 @@ export const WindowsMediaExplorer: React.FC<WindowsMediaExplorerProps> = ({
         }}
       />
 
-      {/* TINY TRANSLUCENT MACBOOK-STYLE TOP CORNER WINDOW & BACK PILL (ZERO BULKY TOP HEADER!) */}
+      {/* TINY TRANSLUCENT MACBOOK-STYLE TOP-RIGHT CORNER WINDOW & BACK PILL */}
       <MacWindowCornerControls
         onBack={onBackHome}
         backLabel="Back to Home"
-        position="top-left"
+        position="top-right"
         testId={isVideo ? 'video-mac-corner-pill' : 'audio-mac-corner-pill'}
       />
 
@@ -843,7 +844,7 @@ export const WindowsMediaExplorer: React.FC<WindowsMediaExplorerProps> = ({
       )}
 
       {/* ==================== MAIN CRYSTAL STAGE (PURE TRANSLUCENT CRYSTAL — ZERO UGLY BLACK BOXES!) ==================== */}
-      <main className="relative z-10 flex-1 min-h-0 flex flex-col overflow-hidden pt-11 px-3 sm:px-6 pb-2">
+      <main className="relative z-10 flex-1 min-h-0 flex flex-col overflow-hidden pt-11 pl-3 sm:pl-6 pr-3 sm:pr-6 pb-2">
         {!isVideo ? (
           /* ==================== CRYSTAL AUDIO PLAYER+ (CENTER: OPEN FILE / CRYSTAL VINYL & SONG LIST ONLY!) ==================== */
           <div
@@ -1106,8 +1107,12 @@ export const WindowsMediaExplorer: React.FC<WindowsMediaExplorerProps> = ({
                 >
                   <video
                     ref={videoRef}
-                    key={activeFile.id}
-                    src={activeFile.streamUrl}
+                    key={`${activeFile.id}_${remuxIds.has(activeFile.id) ? 'remux' : 'raw'}`}
+                    src={
+                      remuxIds.has(activeFile.id) && activeFile.path
+                        ? `/api/local-media/remux?p=${encodeURIComponent(activeFile.path)}`
+                        : activeFile.streamUrl
+                    }
                     controls
                     autoPlay
                     onPlay={() => {
@@ -1115,6 +1120,25 @@ export const WindowsMediaExplorer: React.FC<WindowsMediaExplorerProps> = ({
                       ensureWebAudioChain(videoRef.current);
                     }}
                     onPause={() => setIsPlaying(false)}
+                    onLoadedMetadata={(e) => {
+                      const v = e.currentTarget;
+                      if (
+                        v.videoWidth === 0 &&
+                        activeFile.path &&
+                        !remuxIds.has(activeFile.id)
+                      ) {
+                        setRemuxIds((prev) => new Set(prev).add(activeFile.id));
+                        onToast(`Transcoding ${activeFile.ext || 'video'} stream via FFmpeg…`);
+                      }
+                    }}
+                    onError={() => {
+                      if (activeFile.path && !remuxIds.has(activeFile.id)) {
+                        setRemuxIds((prev) => new Set(prev).add(activeFile.id));
+                        onToast(`Converting ${activeFile.ext || 'video'} codec via FFmpeg…`);
+                      } else {
+                        onToast('Video codec unsupported by browser — open from local folder to FFmpeg-remux');
+                      }
+                    }}
                     onTimeUpdate={(e) => {
                       const t = e.currentTarget.currentTime;
                       setCurrentTime(t);
@@ -1158,17 +1182,70 @@ export const WindowsMediaExplorer: React.FC<WindowsMediaExplorerProps> = ({
                 </div>
 
                 {/* Compact Translucent Crystal Now-Playing Info Strip */}
-                <div className="crystal-glass rounded-full px-4 py-2 border border-white/30 flex items-center justify-between gap-3 shrink-0">
+                <div className="crystal-glass rounded-full px-3 sm:px-4 py-2 border border-white/30 flex items-center justify-between gap-2 shrink-0 overflow-x-auto no-scrollbar">
                   <div className="min-w-0 flex-1">
                     <div className="text-xs sm:text-sm font-black text-white truncate">
                       {activeFile.name}
                     </div>
                     <div className="text-[10.5px] font-semibold text-white/80 truncate">
                       {activeFile.folder} · {activeFile.ext} · {formatBytes(activeFile.size)}
+                      {remuxIds.has(activeFile.id) ? ' · FFmpeg HD' : ''}
                       {subtitleName ? ` · CC: ${subtitleName}` : ''}
                     </div>
                   </div>
-                  <div className="flex items-center gap-2 shrink-0">
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (videoRef.current) {
+                          videoRef.current.currentTime = Math.max(0, videoRef.current.currentTime - 10);
+                          showGestureHud('Seek', '-10s');
+                        }
+                      }}
+                      aria-label="Rewind 10 seconds"
+                      className="menu-blue-pill h-7 px-2.5 rounded-full text-[10px] font-black text-cyan-100 cursor-pointer"
+                    >
+                      -10s
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (videoRef.current) {
+                          videoRef.current.currentTime = Math.min(
+                            videoRef.current.duration || videoRef.current.currentTime + 10,
+                            videoRef.current.currentTime + 10
+                          );
+                          showGestureHud('Seek', '+10s');
+                        }
+                      }}
+                      aria-label="Forward 10 seconds"
+                      className="menu-blue-pill h-7 px-2.5 rounded-full text-[10px] font-black text-cyan-100 cursor-pointer"
+                    >
+                      +10s
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const idx = SPEED_OPTIONS.indexOf(playbackSpeed);
+                        const next = SPEED_OPTIONS[(idx + 1) % SPEED_OPTIONS.length];
+                        setPlaybackSpeed(next);
+                        showGestureHud('Speed', `${next}x`);
+                      }}
+                      aria-label="Cycle playback speed"
+                      className="menu-teal-pill h-7 px-2.5 rounded-full text-[10px] font-black text-emerald-100 cursor-pointer"
+                    >
+                      {playbackSpeed}x
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setAspectMode((m) => (m === 'fill' ? 'contain' : m === 'contain' ? 'cover' : 'fill'))
+                      }
+                      aria-label="Cycle aspect mode"
+                      className="menu-coral-pill h-7 px-2.5 rounded-full text-[10px] font-black text-amber-100 cursor-pointer"
+                    >
+                      {aspectMode === 'fill' ? 'Stretch' : aspectMode === 'cover' ? 'Crop' : 'Fit'}
+                    </button>
                     <button
                       type="button"
                       onClick={() => stepFile(-1)}
@@ -1409,259 +1486,36 @@ export const WindowsMediaExplorer: React.FC<WindowsMediaExplorerProps> = ({
         )}
       </main>
 
-      {/* ==================== BOTTOM GLOSSY CRYSTAL DOCK (ALL BUTTONS MOVED TO BOTTOM!) ==================== */}
+      {/* ==================== SINGLE BOTTOM-LEFT CRYSTAL MENU ORB ==================== */}
       <footer
         style={{
-          paddingLeft: 'calc(env(safe-area-inset-left, 0px) + 12px)',
-          paddingRight: 'calc(env(safe-area-inset-right, 0px) + 12px)',
-          paddingBottom: 'calc(env(safe-area-inset-bottom, 0px) + 10px)',
+          paddingLeft: 'calc(env(safe-area-inset-left, 0px) + 14px)',
+          paddingRight: 'calc(env(safe-area-inset-right, 0px) + 14px)',
+          paddingBottom: 'calc(env(safe-area-inset-bottom, 0px) + 12px)',
         }}
-        className="relative z-30 shrink-0 w-full pt-1 flex items-end justify-between gap-2"
+        className="pointer-events-none relative z-30 shrink-0 w-full pt-1 flex items-end justify-start"
       >
-        {/* Bottom-Left Corner: Sort (Recent / Name / Size) & Filter Orb (same Menu-dot polish!) */}
-        <MediaDockOrb
-          icon={<ArrowUpDown className="w-4 h-4 text-amber-200" />}
-          label="Sort"
-          active={sortMenuOpen}
-          badgeDot={hasSortOrFilterActive}
-          onClick={() => {
-            setRightMenuOpen(false);
-            setSortMenuOpen((o) => !o);
-          }}
-          ariaLabel="Sort and Filter Files (Recent, Name, Size)"
-          testId="media-left-sort-orb"
-        />
-
-        {/* Bottom-Center: Unified Glossy Crystal Action Orbs (Folders, Files, Fav, Open Folder, Open File) */}
-        <div className="flex items-center justify-center gap-2 sm:gap-3 overflow-x-auto no-scrollbar py-1 px-1">
-          {isVideo && (
-            <>
-              <MediaDockOrb
-                icon={<Folder className="w-4 h-4 text-sky-200" />}
-                label="Folders"
-                active={libraryTab === 'folders' && !activeFile}
-                onClick={() => {
-                  setActiveId(null);
-                  setLibraryTab('folders');
-                }}
-                ariaLabel="View Video Folders"
-                testId="video-dock-folders"
-              />
-              <MediaDockOrb
-                icon={<FileVideo className="w-4 h-4 text-white" />}
-                label="Videos"
-                active={libraryTab === 'all' && !activeFile}
-                onClick={() => {
-                  setActiveId(null);
-                  setLibraryTab('all');
-                }}
-                ariaLabel="View All Videos"
-                testId="video-dock-all"
-              />
-              <MediaDockOrb
-                icon={<Heart className="w-4 h-4 text-rose-300" />}
-                label="Fav"
-                active={libraryTab === 'favorites' && !activeFile}
-                onClick={() => {
-                  setActiveId(null);
-                  setLibraryTab('favorites');
-                }}
-                ariaLabel="Favorite Videos"
-                testId="video-dock-fav"
-              />
-            </>
-          )}
-
+        <div className="pointer-events-auto">
           <MediaDockOrb
-            icon={<FolderOpen className="w-4 h-4 text-amber-200" />}
-            label="Folder"
-            onClick={() => void handleBrowseWindowsFolder()}
-            ariaLabel="Open Windows Folder"
-            testId="windows-browse-folder-btn"
-          />
-
-          <MediaDockOrb
-            icon={<Upload className="w-4 h-4 text-emerald-200" />}
-            label="Open File"
-            onClick={() => fileInputRef.current?.click()}
-            ariaLabel="Open Local Files"
-            testId="windows-open-files-btn"
+            icon={<LuxuryMenuCommandIcon size={20} />}
+            label="Menu"
+            active={rightMenuOpen}
+            badgeDot={hasSortOrFilterActive}
+            onClick={() => setRightMenuOpen(true)}
+            ariaLabel="Open Player Menu and Library Controls"
+            testId="media-right-menu-orb"
           />
         </div>
-
-        {/* Bottom-Right Corner: Flagship Luxury Menu & Settings Orb (EQ 60Hz–14kHz / Video Controls / Settings) */}
-        <MediaDockOrb
-          icon={<LuxuryMenuCommandIcon size={20} />}
-          label="Menu"
-          active={rightMenuOpen}
-          onClick={() => {
-            setSortMenuOpen(false);
-            setRightMenuOpen(true);
-          }}
-          ariaLabel="Open Player Menu and Settings"
-          testId="media-right-menu-orb"
-        />
       </footer>
 
-      {/* ==================== BOTTOM-LEFT CORNER SORT & FILTER CRYSTAL DRAWER (Recent · Name · Size · Search) ==================== */}
-      {sortMenuOpen && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label="Sort and Filter"
-          data-testid="media-sort-drawer"
-          className="fixed inset-0 z-[80] flex items-end justify-start bg-black/45 backdrop-blur-xs p-3 sm:p-4"
-          onClick={() => setSortMenuOpen(false)}
-        >
-          <div
-            onClick={(e) => e.stopPropagation()}
-            className="menu-glass-shell w-full max-w-[320px] rounded-[26px] p-4 text-white space-y-3.5"
-          >
-            <div className="flex items-center justify-between pb-2 border-b border-white/15">
-              <div className="flex items-center gap-2">
-                <ArrowUpDown className="w-4 h-4 text-amber-200" />
-                <span className="text-sm font-black">Sort &amp; Filter</span>
-              </div>
-              <button
-                type="button"
-                onClick={() => setSortMenuOpen(false)}
-                aria-label="Close sort drawer"
-                className="crystal-orb w-8 h-8 rounded-full flex items-center justify-center cursor-pointer"
-              >
-                <X className="w-3.5 h-3.5" />
-              </button>
-            </div>
-
-            {/* Search */}
-            <div className="crystal-3d-input rounded-full flex items-center gap-2 h-9 px-3.5">
-              <Search className="w-3.5 h-3.5 text-amber-200 relative z-10 shrink-0" />
-              <input
-                type="text"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder={`Search ${isVideo ? 'videos' : 'songs'}…`}
-                className="relative z-10 flex-1 min-w-0 bg-transparent text-xs font-bold text-white placeholder:text-white/70 focus:outline-none"
-              />
-              {searchQuery && (
-                <button
-                  type="button"
-                  onClick={() => setSearchQuery('')}
-                  className="relative z-10 text-white/80 hover:text-white cursor-pointer"
-                >
-                  <X className="w-3.5 h-3.5" />
-                </button>
-              )}
-            </div>
-
-            {/* Sort By: Recent · Name · Size */}
-            <div className="space-y-1.5">
-              <div className="text-[10.5px] font-extrabold text-amber-200 uppercase tracking-wider">
-                Sort Order
-              </div>
-              <div className="grid grid-cols-3 gap-1.5">
-                {(['recent', 'name', 'size'] as const).map((s) => (
-                  <button
-                    key={s}
-                    type="button"
-                    onClick={() => setSortBy(s)}
-                    className={`menu-coral-pill h-9 rounded-full text-xs font-black cursor-pointer ${
-                      sortBy === s ? 'menu-coral-pill-active text-white' : 'text-white/90'
-                    }`}
-                  >
-                    {s === 'recent' ? 'Recent' : s === 'name' ? 'Name' : 'Size'}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            {/* Grid / List View for Video */}
-            {isVideo && (
-              <div className="space-y-1.5">
-                <div className="text-[10.5px] font-extrabold text-amber-200 uppercase tracking-wider">
-                  Layout
-                </div>
-                <div className="grid grid-cols-2 gap-1.5">
-                  <button
-                    type="button"
-                    onClick={() => setViewMode('grid')}
-                    className={`menu-coral-pill h-9 rounded-full text-xs font-black flex items-center justify-center gap-1.5 cursor-pointer ${
-                      viewMode === 'grid' ? 'menu-coral-pill-active text-white' : 'text-white/90'
-                    }`}
-                  >
-                    <Grid2x2 className="w-3.5 h-3.5" />
-                    <span>Grid</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setViewMode('list')}
-                    className={`menu-coral-pill h-9 rounded-full text-xs font-black flex items-center justify-center gap-1.5 cursor-pointer ${
-                      viewMode === 'list' ? 'menu-coral-pill-active text-white' : 'text-white/90'
-                    }`}
-                  >
-                    <List className="w-3.5 h-3.5" />
-                    <span>List</span>
-                  </button>
-                </div>
-              </div>
-            )}
-
-            {/* Loaded Folders Filter */}
-            {folders.length > 1 && (
-              <div className="space-y-1.5">
-                <div className="text-[10.5px] font-extrabold text-cyan-200 uppercase tracking-wider">
-                  Folders
-                </div>
-                <div className="flex flex-wrap gap-1.5 max-h-28 overflow-y-auto crystal-scroll">
-                  {folders.map((folder) => (
-                    <button
-                      key={folder}
-                      type="button"
-                      onClick={() => {
-                        setFolderFilter(folder);
-                        setSortMenuOpen(false);
-                      }}
-                      className={`menu-coral-pill h-8 px-3 rounded-full text-[11px] font-black cursor-pointer ${
-                        folderFilter === folder ? 'menu-coral-pill-active text-white' : 'text-white/90'
-                      }`}
-                    >
-                      {folderMeta[folder]?.rename || folder}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            {hiddenFolderCount > 0 && (
-              <button
-                type="button"
-                onClick={() => {
-                  setFolderMeta((prev) => {
-                    const next: Record<string, FolderCustomMeta> = {};
-                    for (const [k, v] of Object.entries(prev)) {
-                      next[k] = { ...v, hidden: false };
-                    }
-                    return next;
-                  });
-                  onToast(`Restored ${hiddenFolderCount} hidden folder(s)`);
-                }}
-                className="menu-coral-pill w-full h-9 rounded-full text-xs font-black flex items-center justify-center gap-1.5 cursor-pointer"
-              >
-                <Eye className="w-3.5 h-3.5" />
-                <span>Unhide Folders ({hiddenFolderCount})</span>
-              </button>
-            )}
-          </div>
-        </div>
-      )}
-
-      {/* ==================== BOTTOM-RIGHT CORNER LUXURY MENU & SETTINGS DRAWER (EQ + 60Hz–14kHz / VIDEO PRO CONTROLS) ==================== */}
+      {/* ==================== UNIFIED PLAYER MENU DRAWER (LIBRARY · SEARCH · SORT · EQ/VIDEO CONTROLS · BACK/HOME) ==================== */}
       {rightMenuOpen && (
         <div
           role="dialog"
           aria-modal="true"
           aria-label="Player Menu and Settings"
           data-testid="media-right-menu-drawer"
-          className="fixed inset-0 z-[80] flex justify-end bg-black/50 backdrop-blur-sm"
+          className="fixed inset-0 z-[80] flex justify-start bg-black/50 backdrop-blur-sm"
           onClick={() => setRightMenuOpen(false)}
         >
           <div
@@ -1676,7 +1530,7 @@ export const WindowsMediaExplorer: React.FC<WindowsMediaExplorerProps> = ({
                 </span>
                 <div>
                   <div className="text-sm font-black">
-                    {isVideo ? 'Video Player Menu' : 'Audio EQ & Settings'}
+                    {isVideo ? 'Video Player Menu' : 'Audio Player Menu'}
                   </div>
                   <div className="text-[10.5px] font-semibold text-white/75">
                     {files.length} local {kind} file{files.length === 1 ? '' : 's'}
@@ -1691,6 +1545,184 @@ export const WindowsMediaExplorer: React.FC<WindowsMediaExplorerProps> = ({
               >
                 <X className="w-4 h-4" />
               </button>
+            </div>
+
+            {/* Search & Library Controls */}
+            <div className="crystal-glass rounded-2xl p-3 space-y-2.5">
+              <div className="crystal-3d-input rounded-full flex items-center gap-2 h-9 px-3.5">
+                <Search className="w-3.5 h-3.5 text-amber-200 relative z-10 shrink-0" />
+                <input
+                  type="text"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder={`Search ${isVideo ? 'videos' : 'songs'}…`}
+                  className="relative z-10 flex-1 min-w-0 bg-transparent text-xs font-bold text-white placeholder:text-white/70 focus:outline-none"
+                />
+                {searchQuery && (
+                  <button
+                    type="button"
+                    onClick={() => setSearchQuery('')}
+                    className="relative z-10 text-white/80 hover:text-white cursor-pointer"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                )}
+              </div>
+
+              {isVideo && (
+                <div className="grid grid-cols-3 gap-1.5">
+                  <button
+                    type="button"
+                    data-testid="video-dock-folders"
+                    onClick={() => {
+                      setActiveId(null);
+                      setLibraryTab('folders');
+                      setRightMenuOpen(false);
+                    }}
+                    className={`h-9 rounded-full text-xs font-black flex items-center justify-center gap-1 cursor-pointer ${
+                      libraryTab === 'folders' && !activeFile
+                        ? 'menu-coral-pill menu-coral-pill-active text-white'
+                        : 'menu-blue-pill text-white/95'
+                    }`}
+                  >
+                    <Folder className="w-3.5 h-3.5 text-sky-200" />
+                    <span>Folders</span>
+                  </button>
+                  <button
+                    type="button"
+                    data-testid="video-dock-all"
+                    onClick={() => {
+                      setActiveId(null);
+                      setLibraryTab('all');
+                      setRightMenuOpen(false);
+                    }}
+                    className={`h-9 rounded-full text-xs font-black flex items-center justify-center gap-1 cursor-pointer ${
+                      libraryTab === 'all' && !activeFile
+                        ? 'menu-coral-pill menu-coral-pill-active text-white'
+                        : 'menu-blue-pill text-white/95'
+                    }`}
+                  >
+                    <FileVideo className="w-3.5 h-3.5 text-amber-200" />
+                    <span>Videos</span>
+                  </button>
+                  <button
+                    type="button"
+                    data-testid="video-dock-fav"
+                    onClick={() => {
+                      setActiveId(null);
+                      setLibraryTab('favorites');
+                      setRightMenuOpen(false);
+                    }}
+                    className={`h-9 rounded-full text-xs font-black flex items-center justify-center gap-1 cursor-pointer ${
+                      libraryTab === 'favorites' && !activeFile
+                        ? 'menu-coral-pill menu-coral-pill-active text-white'
+                        : 'menu-blue-pill text-white/95'
+                    }`}
+                  >
+                    <Heart className="w-3.5 h-3.5 text-rose-300" />
+                    <span>Fav</span>
+                  </button>
+                </div>
+              )}
+
+              <div className="space-y-1">
+                <div className="flex items-center gap-1.5 text-[10.5px] font-extrabold text-amber-200 uppercase tracking-wider">
+                  <ArrowUpDown className="w-3 h-3" />
+                  <span>Sort Order</span>
+                </div>
+                <div className="grid grid-cols-3 gap-1.5">
+                  {(['recent', 'name', 'size'] as const).map((s) => (
+                    <button
+                      key={s}
+                      type="button"
+                      onClick={() => setSortBy(s)}
+                      className={`h-8 rounded-full text-xs font-black cursor-pointer ${
+                        sortBy === s
+                          ? 'menu-coral-pill menu-coral-pill-active text-white'
+                          : 'menu-teal-pill text-white/90'
+                      }`}
+                    >
+                      {s === 'recent' ? 'Recent' : s === 'name' ? 'Name' : 'Size'}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {isVideo && (
+                <div className="grid grid-cols-2 gap-1.5 pt-0.5">
+                  <button
+                    type="button"
+                    onClick={() => setViewMode('grid')}
+                    className={`h-8 rounded-full text-xs font-black flex items-center justify-center gap-1.5 cursor-pointer ${
+                      viewMode === 'grid'
+                        ? 'menu-coral-pill menu-coral-pill-active text-white'
+                        : 'menu-blue-pill text-white/90'
+                    }`}
+                  >
+                    <Grid2x2 className="w-3.5 h-3.5 text-cyan-200" />
+                    <span>Grid</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setViewMode('list')}
+                    className={`h-8 rounded-full text-xs font-black flex items-center justify-center gap-1.5 cursor-pointer ${
+                      viewMode === 'list'
+                        ? 'menu-coral-pill menu-coral-pill-active text-white'
+                        : 'menu-blue-pill text-white/90'
+                    }`}
+                  >
+                    <List className="w-3.5 h-3.5 text-amber-200" />
+                    <span>List</span>
+                  </button>
+                </div>
+              )}
+
+              {folders.length > 1 && (
+                <div className="space-y-1 pt-0.5">
+                  <div className="text-[10.5px] font-extrabold text-cyan-200 uppercase tracking-wider">
+                    Folders
+                  </div>
+                  <div className="flex flex-wrap gap-1.5 max-h-24 overflow-y-auto crystal-scroll">
+                    {folders.map((folder) => (
+                      <button
+                        key={folder}
+                        type="button"
+                        onClick={() => {
+                          setFolderFilter(folder);
+                          setRightMenuOpen(false);
+                        }}
+                        className={`h-7 px-3 rounded-full text-[11px] font-black cursor-pointer ${
+                          folderFilter === folder
+                            ? 'menu-coral-pill menu-coral-pill-active text-white'
+                            : 'menu-blue-pill text-white/90'
+                        }`}
+                      >
+                        {folderMeta[folder]?.rename || folder}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {hiddenFolderCount > 0 && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setFolderMeta((prev) => {
+                      const next: Record<string, FolderCustomMeta> = {};
+                      for (const [k, v] of Object.entries(prev)) {
+                        next[k] = { ...v, hidden: false };
+                      }
+                      return next;
+                    });
+                    onToast(`Restored ${hiddenFolderCount} hidden folder(s)`);
+                  }}
+                  className="menu-teal-pill w-full h-8 rounded-full text-xs font-black flex items-center justify-center gap-1.5 cursor-pointer"
+                >
+                  <Eye className="w-3.5 h-3.5 text-emerald-200" />
+                  <span>Unhide Folders ({hiddenFolderCount})</span>
+                </button>
+              )}
             </div>
 
             {!isVideo ? (
@@ -1918,39 +1950,52 @@ export const WindowsMediaExplorer: React.FC<WindowsMediaExplorerProps> = ({
             <div className="grid grid-cols-2 gap-2">
               <button
                 type="button"
+                data-testid="windows-browse-folder-btn"
                 onClick={() => {
                   setRightMenuOpen(false);
                   void handleBrowseWindowsFolder();
                 }}
-                className="menu-coral-pill h-10 rounded-full text-xs font-black flex items-center justify-center gap-1.5 cursor-pointer"
+                className="menu-blue-pill h-10 rounded-full text-xs font-black flex items-center justify-center gap-1.5 cursor-pointer"
               >
                 <FolderOpen className="w-3.5 h-3.5 text-amber-200" />
                 <span>Open Folder</span>
               </button>
               <button
                 type="button"
+                data-testid="windows-open-files-btn"
                 onClick={() => {
                   setRightMenuOpen(false);
                   fileInputRef.current?.click();
                 }}
                 className="menu-coral-pill menu-coral-pill-active h-10 rounded-full text-xs font-black flex items-center justify-center gap-1.5 cursor-pointer"
               >
-                <Upload className="w-3.5 h-3.5" />
+                <Upload className="w-3.5 h-3.5 text-emerald-200" />
                 <span>Open File</span>
               </button>
             </div>
 
-            {/* Footer Home & App Settings */}
-            <div className="mt-auto grid grid-cols-2 gap-2 pt-2 border-t border-white/15">
+            {/* Footer Back, Home & App Settings */}
+            <div className="mt-auto grid grid-cols-3 gap-2 pt-2 border-t border-white/15">
               <button
                 type="button"
                 onClick={() => {
                   setRightMenuOpen(false);
                   onBackHome();
                 }}
-                className="menu-coral-pill rounded-full px-3 py-2.5 flex items-center justify-center gap-1.5 text-xs font-black cursor-pointer"
+                className="menu-blue-pill rounded-full px-2.5 py-2.5 flex items-center justify-center gap-1 text-xs font-black cursor-pointer"
               >
-                <Home className="w-3.5 h-3.5" />
+                <ChevronLeft className="w-3.5 h-3.5 text-cyan-200" />
+                <span>Back</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setRightMenuOpen(false);
+                  onBackHome();
+                }}
+                className="menu-coral-pill menu-coral-pill-active rounded-full px-2.5 py-2.5 flex items-center justify-center gap-1 text-xs font-black cursor-pointer"
+              >
+                <Home className="w-3.5 h-3.5 text-amber-200" />
                 <span>Home</span>
               </button>
               <button
@@ -1959,10 +2004,10 @@ export const WindowsMediaExplorer: React.FC<WindowsMediaExplorerProps> = ({
                   setRightMenuOpen(false);
                   onOpenSettings();
                 }}
-                className="menu-coral-pill rounded-full px-3 py-2.5 flex items-center justify-center gap-1.5 text-xs font-black cursor-pointer"
+                className="menu-teal-pill rounded-full px-2.5 py-2.5 flex items-center justify-center gap-1 text-xs font-black cursor-pointer"
               >
-                <Settings className="w-3.5 h-3.5" />
-                <span>App Settings</span>
+                <Settings className="w-3.5 h-3.5 text-emerald-200" />
+                <span>Settings</span>
               </button>
             </div>
           </div>

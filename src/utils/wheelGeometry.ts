@@ -34,9 +34,9 @@ export const HOME_WHEEL_STYLES: readonly HomeWheelStyleMeta[] = [
   },
   {
     id: 'classic',
-    label: 'Classic Round Cards',
-    shortLabel: 'Classic Round',
-    description: 'Vertical 3:4 luminous rounded-rectangle glass cards with + and Free badges.',
+    label: 'Classic CoverFlow',
+    shortLabel: 'Classic Cards',
+    description: 'Classic vertical 3:4 rounded-square translucent crystal glass cards in a 3D CoverFlow fan.',
     wingScales: [1.0, 0.86, 0.75, 0.65, 0.56],
     wingTiltDegs: [0, 22, 32, 40, 46],
     exposureWeights: [0, 1.35, 1.02, 0.96, 0.94],
@@ -190,18 +190,18 @@ export function computeWheelMetrics(
 
   const heightScale = style === 'h9' ? 0.99 : 0.97;
   const rawOrbSize = Math.min(Math.round(maxOrbH * heightScale), widthCap);
-  const labelZoneH = style === 'classic' ? 48 : 0;
+  const labelZoneH = style === 'classic' ? 44 : 0;
   const orbSize = Math.max(184, Math.min(rawOrbSize, maxOrbH));
   const itemH = orbSize;
   const itemW = style === 'classic' ? Math.round(itemH * 0.75) : orbSize;
   const iconSize =
     style === 'classic'
-      ? Math.round(itemW * 0.62)
+      ? Math.round(Math.min(itemW * 0.74, Math.max(96, itemH - labelZoneH) * 0.70))
       : style === 'h9'
       ? Math.round(orbSize * 0.78)
       : Math.round(orbSize * 0.82);
   const perCardPx = Math.max(88, itemW * 0.38);
-  const localPerspectivePx = Math.round(orbSize * styleMeta.perspectiveRatio);
+  const localPerspectivePx = Math.round(itemH * styleMeta.perspectiveRatio);
   const wheelOffsetY = -Math.round((bottomSafePx - topSafePx) / 2);
 
   return {
@@ -218,7 +218,7 @@ export function computeWheelMetrics(
 }
 
 /**
- * Exact 3D CoverFlow Shoulder-Queue slot transform supporting Golden 3D, H9, and Classic Round.
+ * Exact 3D CoverFlow Shoulder-Queue slot transform supporting Golden 3D, H9, and Classic 3:4 Cards.
  */
 export function computeWheelSlot(
   index: number,

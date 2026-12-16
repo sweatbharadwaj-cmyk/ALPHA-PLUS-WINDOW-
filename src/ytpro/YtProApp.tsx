@@ -37,6 +37,8 @@ import {
   isElectronDesktopEnv,
 } from '../components/InAppNativeBrowserStage';
 import { CosmicStarfield } from '../components/CosmicStarfield';
+import { LuxuryMenuCommandIcon } from '../components/BrandMarks';
+import { MacWindowCornerControls } from '../components/MacWindowCornerControls';
 import type { CrystalTheme500 } from '../utils/themeCatalog';
 import { DEFAULT_CRYSTAL_THEME_500 } from '../utils/themeCatalog';
 import type { HubAppItem } from '../data/stvCatalog';
@@ -209,6 +211,7 @@ const STORAGE_KEYS = {
   searches: 'premium_recent_searches_v1',
   interests: 'premium_interest_algo_v1',
   queue: 'premium_saved_queue_v1',
+  downloads: 'premium_saved_downloads_v1',
   radioFavs: 'premium_radio_favs_v1',
 };
 
@@ -280,8 +283,8 @@ export default function YtProApp({
 
   // Full-screen Official YouTube / YT Music Browser Stage (optional override via Monitor orb)
   const [nativeWebApp, setNativeWebApp] = useState<'youtube' | 'ytmusic' | null>(null);
-  // Real Signed-In YouTube inside the "For You" tab (live Electron persist:yt webview on Windows Desktop)
-  const [forYouRealYoutube, setForYouRealYoutube] = useState<boolean>(() => inElectron);
+  // Real Signed-In YouTube inside the "For You" tab (off by default for clean Guest Mode)
+  const [forYouRealYoutube, setForYouRealYoutube] = useState<boolean>(false);
   const [forYouWebviewNonce, setForYouWebviewNonce] = useState(0);
 
   const [activeView, setActiveView] = useState<ActiveView>('home');
@@ -453,6 +456,10 @@ export default function YtProApp({
     readJson<VideoItem[]>(STORAGE_KEYS.queue, [])
   );
 
+  const [savedDownloads, setSavedDownloads] = useState<VideoItem[]>(() =>
+    readJson<VideoItem[]>(STORAGE_KEYS.downloads, [])
+  );
+
   const [watchProgress, setWatchProgress] = useState<Record<string, WatchProgressEntry>>(() =>
     readJson<Record<string, WatchProgressEntry>>(STORAGE_KEYS.progress, {})
   );
@@ -495,13 +502,14 @@ export default function YtProApp({
       localStorage.setItem(STORAGE_KEYS.prefs, JSON.stringify(prefs));
       localStorage.setItem(STORAGE_KEYS.history, JSON.stringify(watchHistory.slice(0, 40)));
       localStorage.setItem(STORAGE_KEYS.queue, JSON.stringify(savedQueue.slice(0, 50)));
+      localStorage.setItem(STORAGE_KEYS.downloads, JSON.stringify(savedDownloads.slice(0, 50)));
       localStorage.setItem(STORAGE_KEYS.progress, JSON.stringify(watchProgress));
       localStorage.setItem(STORAGE_KEYS.searches, JSON.stringify(recentSearches.slice(0, 12)));
       localStorage.setItem(STORAGE_KEYS.interests, JSON.stringify(interestProfile));
     } catch {
       // Ignore storage quota issues
     }
-  }, [prefs, watchHistory, savedQueue, watchProgress, recentSearches, interestProfile]);
+  }, [prefs, watchHistory, savedQueue, savedDownloads, watchProgress, recentSearches, interestProfile]);
 
   // Real Firebase Google Auth Listener + Cloud State Hydration
   useEffect(() => {
@@ -746,6 +754,7 @@ export default function YtProApp({
   );
 
   const savedQueueIds = useMemo(() => new Set(savedQueue.map((item) => item.id)), [savedQueue]);
+  const savedDownloadIds = useMemo(() => new Set(savedDownloads.map((item) => item.id)), [savedDownloads]);
 
   const homeVideosRef = useRef(homeVideos);
   homeVideosRef.current = homeVideos;
@@ -1604,6 +1613,21 @@ export default function YtProApp({
     [showAppToast]
   );
 
+  const handleToggleDownload = useCallback(
+    (item: VideoItem) => {
+      setSavedDownloads((prev) => {
+        const exists = prev.some((d) => d.id === item.id);
+        if (exists) {
+          showAppToast('Removed from Saved Downloads');
+          return prev.filter((d) => d.id !== item.id);
+        }
+        showAppToast('Saved for Guest Library');
+        return [item, ...prev].slice(0, 50);
+      });
+    },
+    [showAppToast]
+  );
+
   const handlePlayQueueItem = useCallback(
     (item: VideoItem) => {
       if (item.kind === 'music') {
@@ -2317,9 +2341,18 @@ export default function YtProApp({
         </div>
       )}
 
-      {/* NON-STICKY ULTRA-CLEAN HEADER — PURE BRAND LOGO ONLY (ALL ACTIONS LIVE IN U SETTINGS & SCROLL DOCK) */}
+      {/* Mini MacBook Top-Right Window & Back Pill */}
+      {!isVideoFullscreen && activeView !== 'radio' && (
+        <MacWindowCornerControls
+          onBack={onBackHome}
+          position="top-right"
+          testId="yttv-mac-corner-pill"
+        />
+      )}
+
+      {/* NON-STICKY ULTRA-CLEAN HEADER — PURE BRAND LOGO ONLY (ALL ACTIONS LIVE IN MENU & SCROLL DOCK) */}
       {!isVideoFullscreen && activeView !== 'radio' && !(activeView === 'watch' && !videoMinimized) && (
-        <header className="relative z-20 pt-safe pb-1 px-3 sm:px-5 landscape:px-5 flex items-center justify-between gap-3 w-full max-w-[1680px] mx-auto">
+        <header className="relative z-20 pt-safe pb-1 pl-3 sm:pl-5 pr-28 sm:pr-32 flex items-center justify-between gap-3 w-full max-w-[1680px] mx-auto">
           <button
             type="button"
             onClick={() => {
@@ -2344,41 +2377,6 @@ export default function YtProApp({
             </span>
           )}
         </header>
-      )}
-
-      {/* Inline Google Sign-In Recovery Banner (immediate visibility + 1-tap New Tab bypass if popup is blocked) */}
-      {authError && !account && !youDrawerOpen && !isVideoFullscreen && activeView !== 'radio' && (
-        <div
-          data-testid="yttv-auth-error-banner"
-          className="relative z-20 w-full max-w-[1680px] mx-auto px-3 sm:px-5 pb-1.5"
-        >
-          <div className="crystal-glass-strong rounded-2xl px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2.5 border border-white/40">
-            <p className="text-xs font-bold text-white leading-snug flex-1 min-w-[200px]">
-              {authError}
-            </p>
-            <div className="flex items-center gap-2 shrink-0 flex-wrap">
-              <button
-                type="button"
-                onClick={handleSignInGoogle}
-                disabled={authLoading}
-                className="h-8 px-3.5 rounded-full crystal-orb text-white text-xs font-extrabold cursor-pointer"
-              >
-                Retry Sign-In
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setAuthError(null);
-                  setAuthErrorDetails(null);
-                }}
-                aria-label="Dismiss sign-in message"
-                className="w-7 h-7 rounded-full crystal-orb flex items-center justify-center text-white cursor-pointer"
-              >
-                <X className="w-3.5 h-3.5" />
-              </button>
-            </div>
-          </div>
-        </div>
       )}
 
       {/* Main Content Canvas — Full-Width Edge-to-Edge Portrait (2-up) & Horizontal/Landscape (4-up) */}
@@ -2450,122 +2448,7 @@ export default function YtProApp({
               })}
             </div>
 
-            {/* For You — Real Signed-In YouTube Strip (Electron Native WebView Toggle + Web Google Sign-In) */}
-            {selectedCategory === 'For You' && !videoSearchQuery && (
-              <div
-                data-testid="yttv-foryou-real-bar"
-                className="crystal-glass rounded-2xl px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2.5 border border-white/30"
-              >
-                <div className="flex items-center gap-2.5 min-w-0">
-                  <span className="w-8 h-8 rounded-xl bg-gradient-to-br from-red-500 to-rose-600 text-white flex items-center justify-center shadow-md shrink-0">
-                    <Play className="w-4 h-4 fill-current" />
-                  </span>
-                  <div className="min-w-0">
-                    <div className="text-xs sm:text-[13px] font-extrabold text-white truncate">
-                      {inElectron
-                        ? forYouRealYoutube
-                          ? 'Real YouTube · Sign-In Active (For You)'
-                          : 'Guest Mode Feed (All Categories Playing)'
-                        : account
-                          ? `Real YouTube Connected · ${account.name}`
-                          : 'For You · Sign in for Real YouTube'}
-                    </div>
-                    <div className="text-[11px] text-white/75 truncate">
-                      {inElectron
-                        ? 'Sign in directly inside YouTube — your Google session stays saved in persist:yt.'
-                        : account
-                          ? `${youtubeSubs.length} Subscribed Channels · ${youtubeLiked.length} Liked Videos synced`
-                          : 'Guest Mode is playing below — sign in with Google for your real YouTube feed & subscriptions.'}
-                    </div>
-                  </div>
-                </div>
-
-                <div className="flex items-center gap-2 shrink-0 flex-wrap">
-                  {inElectron ? (
-                    <>
-                      <button
-                        type="button"
-                        onClick={() => setForYouRealYoutube(true)}
-                        className={`h-8 px-3 rounded-xl text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer transition ${
-                          forYouRealYoutube
-                            ? 'crystal-orb-active text-amber-950'
-                            : 'crystal-orb text-white'
-                        }`}
-                      >
-                        <Play className="w-3.5 h-3.5 fill-current" />
-                        <span>Real YouTube</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setForYouRealYoutube(false)}
-                        className={`h-8 px-3 rounded-xl text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer transition ${
-                          !forYouRealYoutube
-                            ? 'crystal-orb-active text-amber-950'
-                            : 'crystal-orb text-white'
-                        }`}
-                      >
-                        <Sparkles className="w-3.5 h-3.5" />
-                        <span>Guest Feed</span>
-                      </button>
-                      {forYouRealYoutube && (
-                        <button
-                          type="button"
-                          onClick={() => setForYouWebviewNonce((n) => n + 1)}
-                          aria-label="Reload Real YouTube"
-                          className="w-8 h-8 rounded-xl crystal-orb text-white flex items-center justify-center cursor-pointer"
-                        >
-                          <RefreshCw className="w-3.5 h-3.5" />
-                        </button>
-                      )}
-                    </>
-                  ) : account ? (
-                    <>
-                      <button
-                        type="button"
-                        onClick={() => openHub('account')}
-                        className="h-8 px-3.5 rounded-full crystal-orb-active text-white text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer"
-                      >
-                        <span>My YouTube Library</span>
-                      </button>
-                    </>
-                  ) : (
-                    <>
-                      <button
-                        type="button"
-                        data-testid="yttv-foryou-google-signin"
-                        onClick={handleSignInGoogle}
-                        disabled={authLoading}
-                        className="h-8 px-3.5 rounded-full crystal-orb text-white text-xs font-extrabold inline-flex items-center gap-2 cursor-pointer disabled:opacity-65"
-                      >
-                        {authLoading ? (
-                          <Loader2 className="w-3.5 h-3.5 animate-spin text-white" />
-                        ) : (
-                          <svg className="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
-                            <path
-                              fill="#4285F4"
-                              d="M23.49 12.27c0-.79-.07-1.54-.2-2.27H12v4.3h6.45a5.52 5.52 0 0 1-2.4 3.62v3h3.88c2.27-2.09 3.56-5.17 3.56-8.65z"
-                            />
-                            <path
-                              fill="#34A853"
-                              d="M12 24c3.24 0 5.95-1.07 7.93-2.91l-3.88-3c-1.07.72-2.45 1.15-4.05 1.15-3.12 0-5.76-2.11-6.7-4.94H1.3v3.09A12 12 0 0 0 12 24z"
-                            />
-                            <path
-                              fill="#FBBC05"
-                              d="M5.3 14.3a7.18 7.18 0 0 1 0-4.6V6.61H1.3a12 12 0 0 0 0 10.78l4-3.09z"
-                            />
-                            <path
-                              fill="#EA4335"
-                              d="M12 4.76c1.76 0 3.34.61 4.58 1.8l3.44-3.44C17.95 1.19 15.24 0 12 0A12 12 0 0 0 1.3 6.61l4 3.09c.94-2.83 3.58-4.94 6.7-4.94z"
-                            />
-                          </svg>
-                        )}
-                        <span>{authLoading ? 'Signing in…' : 'Sign in with Google'}</span>
-                      </button>
-                    </>
-                  )}
-                </div>
-              </div>
-            )}
+            {/* Clean Guest Mode — no Google sign-in prompts blocking For You feed */}
 
             {/* Signed-In Real YouTube Subscribed Channels — 100% Round Avatar Orbs */}
             {account && youtubeSubs.length > 0 && !videoSearchQuery && !(inElectron && selectedCategory === 'For You' && forYouRealYoutube) && (
@@ -2700,6 +2583,8 @@ export default function YtProApp({
                         }}
                         onToggleQueue={handleToggleQueue}
                         inQueue={savedQueueIds.has(video.id)}
+                        onToggleDownload={handleToggleDownload}
+                        inDownloads={savedDownloadIds.has(video.id)}
                         onNotInterested={handleNotInterested}
                         onBlockChannel={handleBlockChannel}
                         resumePercent={resumePct}
@@ -3047,8 +2932,8 @@ export default function YtProApp({
               <span
                 className={`w-11 h-11 sm:w-12 sm:h-12 rounded-full flex items-center justify-center transition-transform active:scale-95 ${
                   activeView === 'music'
-                    ? 'crystal-orb-active text-white ring-1 ring-amber-200/60'
-                    : 'crystal-orb text-white/90'
+                    ? 'crystal-orb-active text-fuchsia-200 ring-1 ring-amber-200/60'
+                    : 'crystal-orb text-fuchsia-200'
                 }`}
               >
                 <Music className="w-5 h-5" />
@@ -3058,51 +2943,30 @@ export default function YtProApp({
               </span>
             </button>
 
-            {/* 3. Home (App Main Home Wheel — accessible even while watching a video!) */}
+            {/* 3. Unified Menu (Controls, Search, Saved Downloads, Queue, History, Back & Home) */}
             <button
               type="button"
-              data-testid="yttv-dock-home"
-              onClick={() => {
-                if (onBackHome) {
-                  onBackHome();
-                } else {
-                  if (activeVideo && activeView === 'watch') setVideoMinimized(true);
-                  setActiveView('home');
-                  window.scrollTo({ top: 0, behavior: 'smooth' });
-                }
-              }}
-              aria-label="Back to Home"
-              title="Go to Home"
-              className="group flex flex-col items-center gap-0.5 cursor-pointer shrink-0 focus:outline-none"
-            >
-              <span className="w-11 h-11 sm:w-12 sm:h-12 rounded-full crystal-orb text-white flex items-center justify-center transition-transform active:scale-95 ring-1 ring-amber-200/45">
-                <Home className="w-5 h-5 text-amber-200" />
-              </span>
-              <span className="text-[9.5px] font-extrabold tracking-wide text-amber-100 drop-shadow-[0_1px_4px_rgba(0,0,0,0.85)]">
-                Home
-              </span>
-            </button>
-
-            {/* 4. You (U / Google Account & Settings) */}
-            <button
-              type="button"
-              data-testid="yttv-dock-you"
+              data-testid="yttv-dock-menu"
               onClick={() => openHub('account')}
-              aria-label="You and Settings"
-              title="You · Google Account, Queue & Settings"
+              aria-label="Menu and Controls"
+              title="Menu · Search, Downloads, Queue, Settings & Home"
               className="group flex flex-col items-center gap-0.5 cursor-pointer shrink-0 focus:outline-none"
             >
               <span
-                className={`w-11 h-11 sm:w-12 sm:h-12 rounded-full flex items-center justify-center font-display font-extrabold text-sm overflow-hidden transition-transform active:scale-95 ${
+                className={`w-11 h-11 sm:w-12 sm:h-12 rounded-full flex items-center justify-center transition-transform active:scale-95 ${
                   youDrawerOpen
                     ? 'crystal-orb-active text-white ring-1 ring-amber-200/60'
                     : 'crystal-orb text-white'
                 }`}
+                style={{
+                  background:
+                    'radial-gradient(circle at 30% 24%, rgba(255,255,255,0.42) 0%, rgba(56,189,248,0.42) 45%, rgba(244,63,94,0.48) 100%)',
+                }}
               >
-                {renderUserAvatarContent('w-8 h-8')}
+                <LuxuryMenuCommandIcon size={21} />
               </span>
               <span className="text-[9.5px] font-extrabold tracking-wide text-white/95 drop-shadow-[0_1px_4px_rgba(0,0,0,0.85)]">
-                You
+                Menu
               </span>
             </button>
           </div>
@@ -3212,6 +3076,16 @@ export default function YtProApp({
           if (uid) {
             clearQueueInCloud(uid).catch((err) => console.error('Clear queue sync failed:', err));
           }
+        }}
+        savedDownloads={savedDownloads}
+        onPlayDownloadItem={handlePlayQueueItem}
+        onRemoveDownloadItem={(id) => {
+          setSavedDownloads((prev) => prev.filter((item) => item.id !== id));
+          showAppToast('Removed from Saved Downloads');
+        }}
+        onClearDownloads={() => {
+          setSavedDownloads([]);
+          showAppToast('Cleared Saved Downloads');
         }}
       />
     </div>

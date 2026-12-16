@@ -64,9 +64,11 @@ test('All 3 Home Wheel styles (Golden 3D, Horizontal 9, Classic Round) compute v
   const h9Meta = getHomeWheelStyleMeta('h9');
   assert.deepEqual([...h9Meta.wingScales], [1.0, 0.77, 0.65, 0.55, 0.46]);
 
-  // Classic Round uses 3:4 vertical glass card geometry (itemW = 0.75 * itemH)
+  // Classic CoverFlow uses vertical 3:4 rounded-square crystal cards (itemW === Math.round(0.75 * itemH))
   const classicMetrics = computeWheelMetrics(1440, 620, false, 44, 'classic');
-  assert.equal(classicMetrics.itemW, Math.round(classicMetrics.itemH * 0.75));
+  assert.equal(classicMetrics.itemH, classicMetrics.orbSize);
+  assert.equal(classicMetrics.itemW, Math.round(0.75 * classicMetrics.itemH));
+  assert.ok(classicMetrics.itemW < classicMetrics.itemH);
   assert.ok(classicMetrics.labelZoneH > 0);
 
   // Golden 3D and H9 use circular medallions (itemW === itemH)

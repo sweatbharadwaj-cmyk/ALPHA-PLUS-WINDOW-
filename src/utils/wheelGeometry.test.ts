@@ -160,3 +160,11 @@ test('computeWheelSlot wraps cleanly across index 0 and totalItems - 1 boundary'
   assert.equal(Math.round(wrappedLeft.x), -Math.round(directRight.x));
   assert.equal(Math.round(wrappedLeft.rotY), -Math.round(directRight.rotY));
 });
+
+test('classic wheel style produces 3:4 rounded-square CoverFlow card dimensions (itemW < itemH)', () => {
+  const metrics = computeWheelMetrics(1280, 720, false, 44, 'classic');
+  assert.equal(metrics.itemH, metrics.orbSize);
+  assert.equal(metrics.itemW, Math.round(0.75 * metrics.itemH));
+  assert.ok(metrics.itemW < metrics.itemH);
+  assert.equal(metrics.style, 'classic');
+});

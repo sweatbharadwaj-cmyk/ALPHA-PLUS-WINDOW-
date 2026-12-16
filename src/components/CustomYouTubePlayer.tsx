@@ -281,7 +281,25 @@ export const CustomYouTubePlayer: React.FC<CustomYouTubePlayerProps> = ({
               }
             },
             onError: () => {
-              if (!cancelled) setBuffering(false);
+              if (cancelled) return;
+              setBuffering(false);
+              fetch(
+                `/api/youtube/playable-fallback?title=${encodeURIComponent(title)}&excludeId=${encodeURIComponent(videoId)}`
+              )
+                .then((r) => r.json() as Promise<{ id?: string | null }>)
+                .then((data) => {
+                  if (!cancelled && data.id && playerRef.current?.loadVideoById) {
+                    playerRef.current.loadVideoById(data.id);
+                    playerRef.current.playVideo();
+                    onToast?.('Switched to playable YouTube mirror stream');
+                  } else if (!cancelled && onNext) {
+                    onToast?.('Stream unavailable — skipping to next');
+                    onNext();
+                  }
+                })
+                .catch(() => {
+                  if (!cancelled && onNext) onNext();
+                });
             },
           },
         });

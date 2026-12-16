@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Calendar, CloudSun, RefreshCw, Trophy, X } from 'lucide-react';
-import { INDIAN_FESTIVALS, SPORTS_AND_NEWS } from '../data/stvCatalog';
+import { SPORTS_AND_NEWS, type SportsNewsCard } from '../data/stvCatalog';
+import { computeUpcomingFestivals } from '../utils/festivalCalendar';
 import { CrystalStarGlints } from './CrystalStarGlints';
 import { getNativeWindowsBridge } from '../utils/windowsNativeBridge';
 import {
@@ -925,20 +926,27 @@ const RealAtmosphericSkyCanvas: React.FC<{
       const sr = Math.min(h * (hasClouds ? 0.24 : 0.29), w * 0.16);
 
       if (phase === 'night' && !isRainy && kind !== 'cloudy') {
-        // PHOTOREALISTIC REAL-SKY LUMINOUS SILVER-PEARL MOON (With Subtle Real Lunar Maria & Atmospheric Glow)
-        const floatY = Math.sin(sec * 0.55) * 0.9;
+        // LUMINOUS 3D CELESTIAL MOON (Multi-Stop Moonlight Aura + Sculpted Crater Relief + Iridescent Halo + Sparkles)
+        const floatY = Math.sin(sec * 0.55) * 1.1;
         const moonY = orbY + floatY;
 
-        // Soft natural silver-pearl moonlight atmospheric halo
-        const halo = ctx.createRadialGradient(orbX, moonY, sr * 0.4, orbX, moonY, sr * 2.55);
-        halo.addColorStop(0, 'rgba(255, 255, 255, 0.58)');
-        halo.addColorStop(0.36, 'rgba(226, 232, 240, 0.26)');
-        halo.addColorStop(0.72, 'rgba(203, 213, 225, 0.08)');
-        halo.addColorStop(1, 'rgba(203, 213, 225, 0)');
-        ctx.fillStyle = halo;
+        // 1) Wide luminous twilight-indigo & silver-gold moonlight halo
+        const outerAura = ctx.createRadialGradient(orbX, moonY, sr * 0.35, orbX, moonY, sr * 3.1);
+        outerAura.addColorStop(0, 'rgba(254, 249, 195, 0.72)');
+        outerAura.addColorStop(0.24, 'rgba(186, 230, 253, 0.42)');
+        outerAura.addColorStop(0.55, 'rgba(129, 140, 248, 0.18)');
+        outerAura.addColorStop(0.84, 'rgba(56, 189, 248, 0.06)');
+        outerAura.addColorStop(1, 'rgba(56, 189, 248, 0)');
+        ctx.fillStyle = outerAura;
         ctx.beginPath();
-        ctx.arc(orbX, moonY, sr * 2.55, 0, Math.PI * 2);
+        ctx.arc(orbX, moonY, sr * 3.1, 0, Math.PI * 2);
         ctx.fill();
+
+        // 2) Crisp 4-point celestial sparkles orbiting near moon
+        const sparklePulse = 0.65 + 0.35 * Math.sin(sec * 2.1);
+        drawSparklingStar(orbX - sr * 1.45, moonY - sr * 0.65, 2.2 * sparklePulse, 0.92);
+        drawSparklingStar(orbX + sr * 1.15, moonY - sr * 0.92, 1.8 * sparklePulse, 0.85);
+        drawSparklingStar(orbX - sr * 1.12, moonY + sr * 0.88, 1.6 * sparklePulse, 0.80);
 
         ctx.save();
         ctx.translate(orbX, moonY);
@@ -946,39 +954,39 @@ const RealAtmosphericSkyCanvas: React.FC<{
         ctx.arc(0, 0, sr, 0, Math.PI * 2);
         ctx.clip();
 
-        // Real lunar albedo sphere (luminous porcelain-silver highlands)
+        // 3) Deep luminous pearl-champagne lunar albedo sphere
         const moonGrad = ctx.createRadialGradient(
-          -sr * 0.26,
-          -sr * 0.26,
+          -sr * 0.30,
+          -sr * 0.28,
           sr * 0.06,
-          0,
-          0,
-          sr * 1.08
+          sr * 0.10,
+          sr * 0.10,
+          sr * 1.12
         );
         moonGrad.addColorStop(0, '#FFFFFF');
-        moonGrad.addColorStop(0.38, '#F8FAFC');
-        moonGrad.addColorStop(0.72, '#E2E8F0');
-        moonGrad.addColorStop(0.92, '#CBD5E1');
-        moonGrad.addColorStop(1, '#94A3B8');
+        moonGrad.addColorStop(0.32, '#FEFCE8');
+        moonGrad.addColorStop(0.64, '#E0F2FE');
+        moonGrad.addColorStop(0.88, '#93C5FD');
+        moonGrad.addColorStop(1, '#475569');
         ctx.fillStyle = moonGrad;
         ctx.fillRect(-sr, -sr, sr * 2, sr * 2);
 
-        // Authentic subtle Lunar Maria (Sea of Tranquility, Oceanus Procellarum, Mare Imbrium)
+        // 4) Rich Lunar Maria (subtle cool slate-indigo seas)
         const maria = [
-          { x: -0.26, y: -0.18, rx: 0.34, ry: 0.24, rot: -0.3, a: 0.26 },
-          { x: 0.16, y: -0.24, rx: 0.26, ry: 0.18, rot: 0.2, a: 0.22 },
-          { x: 0.28, y: 0.06, rx: 0.22, ry: 0.28, rot: 0.4, a: 0.24 },
-          { x: -0.12, y: 0.24, rx: 0.24, ry: 0.16, rot: -0.15, a: 0.19 },
-          { x: -0.42, y: 0.12, rx: 0.18, ry: 0.22, rot: 0.1, a: 0.21 },
+          { x: -0.26, y: -0.18, rx: 0.35, ry: 0.24, rot: -0.32, a: 0.34 },
+          { x: 0.18, y: -0.24, rx: 0.27, ry: 0.18, rot: 0.22, a: 0.30 },
+          { x: 0.28, y: 0.08, rx: 0.22, ry: 0.29, rot: 0.42, a: 0.32 },
+          { x: -0.10, y: 0.26, rx: 0.25, ry: 0.17, rot: -0.18, a: 0.26 },
+          { x: -0.44, y: 0.12, rx: 0.19, ry: 0.23, rot: 0.12, a: 0.28 },
         ];
         for (const m of maria) {
           ctx.save();
           ctx.translate(m.x * sr, m.y * sr);
           ctx.rotate(m.rot);
           const mg = ctx.createRadialGradient(0, 0, sr * 0.02, 0, 0, Math.max(m.rx, m.ry) * sr);
-          mg.addColorStop(0, `rgba(100, 116, 139, ${m.a})`);
-          mg.addColorStop(0.68, `rgba(148, 163, 184, ${m.a * 0.65})`);
-          mg.addColorStop(1, 'rgba(148, 163, 184, 0)');
+          mg.addColorStop(0, `rgba(71, 85, 105, ${m.a})`);
+          mg.addColorStop(0.66, `rgba(100, 116, 139, ${m.a * 0.65})`);
+          mg.addColorStop(1, 'rgba(100, 116, 139, 0)');
           ctx.fillStyle = mg;
           ctx.beginPath();
           ctx.ellipse(0, 0, m.rx * sr, m.ry * sr, 0, 0, Math.PI * 2);
@@ -986,42 +994,53 @@ const RealAtmosphericSkyCanvas: React.FC<{
           ctx.restore();
         }
 
-        // Delicate sunlit crater rims (Tycho & Copernicus subtle detail)
+        // 5) 3D Sculpted Craters with directional sunlight highlight & inner shadow
         const craters = [
-          { x: 0.08, y: 0.44, r: 0.11 },
-          { x: -0.28, y: -0.02, r: 0.09 },
-          { x: 0.32, y: -0.28, r: 0.07 },
+          { x: 0.08, y: 0.42, r: 0.12 },
+          { x: -0.28, y: -0.02, r: 0.10 },
+          { x: 0.32, y: -0.28, r: 0.08 },
+          { x: -0.06, y: -0.38, r: 0.065 },
         ];
         for (const cr of craters) {
+          const cx = cr.x * sr;
+          const cy = cr.y * sr;
+          const crR = cr.r * sr;
           ctx.beginPath();
-          ctx.arc(cr.x * sr, cr.y * sr, cr.r * sr, 0, Math.PI * 2);
-          ctx.fillStyle = 'rgba(100, 116, 139, 0.16)';
+          ctx.arc(cx, cy, crR, 0, Math.PI * 2);
+          ctx.fillStyle = 'rgba(51, 65, 85, 0.24)';
           ctx.fill();
-          ctx.strokeStyle = 'rgba(255, 255, 255, 0.38)';
-          ctx.lineWidth = 0.65;
+          ctx.beginPath();
+          ctx.arc(cx, cy, crR, Math.PI * 0.9, Math.PI * 1.9);
+          ctx.strokeStyle = 'rgba(15, 23, 42, 0.38)';
+          ctx.lineWidth = 0.85;
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.arc(cx, cy, crR, -Math.PI * 0.1, Math.PI * 0.9);
+          ctx.strokeStyle = 'rgba(255, 255, 255, 0.62)';
+          ctx.lineWidth = 0.85;
           ctx.stroke();
         }
 
-        // Natural soft curved shadow terminator along bottom-right lunar limb
+        // 6) Dramatic curved twilight shadow terminator giving unmistakable 3D orb depth
         const limbShade = ctx.createRadialGradient(
-          -sr * 0.35,
-          -sr * 0.32,
-          sr * 0.48,
-          sr * 0.28,
-          sr * 0.28,
-          sr * 1.12
+          -sr * 0.38,
+          -sr * 0.34,
+          sr * 0.44,
+          sr * 0.34,
+          sr * 0.34,
+          sr * 1.10
         );
         limbShade.addColorStop(0, 'rgba(255, 255, 255, 0)');
-        limbShade.addColorStop(0.72, 'rgba(100, 116, 139, 0.14)');
-        limbShade.addColorStop(1, 'rgba(71, 85, 105, 0.42)');
+        limbShade.addColorStop(0.62, 'rgba(51, 65, 85, 0.24)');
+        limbShade.addColorStop(1, 'rgba(15, 23, 42, 0.62)');
         ctx.fillStyle = limbShade;
         ctx.fillRect(-sr, -sr, sr * 2, sr * 2);
 
-        // Crisp moonlit rim edge
+        // 7) Brilliant pearl-gold sunlit rim arc
         ctx.beginPath();
         ctx.arc(0, 0, sr - 0.5, 0, Math.PI * 2);
-        ctx.strokeStyle = 'rgba(255, 255, 255, 0.78)';
-        ctx.lineWidth = 1;
+        ctx.strokeStyle = 'rgba(254, 249, 195, 0.90)';
+        ctx.lineWidth = 1.25;
         ctx.stroke();
         ctx.restore();
       } else if (!isRainy && kind !== 'cloudy') {
@@ -1391,8 +1410,10 @@ export const TopWidgetsBar: React.FC<TopWidgetsBarProps> = ({
 
   const [now, setNow] = useState(() => new Date());
   const [sportIdx, setSportIdx] = useState(0);
-  const [festOffset, setFestOffset] = useState(0);
+  const [festOffset] = useState(0);
   const [weatherSyncNonce, setWeatherSyncNonce] = useState(0);
+  const [sportsSyncNonce, setSportsSyncNonce] = useState(0);
+  const [liveSportsList, setLiveSportsList] = useState<SportsNewsCard[]>(SPORTS_AND_NEWS);
 
   // Genuine Live Weather State anchored to Jiribam, Manipur (NEVER hijacked by inaccurate Pune/ISP gateway IP!)
   const [liveWeather, setLiveWeather] = useState<LiveWeatherState>(() => ({
@@ -1674,11 +1695,35 @@ export const TopWidgetsBar: React.FC<TopWidgetsBarProps> = ({
   }, []);
 
   useEffect(() => {
+    let active = true;
+    const loadLiveSports = async () => {
+      if (typeof window !== 'undefined' && window.location.protocol === 'file:') return;
+      try {
+        const res = await fetch(`/api/sports-news/live${sportsSyncNonce > 0 ? '?refresh=1' : ''}`);
+        const data = (await res.json()) as { ok?: boolean; items?: SportsNewsCard[] };
+        if (active && res.ok && data.ok && Array.isArray(data.items) && data.items.length > 0) {
+          setLiveSportsList(data.items);
+          setSportIdx((i) => i % data.items!.length);
+        }
+      } catch {
+        // Keep current live/fallback cards if offline
+      }
+    };
+    void loadLiveSports();
+    const poll = setInterval(() => void loadLiveSports(), 3 * 60 * 1000);
+    return () => {
+      active = false;
+      clearInterval(poll);
+    };
+  }, [sportsSyncNonce]);
+
+  useEffect(() => {
+    const len = Math.max(1, liveSportsList.length);
     const rot = setInterval(() => {
-      setSportIdx((i) => (i + 1) % SPORTS_AND_NEWS.length);
+      setSportIdx((i) => (i + 1) % len);
     }, 14000);
     return () => clearInterval(rot);
-  }, []);
+  }, [liveSportsList.length]);
 
   const handleCleanRam = async () => {
     if (cleaningRam) return;
@@ -1722,7 +1767,8 @@ export const TopWidgetsBar: React.FC<TopWidgetsBarProps> = ({
     }
   };
 
-  const sportItem = SPORTS_AND_NEWS[sportIdx];
+  const sportItem = liveSportsList[sportIdx % liveSportsList.length] || SPORTS_AND_NEWS[0];
+  const upcomingFestivals = computeUpcomingFestivals(now);
   const displayPhase: SkyPhase = getSkyPhase(now, liveWeather.isDay);
   const displayWeatherKind: WeatherKind = liveWeather.kind;
   const displayTemp = liveWeather.temp;
@@ -1775,7 +1821,7 @@ export const TopWidgetsBar: React.FC<TopWidgetsBarProps> = ({
   const isUltraTight = activeBarH < 86 || dims.w < 660;
 
   const visibleFests = Array.from({ length: 3 }, (_, k) =>
-    INDIAN_FESTIVALS[(festOffset + k) % INDIAN_FESTIVALS.length]
+    upcomingFestivals[(festOffset + k) % upcomingFestivals.length]
   );
 
   // Larger prominent watch filling its matching rounded crystal pill cleanly without clipping
@@ -1832,6 +1878,9 @@ export const TopWidgetsBar: React.FC<TopWidgetsBarProps> = ({
         height: activeBarH,
         borderRadius: pillRadius,
         flex: portrait ? '1.04 1 0%' : '1.00 1 0%',
+        background:
+          'linear-gradient(155deg, rgba(251, 146, 60, 0.26) 0%, rgba(244, 63, 94, 0.20) 52%, rgba(124, 45, 18, 0.38) 100%)',
+        borderColor: 'rgba(254, 215, 170, 0.94)',
       }}
       className="crystal-glass relative min-w-0 px-2.5 pt-2 pb-1.5 flex flex-col justify-between text-left transition-transform active:scale-[0.98] cursor-pointer"
     >
@@ -1932,6 +1981,9 @@ export const TopWidgetsBar: React.FC<TopWidgetsBarProps> = ({
         height: activeBarH,
         borderRadius: pillRadius,
         flex: portrait ? '0.96 1 0%' : '1.12 1 0%',
+        background:
+          'linear-gradient(155deg, rgba(16, 185, 129, 0.26) 0%, rgba(14, 165, 233, 0.20) 52%, rgba(6, 78, 59, 0.40) 100%)',
+        borderColor: 'rgba(167, 243, 208, 0.94)',
       }}
       className="crystal-glass relative min-w-0 px-2.5 py-1.5 flex flex-col justify-between text-left transition-transform active:scale-[0.98] cursor-pointer"
     >
@@ -1969,43 +2021,56 @@ export const TopWidgetsBar: React.FC<TopWidgetsBarProps> = ({
           </span>
         </div>
         <span className="text-[8px] font-mono font-bold text-white/75 shrink-0 tabular-nums">
-          {sportIdx + 1}/{SPORTS_AND_NEWS.length}
+          {(sportIdx % liveSportsList.length) + 1}/{liveSportsList.length}
         </span>
       </div>
 
-      {/* 3D Broadcast Scoreboard + Cleanly Separated Right-Side Floating Cricket/Football Emblem */}
+      {/* 3D Broadcast Scoreboard / Headline + Floating Cricket/Football Emblem */}
       <div className="relative z-10 flex items-center justify-between gap-2 min-h-0 min-w-0 py-0.5">
         <div className="min-w-0 flex-1 space-y-1 pr-1">
-          <div
-            className={`flex items-center justify-between gap-1.5 ${
-              isUltraTight ? 'text-[9.4px]' : 'text-[11px]'
-            } font-medium leading-tight`}
-          >
-            <span className="text-white truncate tracking-[0.01em]" style={{ textShadow, fontFamily: 'var(--font-sans)' }}>
-              {sportItem.teamA}
-            </span>
-            <span
-              className="font-semibold text-amber-200 tabular-nums shrink-0"
+          {sportItem.headline ? (
+            <div
+              className={`${
+                isUltraTight ? 'text-[9px]' : 'text-[10.5px]'
+              } font-semibold text-white leading-snug line-clamp-2`}
               style={{ textShadow, fontFamily: 'var(--font-sans)' }}
             >
-              {sportItem.scoreA}
-            </span>
-          </div>
-          <div
-            className={`flex items-center justify-between gap-1.5 ${
-              isUltraTight ? 'text-[8.8px]' : 'text-[10.2px]'
-            } font-medium leading-tight`}
-          >
-            <span className="text-white/85 truncate tracking-[0.01em]" style={{ textShadow, fontFamily: 'var(--font-sans)' }}>
-              {sportItem.teamB}
-            </span>
-            <span
-              className="font-semibold text-emerald-200 tabular-nums shrink-0"
-              style={{ textShadow, fontFamily: 'var(--font-sans)' }}
-            >
-              {sportItem.scoreB}
-            </span>
-          </div>
+              {sportItem.headline}
+            </div>
+          ) : (
+            <>
+              <div
+                className={`flex items-center justify-between gap-1.5 ${
+                  isUltraTight ? 'text-[9.4px]' : 'text-[11px]'
+                } font-medium leading-tight`}
+              >
+                <span className="text-white truncate tracking-[0.01em]" style={{ textShadow, fontFamily: 'var(--font-sans)' }}>
+                  {sportItem.teamA}
+                </span>
+                <span
+                  className="font-semibold text-amber-200 tabular-nums shrink-0"
+                  style={{ textShadow, fontFamily: 'var(--font-sans)' }}
+                >
+                  {sportItem.scoreA}
+                </span>
+              </div>
+              <div
+                className={`flex items-center justify-between gap-1.5 ${
+                  isUltraTight ? 'text-[8.8px]' : 'text-[10.2px]'
+                } font-medium leading-tight`}
+              >
+                <span className="text-white/85 truncate tracking-[0.01em]" style={{ textShadow, fontFamily: 'var(--font-sans)' }}>
+                  {sportItem.teamB}
+                </span>
+                <span
+                  className="font-semibold text-emerald-200 tabular-nums shrink-0"
+                  style={{ textShadow, fontFamily: 'var(--font-sans)' }}
+                >
+                  {sportItem.scoreB}
+                </span>
+              </div>
+            </>
+          )}
         </div>
 
         <div
@@ -2049,6 +2114,9 @@ export const TopWidgetsBar: React.FC<TopWidgetsBarProps> = ({
         height: activeBarH,
         borderRadius: pillRadius,
         flex: '0 0 auto',
+        background:
+          'linear-gradient(155deg, rgba(168, 85, 247, 0.28) 0%, rgba(250, 204, 21, 0.16) 52%, rgba(49, 46, 129, 0.42) 100%)',
+        borderColor: 'rgba(233, 213, 255, 0.94)',
       }}
       className="crystal-glass relative min-w-0 p-[2px] flex items-center justify-center transition-transform active:scale-[0.98] cursor-pointer shrink-0"
     >
@@ -2074,6 +2142,9 @@ export const TopWidgetsBar: React.FC<TopWidgetsBarProps> = ({
         height: activeBarH,
         borderRadius: pillRadius,
         flex: portrait ? '1.24 1 0%' : '1.24 1 0%',
+        background:
+          'linear-gradient(155deg, rgba(56, 189, 248, 0.28) 0%, rgba(99, 102, 241, 0.22) 52%, rgba(12, 74, 110, 0.44) 100%)',
+        borderColor: 'rgba(186, 230, 253, 0.94)',
       }}
       className="crystal-glass relative min-w-0 px-2.5 py-1.5 flex flex-col justify-between text-left transition-all active:scale-[0.98] cursor-pointer"
     >
@@ -2154,6 +2225,9 @@ export const TopWidgetsBar: React.FC<TopWidgetsBarProps> = ({
         flex: portrait ? '1.48 1 0%' : '2.08 1 0%',
         paddingLeft: statsPadX,
         paddingRight: statsPadX,
+        background:
+          'linear-gradient(155deg, rgba(45, 212, 191, 0.22) 0%, rgba(168, 85, 247, 0.20) 50%, rgba(30, 27, 75, 0.42) 100%)',
+        borderColor: 'rgba(196, 181, 253, 0.94)',
       }}
       className="crystal-glass relative min-w-0 py-0.5 flex items-stretch justify-around"
     >
@@ -2312,12 +2386,17 @@ export const TopWidgetsBar: React.FC<TopWidgetsBarProps> = ({
                 </h3>
               </div>
               <div className="flex items-center gap-1.5 shrink-0">
-                {activeWidgetModal === 'weather' && (
+                {(activeWidgetModal === 'weather' || activeWidgetModal === 'sports') && (
                   <button
                     type="button"
                     onClick={() => {
-                      setWeatherSyncNonce((n) => n + 1);
-                      onToast(`Refreshing live weather · ${liveWeather.city}`);
+                      if (activeWidgetModal === 'sports') {
+                        setSportsSyncNonce((n) => n + 1);
+                        onToast('Refreshing live Sports & News feed…');
+                      } else {
+                        setWeatherSyncNonce((n) => n + 1);
+                        onToast(`Refreshing live weather · ${liveWeather.city}`);
+                      }
                     }}
                     className="h-8 px-2.5 rounded-xl bg-white/15 hover:bg-white/25 border border-white/40 text-[11px] font-bold flex items-center gap-1 cursor-pointer"
                   >
@@ -2342,10 +2421,10 @@ export const TopWidgetsBar: React.FC<TopWidgetsBarProps> = ({
                 <>
                   <div className="rounded-2xl border border-amber-200/35 bg-amber-500/15 px-3.5 py-2.5 flex items-center justify-between text-xs font-bold">
                     <span>Today · {dayShort}, {dateShort}</span>
-                    <span className="text-amber-200">{INDIAN_FESTIVALS.length} Festivals Listed</span>
+                    <span className="text-amber-200">{upcomingFestivals.length} Festivals Listed</span>
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                    {INDIAN_FESTIVALS.map((fest, i) => (
+                    {upcomingFestivals.map((fest, i) => (
                       <div
                         key={`${fest.name}-${i}`}
                         className="rounded-xl border border-white/25 bg-white/10 px-3 py-2.5 flex items-center justify-between gap-2"
@@ -2365,7 +2444,7 @@ export const TopWidgetsBar: React.FC<TopWidgetsBarProps> = ({
 
               {activeWidgetModal === 'sports' && (
                 <div className="space-y-2">
-                  {SPORTS_AND_NEWS.map((item, idx) => (
+                  {liveSportsList.map((item, idx) => (
                     <button
                       key={`${item.league}-${idx}`}
                       type="button"
@@ -2401,7 +2480,7 @@ export const TopWidgetsBar: React.FC<TopWidgetsBarProps> = ({
                           <span className="text-xs font-black text-emerald-200 truncate">{item.league}</span>
                         </div>
                         <span className="text-[10px] font-mono text-white/70">
-                          {idx + 1}/{SPORTS_AND_NEWS.length}
+                          {idx + 1}/{liveSportsList.length}
                         </span>
                       </div>
                       {item.headline ? (

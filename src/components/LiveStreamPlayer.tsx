@@ -1005,7 +1005,13 @@ export const LiveStreamPlayer: React.FC<LiveStreamPlayerProps> = ({
           activeFirstFrameHook = null;
           clearTimers();
           releaseCurrentZapSlot();
-          const failoverPause = isXtreamStream ? 240 : 0;
+          const failoverPause = isXtreamStream ? 220 : 0;
+          const nextIdx = cursor;
+          const prevBase = spec.url.replace(/\?.*$/, '');
+          const nextBase = queue[nextIdx]?.url.replace(/\?.*$/, '') || '';
+          if (queue[nextIdx]?.isFallback || (nextBase && nextBase !== prevBase)) {
+            sawDefinitiveDeadHttp = false;
+          }
           if (jumpToTransport) {
             const targetIdx = queue.findIndex((q, qIdx) => qIdx >= cursor && q.transport === jumpToTransport);
             if (targetIdx >= 0) {
@@ -1061,16 +1067,16 @@ export const LiveStreamPlayer: React.FC<LiveStreamPlayerProps> = ({
 
         const initialWatchdogMs =
           spec.transport === 'direct-hls' && !isNativeElectron
-            ? 3500
+            ? 3200
             : spec.transport === 'ffmpeg-universal'
-            ? 15500
+            ? 14500
             : spec.transport === 'ffmpeg-remux'
             ? is4kChannel
-              ? 12500
-              : 10500
+              ? 12000
+              : 9500
             : spec.transport === 'proxy-ts' || spec.transport === 'direct-ts'
-            ? 7500
-            : 5500;
+            ? 6800
+            : 5200;
         armConnectWatchdog(initialWatchdogMs);
 
         // Calm Zero-Reconnect Mid-Stream Stall Watchdog + 4K HEVC Rescue (runs every 1.0s)
@@ -2330,6 +2336,24 @@ export const LiveStreamPlayer: React.FC<LiveStreamPlayerProps> = ({
                   <RefreshCw className="w-4 h-4" />
                 </span>
                 <span className="text-[9.5px] font-bold text-amber-100">Retry</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  urlTransportCache.set(streamUrl, 'ffmpeg-universal');
+                  setStreamError(null);
+                  setBuffering(true);
+                  setReloadNonce((n) => n + 1);
+                  onToast?.('iMPlayer · Launching Universal Stream Rescue (H.264+AAC)');
+                }}
+                aria-label="Universal Rescue"
+                className="group flex flex-col items-center gap-1 cursor-pointer"
+              >
+                <span className="w-10 h-10 rounded-full vision-3d-orb flex items-center justify-center text-cyan-200 transition-transform group-hover:scale-105">
+                  <Sparkles className="w-4 h-4" />
+                </span>
+                <span className="text-[9.5px] font-bold text-cyan-100">Rescue</span>
               </button>
 
               {onNextChannel && (

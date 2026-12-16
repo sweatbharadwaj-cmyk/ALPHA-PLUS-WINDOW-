@@ -863,7 +863,7 @@ export const PlatformWheel3D: React.FC<PlatformWheel3DProps> = ({
   const suppressClickUntilRef = useRef(0);
   const velocitySamplesRef = useRef<{ x: number; t: number }[]>([]);
   const wheelAccumRef = useRef(0);
-  const wheelLockUntilRef = useRef(0);
+  const lastWheelAtRef = useRef(0);
 
   useEffect(() => {
     const el = stageRef.current;
@@ -1106,16 +1106,23 @@ export const PlatformWheel3D: React.FC<PlatformWheel3DProps> = ({
   };
 
   const handleWheel = (e: React.WheelEvent) => {
-    if (disabled) return;
+    if (disabled || n <= 1) return;
     const now = performance.now();
-    if (now < wheelLockUntilRef.current) return;
     const delta = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
-    wheelAccumRef.current += delta;
-    if (Math.abs(wheelAccumRef.current) >= 30) {
-      const dir = wheelAccumRef.current > 0 ? 1 : -1;
+    if (delta === 0) return;
+    if (
+      now - lastWheelAtRef.current > 180 ||
+      (wheelAccumRef.current !== 0 && Math.sign(delta) !== Math.sign(wheelAccumRef.current))
+    ) {
       wheelAccumRef.current = 0;
-      wheelLockUntilRef.current = now + 115;
-      stepWheel(dir);
+    }
+    lastWheelAtRef.current = now;
+    wheelAccumRef.current += delta;
+    if (Math.abs(wheelAccumRef.current) >= 24) {
+      const dir = wheelAccumRef.current > 0 ? 1 : -1;
+      const steps = clamp(Math.floor(Math.abs(wheelAccumRef.current) / 24), 1, 5);
+      wheelAccumRef.current = (Math.abs(wheelAccumRef.current) % 24) * dir;
+      stepWheel(dir * steps);
     }
   };
 
@@ -1333,16 +1340,13 @@ export const PlatformWheel3D: React.FC<PlatformWheel3DProps> = ({
         <div className="relative inline-flex items-center justify-center">
           <div
             data-testid="platform-wheel-pill-surface"
-            className="relative w-[228px] sm:w-[282px] h-[44px] sm:h-[52px] px-6 flex items-center justify-center gap-3 overflow-hidden transition-all duration-300"
+            className="relative w-[228px] sm:w-[282px] h-[44px] sm:h-[52px] px-6 rounded-full flex items-center justify-center gap-3 overflow-hidden transition-all duration-300"
             style={{
-              clipPath:
-                'polygon(16px 0%, calc(100% - 16px) 0%, 100% 50%, calc(100% - 16px) 100%, 16px 100%, 0% 50%)',
-              background:
-                'linear-gradient(180deg, rgba(255,255,255,0.22) 0%, rgba(255,255,255,0.06) 50%, rgba(0,0,0,0.24) 100%)',
-              backdropFilter: 'blur(12px) saturate(175%)',
-              WebkitBackdropFilter: 'blur(12px) saturate(175%)',
-              boxShadow:
-                'inset 0 2px 3px rgba(255,255,255,0.98), inset 0 -2px 5px rgba(254,240,138,0.48)',
+              background: `linear-gradient(145deg, ${activeItem.color}5e 0%, ${activeItem.accent2 || activeItem.color}48 52%, rgba(255,255,255,0.16) 100%)`,
+              border: '1.5px solid rgba(255,255,255,0.72)',
+              backdropFilter: 'blur(14px) saturate(185%)',
+              WebkitBackdropFilter: 'blur(14px) saturate(185%)',
+              boxShadow: `0 12px 28px -8px ${activeItem.color}99, inset 0 2px 3px rgba(255,255,255,0.95), inset 0 -3px 8px rgba(254,240,138,0.42)`,
             }}
           >
             <span
@@ -1350,26 +1354,15 @@ export const PlatformWheel3D: React.FC<PlatformWheel3DProps> = ({
               className="pointer-events-none absolute inset-x-4 top-[2px] h-[48%] rounded-full"
               style={{
                 background:
-                  'linear-gradient(180deg, rgba(255,255,255,0.78) 0%, rgba(255,255,255,0.30) 54%, rgba(255,255,255,0.02) 100%)',
+                  'linear-gradient(180deg, rgba(255,255,255,0.72) 0%, rgba(255,255,255,0.22) 54%, rgba(255,255,255,0.02) 100%)',
               }}
             />
             <span
               aria-hidden="true"
-              className="pointer-events-none absolute inset-x-5 bottom-[1.5px] h-[2px]"
+              className="pointer-events-none absolute inset-x-6 bottom-[1.5px] h-[2px] rounded-full"
               style={{
                 background:
                   'linear-gradient(90deg, rgba(255,255,255,0) 0%, #fef08a 50%, rgba(255,255,255,0) 100%)',
-              }}
-            />
-            {/* Brushed Champagne-Gold & White Crystal Faceted Rim Outline */}
-            <span
-              aria-hidden="true"
-              className="pointer-events-none absolute inset-0"
-              style={{
-                clipPath:
-                  'polygon(evenodd, 16px 0%, calc(100% - 16px) 0%, 100% 50%, calc(100% - 16px) 100%, 16px 100%, 0% 50%, 16px 0%, 16.8px 1.8px, calc(100% - 16.8px) 1.8px, calc(100% - 2.4px) 50%, calc(100% - 16.8px) calc(100% - 1.8px), 16.8px calc(100% - 1.8px), 2.4px 50%, 16.8px 1.8px)',
-                background:
-                  'linear-gradient(135deg, #fffbeb 0%, #fde047 32%, #ffffff 52%, #f59e0b 78%, #fffbeb 100%)',
               }}
             />
             <span
