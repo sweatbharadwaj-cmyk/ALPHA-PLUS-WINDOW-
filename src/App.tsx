@@ -73,6 +73,7 @@ const DEFAULT_EXTENDED: ExtendedSettings = {
   parentalPin: '1234',
   githubM3uAutoSync: true,
   homeWheelStyle: 'golden3d',
+  homeWheelPreset: 'golden',
   glassOpacity: 35,
   fontScale: 'M',
   iptvQuality: 'Auto (Best)',
@@ -191,6 +192,7 @@ export function App() {
   });
   const [selectedTileIdx, setSelectedTileIdx] = useState(4);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [iptvOpenSearchSignal, setIptvOpenSearchSignal] = useState(0);
   const [voiceOpen, setVoiceOpen] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
 
@@ -906,6 +908,7 @@ export function App() {
             handleNavigateMode('RADIO');
           }}
           onOpenSettings={() => setSettingsOpen(true)}
+          autoOpenSearchSignal={iptvOpenSearchSignal}
           onToast={showToast}
         />
       ) : (
@@ -1047,6 +1050,10 @@ export function App() {
         onGoogleSignIn={handleGoogleSignIn}
         onGoogleSignOut={handleGoogleSignOut}
         onOpenVoiceSearch={() => setVoiceOpen(true)}
+        onOpenQuickSearch={() => {
+          handleNavigateMode('IPTV');
+          setIptvOpenSearchSignal((n) => n + 1);
+        }}
         onToast={showToast}
       />
 

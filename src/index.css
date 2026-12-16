@@ -646,66 +646,83 @@
 }
 
 /* ============================================================================
-   100% PURE TRANSPARENT OPTICAL CRYSTAL "Menu & Settings" MODAL & CONTROLS
-   ZERO solid fills, ZERO dark-blue slabs, ZERO opaque plastic!
+   SMOKED OBSIDIAN-OLIVE CRYSTAL GLASS "Menu & Settings" SYSTEM
+   Matches attached reference screenshots: smoked dark olive-obsidian frosted shell,
+   warm ivory-champagne border, obsidian-gold pills, olive-lime 3D toggle bars,
+   crystal medallion orbs, and glowing champagne scrollbar.
    ============================================================================ */
 .menu-glass-shell {
   position: relative;
   background: linear-gradient(
-    155deg,
-    rgba(168, 85, 247, calc(0.18 + var(--alpha-glass-opacity, 0.35) * 0.14)) 0%,
-    rgba(56, 189, 248, calc(0.11 + var(--alpha-glass-opacity, 0.35) * 0.08)) 46%,
-    rgba(15, 23, 42, calc(0.36 + var(--alpha-glass-opacity, 0.35) * 0.28)) 100%
+    158deg,
+    rgba(22, 24, 19, calc(0.76 + var(--alpha-glass-opacity, 0.35) * 0.18)) 0%,
+    rgba(30, 32, 22, calc(0.80 + var(--alpha-glass-opacity, 0.35) * 0.16)) 48%,
+    rgba(13, 15, 13, calc(0.88 + var(--alpha-glass-opacity, 0.35) * 0.10)) 100%
   ) !important;
-  backdrop-filter: blur(calc(16px + var(--alpha-glass-opacity, 0.35) * 26px)) saturate(195%) brightness(1.05);
-  -webkit-backdrop-filter: blur(calc(16px + var(--alpha-glass-opacity, 0.35) * 26px)) saturate(195%) brightness(1.05);
-  border: 1.6px solid rgba(255, 255, 255, 0.88) !important;
+  backdrop-filter: blur(calc(18px + var(--alpha-glass-opacity, 0.35) * 24px)) saturate(145%) brightness(1.02);
+  -webkit-backdrop-filter: blur(calc(18px + var(--alpha-glass-opacity, 0.35) * 24px)) saturate(145%) brightness(1.02);
+  border: 1.5px solid rgba(245, 240, 224, 0.74) !important;
   box-shadow:
-    0 32px 76px -14px rgba(0, 0, 0, 0.62),
-    0 0 34px -6px rgba(168, 85, 247, 0.34),
-    inset 0 2px 2.5px rgba(255, 255, 255, 0.96),
-    inset 0 -3px 8px rgba(255, 255, 255, 0.22);
+    0 34px 80px -14px rgba(0, 0, 0, 0.72),
+    0 0 36px -8px rgba(254, 240, 138, 0.18),
+    inset 0 1.5px 2px rgba(255, 255, 255, 0.55),
+    inset 0 -3px 10px rgba(0, 0, 0, 0.45);
 }
 
-.menu-coral-pill {
+.menu-obsidian-card {
+  position: relative;
+  background: linear-gradient(
+    172deg,
+    rgba(56, 56, 36, 0.58) 0%,
+    rgba(34, 34, 24, 0.68) 54%,
+    rgba(20, 21, 16, 0.78) 100%
+  );
+  border: 1.25px solid rgba(245, 240, 224, 0.46);
+  box-shadow:
+    0 14px 30px -10px rgba(0, 0, 0, 0.52),
+    inset 0 1.2px 2px rgba(255, 255, 255, 0.24),
+    inset 0 -2px 6px rgba(0, 0, 0, 0.35);
+}
+
+/* Smoked Obsidian-Olive Glass Pills & Action Buttons (Unified App-Wide Menu Polish) */
+.menu-coral-pill,
+.menu-obsidian-pill {
   position: relative;
   overflow: hidden;
   background: linear-gradient(
-    165deg,
-    rgba(244, 63, 94, 0.28) 0%,
-    rgba(251, 146, 60, 0.18) 52%,
-    rgba(136, 19, 55, 0.42) 100%
+    180deg,
+    rgba(66, 68, 44, 0.72) 0%,
+    rgba(34, 36, 25, 0.84) 55%,
+    rgba(19, 21, 16, 0.92) 100%
   );
-  backdrop-filter: blur(12px) saturate(190%);
-  -webkit-backdrop-filter: blur(12px) saturate(190%);
-  border: 1.8px solid rgba(253, 186, 116, 0.92);
-  text-shadow: 0 1.5px 6px rgba(0, 0, 0, 0.85);
+  backdrop-filter: blur(14px) saturate(150%);
+  -webkit-backdrop-filter: blur(14px) saturate(150%);
+  border: 1.4px solid rgba(245, 240, 224, 0.62);
+  text-shadow: 0 1.5px 6px rgba(0, 0, 0, 0.88);
   box-shadow:
-    0 10px 24px -6px rgba(0, 0, 0, 0.56),
-    0 0 16px -2px rgba(244, 63, 94, 0.36),
-    inset 0 2px 3px rgba(255, 255, 255, 0.96),
-    inset 0 -2px 6px rgba(255, 255, 255, 0.36);
-  transition: transform 150ms cubic-bezier(0.22, 1, 0.36, 1), background 160ms ease, box-shadow 160ms ease, border-color 160ms ease;
+    0 10px 22px -8px rgba(0, 0, 0, 0.56),
+    inset 0 1.5px 2px rgba(255, 255, 255, 0.38),
+    inset 0 -2px 5px rgba(0, 0, 0, 0.34);
+  transition: transform 150ms cubic-bezier(0.22, 1, 0.36, 1), background 160ms ease, box-shadow 160ms ease, border-color 160ms ease, filter 150ms ease;
 }
 
 .menu-blue-pill {
   position: relative;
   overflow: hidden;
   background: linear-gradient(
-    165deg,
-    rgba(56, 189, 248, 0.34) 0%,
-    rgba(59, 130, 246, 0.22) 52%,
-    rgba(30, 58, 138, 0.44) 100%
+    172deg,
+    rgba(88, 148, 212, 0.68) 0%,
+    rgba(42, 84, 134, 0.76) 54%,
+    rgba(22, 46, 78, 0.88) 100%
   );
-  backdrop-filter: blur(12px) saturate(190%);
-  -webkit-backdrop-filter: blur(12px) saturate(190%);
-  border: 1.8px solid rgba(125, 211, 252, 0.92);
+  backdrop-filter: blur(14px) saturate(155%);
+  -webkit-backdrop-filter: blur(14px) saturate(155%);
+  border: 1.5px solid rgba(224, 242, 254, 0.78);
   text-shadow: 0 1.5px 6px rgba(0, 0, 0, 0.85);
   box-shadow:
-    0 10px 24px -6px rgba(0, 0, 0, 0.56),
-    0 0 16px -2px rgba(56, 189, 248, 0.40),
-    inset 0 2px 3px rgba(255, 255, 255, 0.96),
-    inset 0 -2px 6px rgba(255, 255, 255, 0.36);
+    0 10px 22px -8px rgba(0, 0, 0, 0.56),
+    inset 0 1.8px 2.5px rgba(255, 255, 255, 0.68),
+    inset 0 -2px 6px rgba(0, 0, 0, 0.34);
   transition: transform 150ms cubic-bezier(0.22, 1, 0.36, 1), background 160ms ease, box-shadow 160ms ease, border-color 160ms ease;
 }
 
@@ -713,166 +730,309 @@
   position: relative;
   overflow: hidden;
   background: linear-gradient(
-    165deg,
-    rgba(45, 212, 191, 0.34) 0%,
-    rgba(16, 185, 129, 0.22) 52%,
-    rgba(6, 78, 59, 0.44) 100%
+    172deg,
+    rgba(84, 152, 142, 0.68) 0%,
+    rgba(42, 96, 88, 0.76) 54%,
+    rgba(20, 56, 52, 0.88) 100%
   );
-  backdrop-filter: blur(12px) saturate(190%);
-  -webkit-backdrop-filter: blur(12px) saturate(190%);
-  border: 1.8px solid rgba(110, 231, 183, 0.92);
+  backdrop-filter: blur(14px) saturate(155%);
+  -webkit-backdrop-filter: blur(14px) saturate(155%);
+  border: 1.5px solid rgba(204, 251, 241, 0.78);
   text-shadow: 0 1.5px 6px rgba(0, 0, 0, 0.85);
   box-shadow:
-    0 10px 24px -6px rgba(0, 0, 0, 0.56),
-    0 0 16px -2px rgba(20, 184, 166, 0.40),
-    inset 0 2px 3px rgba(255, 255, 255, 0.96),
-    inset 0 -2px 6px rgba(255, 255, 255, 0.36);
+    0 10px 22px -8px rgba(0, 0, 0, 0.56),
+    inset 0 1.8px 2.5px rgba(255, 255, 255, 0.68),
+    inset 0 -2px 6px rgba(0, 0, 0, 0.34);
   transition: transform 150ms cubic-bezier(0.22, 1, 0.36, 1), background 160ms ease, box-shadow 160ms ease, border-color 160ms ease;
 }
 
 .menu-coral-pill::before,
+.menu-obsidian-pill::before,
 .menu-blue-pill::before,
 .menu-teal-pill::before {
   content: '';
   position: absolute;
   left: 4px;
   right: 4px;
-  top: 2px;
-  height: 50%;
+  top: 1.5px;
+  height: 40%;
   border-radius: 9999px;
   pointer-events: none;
   z-index: 1;
   background: linear-gradient(
     180deg,
-    rgba(255, 255, 255, 0.78) 0%,
-    rgba(255, 255, 255, 0.30) 55%,
-    rgba(255, 255, 255, 0.02) 100%
+    rgba(255, 255, 255, 0.28) 0%,
+    rgba(255, 255, 255, 0.08) 58%,
+    rgba(255, 255, 255, 0) 100%
   );
 }
 
 .menu-coral-pill::after,
+.menu-obsidian-pill::after,
 .menu-blue-pill::after,
 .menu-teal-pill::after {
   content: '';
   position: absolute;
-  left: 10%;
-  right: 10%;
+  left: 12%;
+  right: 12%;
   bottom: 0;
-  height: 2px;
+  height: 1.5px;
   border-radius: 9999px;
   pointer-events: none;
   z-index: 1;
   background: linear-gradient(
     90deg,
     rgba(255, 255, 255, 0) 0%,
-    rgba(255, 255, 255, 1) 50%,
+    rgba(254, 249, 195, 0.65) 50%,
     rgba(255, 255, 255, 0) 100%
   );
-  box-shadow: 0 0 8px rgba(255, 255, 255, 0.92);
 }
 
 .menu-coral-pill:hover,
+.menu-obsidian-pill:hover,
 .menu-blue-pill:hover,
 .menu-teal-pill:hover {
   transform: translateY(-1px);
-  filter: brightness(1.12);
-  border-color: rgba(255, 255, 255, 1);
+  filter: brightness(1.1);
+  border-color: rgba(254, 243, 199, 0.96);
   box-shadow:
     0 12px 26px -6px rgba(0, 0, 0, 0.62),
-    0 0 22px -2px rgba(255, 255, 255, 0.56),
-    inset 0 2px 3px rgba(255, 255, 255, 1);
+    0 0 18px -4px rgba(253, 224, 71, 0.32),
+    inset 0 1.8px 2.5px rgba(255, 255, 255, 0.56);
 }
 
 .menu-coral-pill-active {
   background: linear-gradient(
-    165deg,
-    rgba(251, 191, 36, 0.42) 0%,
-    rgba(244, 63, 94, 0.34) 50%,
-    rgba(88, 28, 135, 0.52) 100%
+    176deg,
+    rgba(164, 194, 58, 0.88) 0%,
+    rgba(122, 150, 34, 0.90) 52%,
+    rgba(82, 102, 22, 0.94) 100%
   ) !important;
-  border-color: rgba(254, 240, 138, 1) !important;
+  border-color: rgba(254, 249, 195, 0.96) !important;
   box-shadow:
-    0 0 24px -2px rgba(251, 191, 36, 0.72),
-    0 10px 24px -6px rgba(0, 0, 0, 0.60),
-    inset 0 2px 3px rgba(255, 255, 255, 1),
-    inset 0 -2px 6px rgba(255, 255, 255, 0.50);
+    0 0 22px -3px rgba(217, 249, 157, 0.48),
+    0 10px 24px -6px rgba(0, 0, 0, 0.58),
+    inset 0 2px 3px rgba(255, 255, 255, 0.72),
+    inset 0 -2px 6px rgba(0, 0, 0, 0.30) !important;
 }
 
-/* Square-Rounded Crystal Glass Polish inside Menu & Settings Drawer */
+/* Olive-Lime 3D Glossy Toggle Bar (Exact Show Weather / Home Widgets Reference!) */
+.menu-lime-toggle {
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(
+    180deg,
+    rgba(154, 184, 54, 0.92) 0%,
+    rgba(126, 154, 34, 0.94) 52%,
+    rgba(92, 114, 22, 0.96) 100%
+  );
+  border: 1.4px solid rgba(245, 245, 220, 0.84);
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.65);
+  box-shadow:
+    0 10px 22px -8px rgba(0, 0, 0, 0.52),
+    inset 0 2px 3px rgba(255, 255, 255, 0.65),
+    inset 0 -2px 6px rgba(32, 44, 6, 0.38);
+  transition: transform 150ms cubic-bezier(0.22, 1, 0.36, 1), filter 150ms ease, border-color 150ms ease;
+}
+
+.menu-lime-toggle::before {
+  content: '';
+  position: absolute;
+  left: 6px;
+  right: 6px;
+  top: 2px;
+  height: 44%;
+  border-radius: 9999px;
+  pointer-events: none;
+  z-index: 1;
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.44) 0%,
+    rgba(255, 255, 255, 0.10) 60%,
+    rgba(255, 255, 255, 0) 100%
+  );
+}
+
+.menu-lime-toggle:hover {
+  filter: brightness(1.06);
+  border-color: rgba(255, 255, 255, 0.98);
+}
+
+.menu-lime-toggle-off {
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(
+    180deg,
+    rgba(56, 58, 42, 0.78) 0%,
+    rgba(32, 34, 25, 0.88) 54%,
+    rgba(20, 22, 17, 0.94) 100%
+  );
+  border: 1.4px solid rgba(245, 240, 224, 0.48);
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.82);
+  box-shadow:
+    0 8px 18px -8px rgba(0, 0, 0, 0.50),
+    inset 0 1.5px 2px rgba(255, 255, 255, 0.25),
+    inset 0 -2px 5px rgba(0, 0, 0, 0.38);
+  transition: transform 150ms cubic-bezier(0.22, 1, 0.36, 1), filter 150ms ease, border-color 150ms ease;
+}
+
+.menu-lime-toggle-off:hover {
+  border-color: rgba(245, 240, 224, 0.80);
+  filter: brightness(1.08);
+}
+
+/* Bento Dome Tiles (Location Blue · Sky Teal · Festival Plum) */
+.menu-bento-blue {
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(170deg, rgba(92, 152, 220, 0.84) 0%, rgba(44, 88, 146, 0.88) 58%, rgba(24, 48, 88, 0.94) 100%);
+  border: 1.5px solid rgba(224, 242, 254, 0.84);
+  box-shadow:
+    0 12px 24px -8px rgba(0, 0, 0, 0.56),
+    inset 0 2px 3px rgba(255, 255, 255, 0.72),
+    inset 0 -4px 10px rgba(0, 0, 0, 0.34);
+}
+
+.menu-bento-teal {
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(170deg, rgba(96, 158, 150, 0.84) 0%, rgba(52, 102, 96, 0.88) 58%, rgba(26, 56, 54, 0.94) 100%);
+  border: 1.5px solid rgba(204, 251, 241, 0.82);
+  box-shadow:
+    0 12px 24px -8px rgba(0, 0, 0, 0.56),
+    inset 0 2px 3px rgba(255, 255, 255, 0.70),
+    inset 0 -4px 10px rgba(0, 0, 0, 0.34);
+}
+
+.menu-bento-plum {
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(170deg, rgba(164, 96, 128, 0.84) 0%, rgba(108, 52, 82, 0.88) 58%, rgba(62, 26, 48, 0.94) 100%);
+  border: 1.5px solid rgba(252, 231, 243, 0.82);
+  box-shadow:
+    0 12px 24px -8px rgba(0, 0, 0, 0.56),
+    inset 0 2px 3px rgba(255, 255, 255, 0.70),
+    inset 0 -4px 10px rgba(0, 0, 0, 0.34);
+}
+
+.menu-bento-forecast {
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(172deg, rgba(72, 122, 162, 0.82) 0%, rgba(32, 64, 96, 0.88) 58%, rgba(18, 36, 58, 0.94) 100%);
+  border: 1.5px solid rgba(224, 242, 254, 0.82);
+  box-shadow:
+    0 12px 24px -8px rgba(0, 0, 0, 0.56),
+    inset 0 2px 3px rgba(255, 255, 255, 0.72),
+    inset 0 -4px 10px rgba(0, 0, 0, 0.34);
+}
+
+.menu-bento-blue::before,
+.menu-bento-teal::before,
+.menu-bento-plum::before,
+.menu-bento-forecast::before {
+  content: '';
+  position: absolute;
+  left: 6px;
+  right: 6px;
+  top: 2px;
+  height: 44%;
+  border-radius: 16px 16px 48% 48%;
+  pointer-events: none;
+  z-index: 1;
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.56) 0%,
+    rgba(255, 255, 255, 0.16) 56%,
+    rgba(255, 255, 255, 0) 100%
+  );
+}
+
+/* Circular Menu Orbs (Sidebar 2x7 Orbs, Wheel Style 4x2 Orbs, Bottom < & X Orbs) */
+.menu-orb-crystal {
+  position: relative;
+  overflow: hidden;
+  border-radius: 9999px;
+  background: radial-gradient(
+    circle at 36% 24%,
+    rgba(255, 255, 255, 0.24) 0%,
+    rgba(92, 92, 64, 0.34) 54%,
+    rgba(24, 24, 18, 0.78) 100%
+  );
+  border: 1.5px solid rgba(255, 251, 235, 0.82);
+  box-shadow:
+    0 10px 20px -6px rgba(0, 0, 0, 0.56),
+    inset 0 2px 3px rgba(255, 255, 255, 0.72),
+    inset 0 -2px 6px rgba(0, 0, 0, 0.42);
+  transition: transform 150ms cubic-bezier(0.22, 1, 0.36, 1), border-color 150ms ease, box-shadow 150ms ease;
+}
+
+.menu-orb-crystal::before {
+  content: '';
+  position: absolute;
+  top: 2px;
+  left: 14%;
+  right: 14%;
+  height: 40%;
+  border-radius: 9999px;
+  pointer-events: none;
+  z-index: 1;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.58) 0%, rgba(255, 255, 255, 0.08) 65%, rgba(255, 255, 255, 0) 100%);
+}
+
+.menu-orb-crystal-active {
+  border-color: rgba(254, 240, 138, 0.98) !important;
+  box-shadow:
+    0 12px 24px -6px rgba(0, 0, 0, 0.60),
+    0 0 22px -1px rgba(253, 224, 71, 0.65),
+    inset 0 2px 3px rgba(255, 255, 255, 0.92),
+    inset 0 -2px 6px rgba(234, 179, 8, 0.38) !important;
+}
+
+.menu-orb-gold {
+  position: relative;
+  overflow: hidden;
+  border-radius: 9999px;
+  background: radial-gradient(
+    circle at 34% 24%,
+    rgba(255, 251, 235, 0.28) 0%,
+    rgba(120, 96, 36, 0.42) 56%,
+    rgba(28, 22, 12, 0.84) 100%
+  );
+  border: 1.6px solid rgba(253, 224, 71, 0.92);
+  box-shadow:
+    0 10px 22px -6px rgba(0, 0, 0, 0.62),
+    0 0 14px -2px rgba(253, 224, 71, 0.45),
+    inset 0 2px 3px rgba(255, 255, 255, 0.78);
+}
+
+.menu-orb-rose {
+  position: relative;
+  overflow: hidden;
+  border-radius: 9999px;
+  background: radial-gradient(
+    circle at 34% 24%,
+    rgba(255, 228, 230, 0.28) 0%,
+    rgba(136, 38, 66, 0.44) 56%,
+    rgba(36, 12, 22, 0.84) 100%
+  );
+  border: 1.6px solid rgba(253, 164, 175, 0.92);
+  box-shadow:
+    0 10px 22px -6px rgba(0, 0, 0, 0.62),
+    0 0 14px -2px rgba(244, 63, 94, 0.45),
+    inset 0 2px 3px rgba(255, 255, 255, 0.78);
+}
+
+/* Uniform Rounded Obsidian-Gold Control Geometry inside Menu & Settings Drawers */
 [data-testid="crystal-settings-drawer"] .menu-coral-pill,
 [data-testid="crystal-settings-drawer"] .menu-blue-pill,
 [data-testid="crystal-settings-drawer"] .menu-teal-pill,
 [data-testid="crystal-settings-drawer"] .crystal-3d-pill,
 [data-testid="crystal-settings-drawer"] .crystal-3d-input,
-[data-testid="crystal-settings-drawer"] .menu-square-pill {
-  border-radius: 10px !important;
-  border: 1.5px solid rgba(255, 255, 255, 0.88);
-  backdrop-filter: blur(16px) saturate(195%) brightness(1.04);
-  -webkit-backdrop-filter: blur(16px) saturate(195%) brightness(1.04);
-  box-shadow:
-    0 10px 22px -8px rgba(0, 0, 0, 0.54),
-    0 0 16px -4px rgba(232, 121, 249, 0.34),
-    inset 0 1.5px 2px rgba(255, 255, 255, 0.92),
-    inset 0 -2px 5px rgba(255, 255, 255, 0.28);
-}
-
-[data-testid="crystal-settings-drawer"] .menu-coral-pill {
-  background: linear-gradient(
-    158deg,
-    rgba(255, 255, 255, 0.20) 0%,
-    rgba(232, 121, 249, 0.24) 38%,
-    rgba(244, 63, 94, 0.22) 72%,
-    rgba(15, 23, 42, 0.44) 100%
-  );
-  border-color: rgba(255, 255, 255, 0.86);
-}
-
-[data-testid="crystal-settings-drawer"] .menu-coral-pill-active {
-  background: linear-gradient(
-    158deg,
-    rgba(255, 255, 255, 0.26) 0%,
-    rgba(251, 191, 36, 0.34) 36%,
-    rgba(236, 72, 153, 0.34) 72%,
-    rgba(88, 28, 135, 0.50) 100%
-  ) !important;
-  border-color: rgba(254, 240, 138, 0.98) !important;
-  box-shadow:
-    0 12px 26px -8px rgba(0, 0, 0, 0.58),
-    0 0 22px -2px rgba(251, 191, 36, 0.70),
-    inset 0 1.5px 2.5px rgba(255, 255, 255, 0.98),
-    inset 0 -2px 5px rgba(255, 255, 255, 0.44) !important;
-}
-
-[data-testid="crystal-settings-drawer"] .menu-coral-pill::before,
-[data-testid="crystal-settings-drawer"] .menu-blue-pill::before,
-[data-testid="crystal-settings-drawer"] .menu-teal-pill::before,
-[data-testid="crystal-settings-drawer"] .crystal-3d-pill::before,
-[data-testid="crystal-settings-drawer"] .crystal-3d-pill-active::before,
-[data-testid="crystal-settings-drawer"] .crystal-3d-input::before {
-  left: 3px;
-  right: 3px;
-  top: 1.5px;
-  height: 38%;
-  border-radius: 7px 7px 48% 48% !important;
-  background: linear-gradient(
-    180deg,
-    rgba(255, 255, 255, 0.48) 0%,
-    rgba(255, 255, 255, 0.12) 55%,
-    rgba(255, 255, 255, 0) 100%
-  );
-}
-
-[data-testid="crystal-settings-drawer"] .menu-coral-pill::after,
-[data-testid="crystal-settings-drawer"] .menu-blue-pill::after,
-[data-testid="crystal-settings-drawer"] .menu-teal-pill::after,
-[data-testid="crystal-settings-drawer"] .crystal-3d-pill::after,
-[data-testid="crystal-settings-drawer"] .crystal-3d-pill-active::after,
-[data-testid="crystal-settings-drawer"] .crystal-3d-input::after {
-  left: 8%;
-  right: 8%;
-  bottom: 0;
-  height: 1.8px;
-  border-radius: 9999px;
+[data-testid="crystal-settings-drawer"] .menu-square-pill,
+[data-testid="iptv-settings-hub"] .menu-coral-pill,
+[data-testid="iptv-settings-hub"] .menu-blue-pill,
+[data-testid="iptv-settings-hub"] .menu-teal-pill {
+  border-radius: 14px !important;
 }
 
 .no-scrollbar::-webkit-scrollbar {
@@ -889,21 +1049,23 @@
   touch-action: pan-y;
   overscroll-behavior: contain;
   scrollbar-width: thin;
-  scrollbar-color: rgba(255, 255, 255, 0.45) transparent;
+  scrollbar-color: rgba(254, 240, 138, 0.72) transparent;
 }
 .crystal-scroll::-webkit-scrollbar {
   width: 5px;
   height: 5px;
 }
 .crystal-scroll::-webkit-scrollbar-track {
-  background: transparent;
-}
-.crystal-scroll::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.42);
+  background: rgba(255, 255, 255, 0.04);
   border-radius: 9999px;
 }
+.crystal-scroll::-webkit-scrollbar-thumb {
+  background: linear-gradient(180deg, rgba(255, 251, 235, 0.92) 0%, rgba(253, 224, 71, 0.80) 55%, rgba(255, 251, 235, 0.92) 100%);
+  border-radius: 9999px;
+  box-shadow: 0 0 8px rgba(253, 224, 71, 0.45);
+}
 .crystal-scroll::-webkit-scrollbar-thumb:hover {
-  background: rgba(255, 255, 255, 0.72);
+  background: linear-gradient(180deg, #ffffff 0%, #fde047 100%);
 }
 
 /* Zero-Pill Editorial Luxury Typography for 3D Wheel Titles & Subtitles */

@@ -53,36 +53,37 @@ test('Glass Opacity (0%-100%) and Global Font Scale (S/M/B) helpers clamp & reso
   assert.ok(resolveFontScaleFactor('B') > resolveFontScaleFactor('M'));
 });
 
-test('All 3 Home Wheel styles (Golden 3D, Horizontal 9, Classic Round) compute valid geometry', () => {
-  assert.equal(HOME_WHEEL_STYLES.length, 3);
+test('All 8 Home Wheel styles (Golden, Round A/B/C, Square Classic/Round/Luxe/Glass) compute valid geometry', () => {
+  assert.equal(HOME_WHEEL_STYLES.length, 8);
   assert.deepEqual(
     HOME_WHEEL_STYLES.map((s) => s.id),
-    ['golden3d', 'h9', 'classic']
+    ['golden3d', 'round_a', 'round_b', 'round_c', 'classic', 'square_round', 'square_luxe', 'square_glass']
   );
 
-  // H9 exact MD wing ratios: 1.00, 0.77, 0.65, 0.55, 0.46
-  const h9Meta = getHomeWheelStyleMeta('h9');
-  assert.deepEqual([...h9Meta.wingScales], [1.0, 0.77, 0.65, 0.55, 0.46]);
+  // Legacy 'h9' resolves cleanly to Round B
+  assert.equal(getHomeWheelStyleMeta('h9').id, 'round_b');
 
-  // Classic CoverFlow uses vertical 3:4 rounded-square crystal cards (itemW === Math.round(0.75 * itemH))
-  const classicMetrics = computeWheelMetrics(1440, 620, false, 44, 'classic');
-  assert.equal(classicMetrics.itemH, classicMetrics.orbSize);
-  assert.equal(classicMetrics.itemW, Math.round(0.75 * classicMetrics.itemH));
-  assert.ok(classicMetrics.itemW < classicMetrics.itemH);
-  assert.ok(classicMetrics.labelZoneH > 0);
+  // Square styles use vertical 3:4 rounded-square crystal cards (itemW === Math.round(0.75 * itemH))
+  for (const sqStyle of ['classic', 'square_round', 'square_luxe', 'square_glass'] as const) {
+    const m = computeWheelMetrics(1440, 620, false, 44, sqStyle);
+    assert.equal(m.itemH, m.orbSize);
+    assert.equal(m.itemW, Math.round(0.75 * m.itemH));
+    assert.ok(m.itemW < m.itemH);
+    assert.ok(m.labelZoneH > 0);
+  }
 
-  // Golden 3D and H9 use circular medallions (itemW === itemH)
-  const goldenMetrics = computeWheelMetrics(1440, 620, false, 44, 'golden3d');
-  const h9Metrics = computeWheelMetrics(1440, 620, false, 44, 'h9');
-  assert.equal(goldenMetrics.itemW, goldenMetrics.itemH);
-  assert.equal(h9Metrics.itemW, h9Metrics.itemH);
+  // Round orb styles use circular medallions (itemW === itemH)
+  for (const rdStyle of ['golden3d', 'round_a', 'round_b', 'round_c'] as const) {
+    const m = computeWheelMetrics(1440, 620, false, 44, rdStyle);
+    assert.equal(m.itemW, m.itemH);
+  }
 
-  // Center slot faces straight ahead and wings decrease strictly across all 3 styles
-  for (const style of ['golden3d', 'h9', 'classic'] as const) {
-    const m = computeWheelMetrics(1440, 620, false, 44, style);
-    const center = computeWheelSlot(0, 0, 0, 10, m, 1440, false, style);
-    const wing1 = computeWheelSlot(1, 0, 0, 10, m, 1440, false, style);
-    const wing2 = computeWheelSlot(2, 0, 0, 10, m, 1440, false, style);
+  // Center slot faces straight ahead and wings decrease strictly across all 8 styles
+  for (const sMeta of HOME_WHEEL_STYLES) {
+    const m = computeWheelMetrics(1440, 620, false, 44, sMeta.id);
+    const center = computeWheelSlot(0, 0, 0, 10, m, 1440, false, sMeta.id);
+    const wing1 = computeWheelSlot(1, 0, 0, 10, m, 1440, false, sMeta.id);
+    const wing2 = computeWheelSlot(2, 0, 0, 10, m, 1440, false, sMeta.id);
     assert.equal(center.rotY, 0);
     assert.equal(center.scale, 1);
     assert.ok(wing1.scale < center.scale && wing2.scale < wing1.scale);

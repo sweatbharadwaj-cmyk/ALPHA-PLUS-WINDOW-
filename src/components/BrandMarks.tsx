@@ -106,6 +106,20 @@ const NANO_BANANA_ICONS: Record<
   RADIO: { src: iconRadioMusic, alt: 'Radio & Music golden retro medallion', roundScale: 1.03, goldenBezel: true },
 };
 
+export const MEDALLION_ASSETS = {
+  YOUTUBE: iconYttv,
+  STV: iconStv,
+  SMUSIC: iconSmusic,
+  IPTV: iconIptv,
+  JIOTV: iconJiotv,
+  SOTT: iconSott,
+  MUSIC_PLAYER: iconMusicPlayer,
+  VIDEO_PLAYER: iconVideoPlayer,
+  RADIO: iconRadioMusic,
+  MESSAGE_PLUS: iconMessagePlus,
+  RAINBOW: iconRainbowCrystal,
+} as const;
+
 interface BrandMarkProps {
   brand: string;
   size?: number;

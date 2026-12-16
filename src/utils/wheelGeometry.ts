@@ -1,9 +1,19 @@
-export type HomeWheelStyle = 'golden3d' | 'h9' | 'classic';
+export type HomeWheelStyle =
+  | 'golden3d'
+  | 'round_a'
+  | 'round_b'
+  | 'round_c'
+  | 'classic'
+  | 'square_round'
+  | 'square_luxe'
+  | 'square_glass';
 
 export interface HomeWheelStyleMeta {
   id: HomeWheelStyle;
   label: string;
   shortLabel: string;
+  subLabel: string;
+  kind: 'round' | 'square';
   description: string;
   wingScales: readonly [number, number, number, number, number];
   wingTiltDegs: readonly [number, number, number, number, number];
@@ -14,8 +24,10 @@ export interface HomeWheelStyleMeta {
 export const HOME_WHEEL_STYLES: readonly HomeWheelStyleMeta[] = [
   {
     id: 'golden3d',
-    label: 'Golden 3D CoverFlow',
-    shortLabel: 'Golden 3D',
+    label: 'Golden',
+    shortLabel: 'Golden',
+    subLabel: '3D Wheel',
+    kind: 'round',
     description: 'Signature 9-orb 3D optical crystal spheres with inward architectural slant.',
     wingScales: [1.0, 0.84, 0.74, 0.65, 0.57],
     wingTiltDegs: [0, 38, 45, 51, 56],
@@ -23,29 +35,109 @@ export const HOME_WHEEL_STYLES: readonly HomeWheelStyleMeta[] = [
     perspectiveRatio: 2.05,
   },
   {
-    id: 'h9',
-    label: 'Horizontal 9 (H9)',
-    shortLabel: 'Horizontal 9',
-    description: 'Full-height brushed champagne-gold medallion bar with classic 1.00 -> 0.46 ratios.',
-    wingScales: [1.0, 0.77, 0.65, 0.55, 0.46],
-    wingTiltDegs: [0, 38, 45, 51, 56],
-    exposureWeights: [0, 1.38, 0.95, 0.90, 0.94],
-    perspectiveRatio: 1.95,
+    id: 'round_a',
+    label: 'Round A',
+    shortLabel: 'Round A',
+    subLabel: 'Open +8%',
+    kind: 'round',
+    description: 'Airy circular 3D medallions with +8% wider wing opening.',
+    wingScales: [1.0, 0.83, 0.72, 0.63, 0.54],
+    wingTiltDegs: [0, 34, 42, 48, 54],
+    exposureWeights: [0, 1.58, 1.04, 0.98, 1.02],
+    perspectiveRatio: 2.1,
+  },
+  {
+    id: 'round_b',
+    label: 'Round B',
+    shortLabel: 'Round B',
+    subLabel: 'Balanced +14%',
+    kind: 'round',
+    description: 'Balanced champagne-gold medallion cascade with +14% shoulder spacing.',
+    wingScales: [1.0, 0.79, 0.68, 0.58, 0.49],
+    wingTiltDegs: [0, 36, 44, 50, 56],
+    exposureWeights: [0, 1.64, 1.08, 1.02, 1.04],
+    perspectiveRatio: 2.0,
+  },
+  {
+    id: 'round_c',
+    label: 'Round C',
+    shortLabel: 'Round C',
+    subLabel: 'Big +22%',
+    kind: 'round',
+    description: 'Wide-open 3D medallion spread (+22%) for maximum side logo clarity.',
+    wingScales: [1.0, 0.81, 0.70, 0.61, 0.52],
+    wingTiltDegs: [0, 30, 38, 45, 51],
+    exposureWeights: [0, 1.72, 1.14, 1.08, 1.08],
+    perspectiveRatio: 2.15,
   },
   {
     id: 'classic',
-    label: 'Classic CoverFlow',
-    shortLabel: 'Classic Cards',
+    label: 'Square',
+    shortLabel: 'Square',
+    subLabel: 'Classic',
+    kind: 'square',
     description: 'Classic vertical 3:4 rounded-square translucent crystal glass cards in a 3D CoverFlow fan.',
     wingScales: [1.0, 0.86, 0.75, 0.65, 0.56],
     wingTiltDegs: [0, 22, 32, 40, 46],
     exposureWeights: [0, 1.35, 1.02, 0.96, 0.94],
     perspectiveRatio: 2.25,
   },
+  {
+    id: 'square_round',
+    label: 'Square Round',
+    shortLabel: 'Square Round',
+    subLabel: 'Card + Coin',
+    kind: 'square',
+    description: 'Frosted 3:4 CoverFlow cards housing circular coin medallions.',
+    wingScales: [1.0, 0.86, 0.76, 0.66, 0.57],
+    wingTiltDegs: [0, 24, 34, 42, 48],
+    exposureWeights: [0, 1.36, 1.00, 0.95, 0.94],
+    perspectiveRatio: 2.22,
+  },
+  {
+    id: 'square_luxe',
+    label: 'Square Luxe',
+    shortLabel: 'Square Luxe',
+    subLabel: 'Obsidian',
+    kind: 'square',
+    description: 'Deep obsidian-gold smoked crystal 3:4 cards with royal chamfered bezels.',
+    wingScales: [1.0, 0.86, 0.76, 0.66, 0.57],
+    wingTiltDegs: [0, 24, 33, 41, 47],
+    exposureWeights: [0, 1.35, 1.00, 0.95, 0.94],
+    perspectiveRatio: 2.24,
+  },
+  {
+    id: 'square_glass',
+    label: 'Square Glass',
+    shortLabel: 'Square Glass',
+    subLabel: 'Prismatic',
+    kind: 'square',
+    description: 'Prismatic rainbow-bordered transparent crystal glass CoverFlow cards.',
+    wingScales: [1.0, 0.87, 0.77, 0.68, 0.59],
+    wingTiltDegs: [0, 25, 34, 42, 48],
+    exposureWeights: [0, 1.38, 1.00, 0.94, 0.92],
+    perspectiveRatio: 2.2,
+  },
 ] as const;
 
-export function getHomeWheelStyleMeta(style: HomeWheelStyle = 'golden3d'): HomeWheelStyleMeta {
-  return HOME_WHEEL_STYLES.find((s) => s.id === style) || HOME_WHEEL_STYLES[0];
+export function isSquareWheelStyle(style: HomeWheelStyle): boolean {
+  return (
+    style === 'classic' ||
+    style === 'square_round' ||
+    style === 'square_luxe' ||
+    style === 'square_glass'
+  );
+}
+
+export function normalizeHomeWheelStyle(style?: string): HomeWheelStyle {
+  if (style === 'h9') return 'round_b';
+  const found = HOME_WHEEL_STYLES.find((s) => s.id === style);
+  return found ? found.id : 'golden3d';
+}
+
+export function getHomeWheelStyleMeta(style: HomeWheelStyle | string = 'golden3d'): HomeWheelStyleMeta {
+  const normalized = normalizeHomeWheelStyle(style);
+  return HOME_WHEEL_STYLES.find((s) => s.id === normalized) || HOME_WHEEL_STYLES[0];
 }
 
 export interface WheelStageMetrics {
@@ -175,9 +267,11 @@ export function computeWheelMetrics(
   stageH: number,
   portrait: boolean,
   reserveBottomPx = 44,
-  style: HomeWheelStyle = 'golden3d'
+  styleInput: HomeWheelStyle | string = 'golden3d'
 ): WheelStageMetrics {
+  const style = normalizeHomeWheelStyle(styleInput);
   const styleMeta = getHomeWheelStyleMeta(style);
+  const isSquare = isSquareWheelStyle(style);
   const bottomSafePx = Math.max(40, reserveBottomPx);
   const topSafePx = portrait ? 8 : 6;
   const maxOrbH = Math.max(180, Math.floor(stageH - bottomSafePx - topSafePx));
@@ -186,20 +280,17 @@ export function computeWheelMetrics(
     ? stageW >= 580
       ? Math.round(stageW * 0.46)
       : Math.round(stageW * 0.57)
-    : Math.round(stageW * (style === 'h9' ? 0.39 : 0.375));
+    : Math.round(stageW * (style === 'round_c' ? 0.355 : style === 'round_b' ? 0.365 : 0.375));
 
-  const heightScale = style === 'h9' ? 0.99 : 0.97;
+  const heightScale = style === 'round_c' ? 0.94 : style === 'round_b' ? 0.96 : 0.97;
   const rawOrbSize = Math.min(Math.round(maxOrbH * heightScale), widthCap);
-  const labelZoneH = style === 'classic' ? 44 : 0;
+  const labelZoneH = isSquare ? 44 : 0;
   const orbSize = Math.max(184, Math.min(rawOrbSize, maxOrbH));
   const itemH = orbSize;
-  const itemW = style === 'classic' ? Math.round(itemH * 0.75) : orbSize;
-  const iconSize =
-    style === 'classic'
-      ? Math.round(Math.min(itemW * 0.74, Math.max(96, itemH - labelZoneH) * 0.70))
-      : style === 'h9'
-      ? Math.round(orbSize * 0.78)
-      : Math.round(orbSize * 0.82);
+  const itemW = isSquare ? Math.round(itemH * 0.75) : orbSize;
+  const iconSize = isSquare
+    ? Math.round(Math.min(itemW * 0.76, Math.max(96, itemH - labelZoneH) * 0.72))
+    : Math.round(orbSize * 0.82);
   const perCardPx = Math.max(88, itemW * 0.38);
   const localPerspectivePx = Math.round(itemH * styleMeta.perspectiveRatio);
   const wheelOffsetY = -Math.round((bottomSafePx - topSafePx) / 2);
@@ -218,7 +309,7 @@ export function computeWheelMetrics(
 }
 
 /**
- * Exact 3D CoverFlow Shoulder-Queue slot transform supporting Golden 3D, H9, and Classic 3:4 Cards.
+ * Exact 3D CoverFlow Shoulder-Queue slot transform supporting all 8 Wheel & Card styles.
  */
 export function computeWheelSlot(
   index: number,
@@ -228,9 +319,9 @@ export function computeWheelSlot(
   metrics: WheelStageMetrics,
   stageW: number,
   portrait: boolean,
-  styleOverride?: HomeWheelStyle
+  styleOverride?: HomeWheelStyle | string
 ): WheelSlotTransform {
-  const style = styleOverride || metrics.style || 'golden3d';
+  const style = normalizeHomeWheelStyle(styleOverride || metrics.style || 'golden3d');
   const styleMeta = getHomeWheelStyleMeta(style);
   const { itemW, localPerspectivePx } = metrics;
   let u = index - renderPos;
@@ -241,7 +332,7 @@ export function computeWheelSlot(
   const sign = u < 0 ? -1 : 1;
 
   const [s0, s1, s2, s3, s4] = styleMeta.wingScales;
-  const minTailScale = style === 'h9' ? 0.42 : 0.48;
+  const minTailScale = style === 'round_b' ? 0.44 : 0.48;
   const baseScale =
     a <= 1
       ? s0 + (s1 - s0) * a

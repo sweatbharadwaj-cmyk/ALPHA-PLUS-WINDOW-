@@ -2,35 +2,35 @@ import React, { useEffect, useState } from 'react';
 import {
   Check,
   ChevronLeft,
+  Cloud,
+  CloudLightning,
+  CloudRain,
   CloudSun,
   Cpu,
-  Film,
+  Disc,
   Gauge,
   Globe,
   Heart,
   Home,
   Info,
-  LayoutGrid,
   Link2,
   Lock,
   LogOut,
+  MapPin,
   Mic,
   Moon,
-  Music,
+  PartyPopper,
   PlaySquare,
-  Radio,
   RefreshCw,
   RotateCcw,
   Search,
   Settings,
   ShieldCheck,
   Sliders,
-  Smartphone,
   Sparkles,
-  Tv,
+  Sun,
   Volume2,
   X,
-  Youtube,
 } from 'lucide-react';
 import {
   AppMode,
@@ -52,10 +52,32 @@ import {
   DEFAULT_CRYSTAL_THEME_561,
   filterCrystalThemes561,
 } from '../utils/themeCatalog';
-import { HOME_WHEEL_STYLES, HomeWheelStyle } from '../utils/wheelGeometry';
+import { HomeWheelStyle } from '../utils/wheelGeometry';
 import { IMPLAYER_QUALITIES, IMPLAYER_RATIOS, ImPlayerQuality } from '../utils/iptvLogic';
 import { getNativeWindowsBridge } from '../utils/windowsNativeBridge';
-import { RainbowCrystalAppIcon } from './BrandMarks';
+import {
+  LuxuryMenuCommandIcon,
+  MEDALLION_ASSETS,
+  RainbowCrystalAppIcon,
+} from './BrandMarks';
+import { CrystalStarGlints } from './CrystalStarGlints';
+import { computeUpcomingFestivals } from '../utils/festivalCalendar';
+import {
+  classifyLiveWeather,
+  extractDistrictLabel,
+  getSkyPhase,
+  type WeatherKind,
+} from '../utils/weatherLogic';
+
+export type HomeWheelPreset =
+  | 'golden'
+  | 'round_a'
+  | 'round_b'
+  | 'round_c'
+  | 'square'
+  | 'square_round'
+  | 'square_luxe'
+  | 'square_glass';
 
 export interface ExtendedSettings {
   sponsorBlock: boolean;
@@ -74,6 +96,7 @@ export interface ExtendedSettings {
   parentalPin: string;
   githubM3uAutoSync: boolean;
   homeWheelStyle: HomeWheelStyle;
+  homeWheelPreset?: HomeWheelPreset;
   glassOpacity: number;
   fontScale: AlphaFontScale;
   iptvQuality: ImPlayerQuality;
@@ -85,10 +108,11 @@ type MenuTab =
   | 'IPTV'
   | 'IPTV_CATS'
   | 'YTTV'
-  | 'JIOTV'
-  | 'SOTT_MUSIC'
+  | 'YTMUSIC'
   | 'RADIO'
   | 'OFFLINE'
+  | 'JIOTV'
+  | 'SOTT_MUSIC'
   | 'PLAYBACK'
   | 'PARENTAL'
   | 'THEMES'
@@ -126,26 +150,117 @@ interface CrystalSettingsDrawerProps {
   onGoogleSignIn: () => void;
   onGoogleSignOut: () => void;
   onOpenVoiceSearch: () => void;
+  onOpenQuickSearch?: () => void;
   onToast: (msg: string) => void;
 }
 
-const GlossyToggle: React.FC<{ checked: boolean; color?: 'orange' | 'green' }> = ({
-  checked,
-}) => (
+interface BentoForecastDay {
+  label: string;
+  hi: number;
+  lo: number;
+  rainProb: number;
+  kind: WeatherKind;
+}
+
+interface BentoWeatherState {
+  city: string;
+  condition: string;
+  kind: WeatherKind;
+  feelsLike: number | null;
+  humidity: number | null;
+  windKmh: number | null;
+  days: BentoForecastDay[];
+}
+
+const WHEEL_STYLE_ORBS: {
+  preset: HomeWheelPreset;
+  styleId: HomeWheelStyle;
+  title: string;
+  sub: string;
+  group: 'round' | 'square';
+}[] = [
+  // Row 1: All Round wheel styles grouped together
+  { preset: 'golden', styleId: 'golden3d', title: 'Golden', sub: '3D Wheel', group: 'round' },
+  { preset: 'round_a', styleId: 'h9', title: 'Round A', sub: 'Open +8%', group: 'round' },
+  { preset: 'round_b', styleId: 'golden3d', title: 'Round B', sub: 'Balanced +14%', group: 'round' },
+  { preset: 'round_c', styleId: 'h9', title: 'Round C', sub: 'Big +22%', group: 'round' },
+  // Row 2: All Square wheel styles grouped together
+  { preset: 'square', styleId: 'classic', title: 'Square', sub: 'Classic', group: 'square' },
+  { preset: 'square_round', styleId: 'classic', title: 'Square Round', sub: 'Card + Coin', group: 'square' },
+  { preset: 'square_luxe', styleId: 'classic', title: 'Square Luxe', sub: 'Obsidian', group: 'square' },
+  { preset: 'square_glass', styleId: 'classic', title: 'Square Glass', sub: '3:4 Cards', group: 'square' },
+];
+
+function resolveActiveWheelPreset(extended: ExtendedSettings): HomeWheelPreset {
+  if (extended.homeWheelPreset) return extended.homeWheelPreset;
+  if (extended.homeWheelStyle === 'classic') return 'square_glass';
+  if (extended.homeWheelStyle === 'h9') return 'round_a';
+  return 'golden';
+}
+
+const LimePillSwitch: React.FC<{ checked: boolean }> = ({ checked }) => (
   <span
-    className={`w-12 h-6 rounded-[9px] p-0.5 border flex items-center transition-all shrink-0 ${
+    className={`relative z-10 w-[44px] h-[22px] rounded-full p-[2px] border flex items-center transition-all shrink-0 ${
       checked
-        ? 'bg-white/26 border-white/95 justify-end shadow-[inset_0_1px_2px_rgba(255,255,255,0.9)]'
-        : 'bg-white/8 border-white/45 justify-start'
+        ? 'bg-gradient-to-b from-amber-200 via-yellow-400 to-amber-500 border-amber-100 justify-end shadow-[inset_0_1px_2px_rgba(255,255,255,0.85),0_2px_8px_rgba(0,0,0,0.35)]'
+        : 'bg-black/45 border-white/35 justify-start shadow-[inset_0_1px_3px_rgba(0,0,0,0.65)]'
     }`}
   >
     <span
-      className={`w-[18px] h-[18px] rounded-[6px] transition-all shadow-[0_2px_6px_rgba(0,0,0,0.38)] ${
-        checked ? 'bg-white' : 'bg-white/65'
+      className={`w-[16px] h-[16px] rounded-full transition-all shadow-[0_1.5px_4px_rgba(0,0,0,0.45)] ${
+        checked ? 'bg-white' : 'bg-white/60'
       }`}
     />
   </span>
 );
+
+const LimeToggleBar: React.FC<{
+  label: string;
+  checked: boolean;
+  onClick: () => void;
+  leftIcon?: React.ReactNode;
+}> = ({ label, checked, onClick, leftIcon }) => (
+  <button
+    type="button"
+    onClick={onClick}
+    className={`${
+      checked ? 'menu-lime-toggle' : 'menu-lime-toggle-off'
+    } w-full h-10 rounded-full px-4 flex items-center justify-between gap-3 cursor-pointer active:scale-[0.99]`}
+  >
+    <span className="relative z-10 flex items-center gap-2.5 text-[12px] font-extrabold text-white truncate">
+      {leftIcon || (
+        <span
+          className={`w-1.5 h-1.5 rounded-full shrink-0 ${
+            checked ? 'bg-lime-100 shadow-[0_0_6px_rgba(255,255,255,0.9)]' : 'bg-white/40'
+          }`}
+        />
+      )}
+      <span className="truncate">{label}</span>
+    </span>
+    <LimePillSwitch checked={checked} />
+  </button>
+);
+
+const YtMusicDiscArt: React.FC<{ size?: number }> = ({ size = 46 }) => (
+  <div
+    style={{ width: size, height: size }}
+    className="relative rounded-full overflow-hidden flex items-center justify-center bg-gradient-to-br from-rose-500 via-red-700 to-neutral-950"
+  >
+    <div className="w-[74%] h-[74%] rounded-full border border-white/35 bg-gradient-to-tr from-black/80 via-rose-600/45 to-amber-200/35 flex items-center justify-center shadow-inner">
+      <div className="w-[46%] h-[46%] rounded-full bg-rose-500 border border-white/75 flex items-center justify-center shadow">
+        <Disc className="w-3.5 h-3.5 text-white" />
+      </div>
+    </div>
+  </div>
+);
+
+function renderWeatherIcon(kind: WeatherKind, sizeClass = 'w-6 h-6') {
+  if (kind === 'storm') return <CloudLightning className={`${sizeClass} text-amber-200 drop-shadow`} />;
+  if (kind === 'rain') return <CloudRain className={`${sizeClass} text-sky-200 drop-shadow`} />;
+  if (kind === 'cloudy') return <Cloud className={`${sizeClass} text-white drop-shadow`} />;
+  if (kind === 'partly-cloudy') return <CloudSun className={`${sizeClass} text-amber-200 drop-shadow`} />;
+  return <Sun className={`${sizeClass} text-amber-300 drop-shadow-[0_0_8px_rgba(253,224,71,0.75)]`} />;
+}
 
 export const CrystalSettingsDrawer: React.FC<CrystalSettingsDrawerProps> = ({
   open,
@@ -179,9 +294,25 @@ export const CrystalSettingsDrawer: React.FC<CrystalSettingsDrawerProps> = ({
   onGoogleSignIn,
   onGoogleSignOut,
   onOpenVoiceSearch,
+  onOpenQuickSearch,
   onToast,
 }) => {
   const [tab, setTab] = useState<MenuTab>('CONTROLS');
+  const [now, setNow] = useState<Date>(() => new Date());
+  const [bentoWeather, setBentoWeather] = useState<BentoWeatherState>({
+    city: 'Jiribam',
+    condition: 'Partly cloudy',
+    kind: 'partly-cloudy',
+    feelsLike: null,
+    humidity: null,
+    windKmh: null,
+    days: [
+      { label: 'Today', hi: 24, lo: 13, rainProb: 0, kind: 'partly-cloudy' },
+      { label: 'Tomorrow', hi: 23, lo: 14, rainProb: 0, kind: 'partly-cloudy' },
+      { label: 'Day after', hi: 22, lo: 12, rainProb: 0, kind: 'clear' },
+    ],
+  });
+
   const [memFreeGb, setMemFreeGb] = useState<number | null>(null);
   const [memTotalGb, setMemTotalGb] = useState<number | null>(null);
   const [memPct, setMemPct] = useState<number | null>(null);
@@ -197,6 +328,137 @@ export const CrystalSettingsDrawer: React.FC<CrystalSettingsDrawerProps> = ({
   const [drawerThemeSearch, setDrawerThemeSearch] = useState('');
   const [drawerThemeLimit, setDrawerThemeLimit] = useState(48);
 
+  // Live clock tick inside open drawer
+  useEffect(() => {
+    if (!open) return;
+    setNow(new Date());
+    const id = window.setInterval(() => setNow(new Date()), 15000);
+    return () => window.clearInterval(id);
+  }, [open]);
+
+  // Real Open-Meteo weather + 3-day forecast + district resolution for 3x2 Bento Card
+  useEffect(() => {
+    if (!open) return;
+    let alive = true;
+    const JIRIBAM_LAT = 24.8074;
+    const JIRIBAM_LON = 93.1235;
+
+    const resolveCity = async (lat: number, lon: number, fallback: string): Promise<string> => {
+      try {
+        const res = await fetch(
+          `https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat.toFixed(4)}&lon=${lon.toFixed(4)}&zoom=10&addressdetails=1`
+        );
+        if (!res.ok) return fallback;
+        const geo = await res.json();
+        const label = extractDistrictLabel(geo);
+        if (!label) return fallback;
+        const short = label.split(',')[0].trim();
+        return short.charAt(0).toUpperCase() + short.slice(1).toLowerCase();
+      } catch {
+        return fallback;
+      }
+    };
+
+    const loadForecast = async (lat: number, lon: number, fallbackCity: string, lookupCity: boolean) => {
+      try {
+        const [res, city] = await Promise.all([
+          fetch(
+            `https://api.open-meteo.com/v1/forecast?latitude=${lat.toFixed(4)}&longitude=${lon.toFixed(
+              4
+            )}&current=temperature_2m,apparent_temperature,relative_humidity_2m,precipitation,rain,showers,weather_code,cloud_cover,wind_speed_10m,wind_gusts_10m,is_day&daily=temperature_2m_max,temperature_2m_min,weather_code,precipitation_probability_max&timezone=auto&forecast_days=4`
+          ),
+          lookupCity ? resolveCity(lat, lon, fallbackCity) : Promise.resolve(fallbackCity),
+        ]);
+        if (!res.ok) return;
+        const data = await res.json();
+        if (!alive || !data?.current) return;
+
+        const isDayVal = typeof data.current.is_day === 'number' ? data.current.is_day : 1;
+        const phase = getSkyPhase(new Date(), isDayVal);
+        const classified = classifyLiveWeather(
+          {
+            weatherCode: Number(data.current.weather_code ?? 0),
+            rain: Number(data.current.rain ?? 0),
+            showers: Number(data.current.showers ?? 0),
+            precipitation: Number(data.current.precipitation ?? 0),
+            cloudCover: Number(data.current.cloud_cover ?? 0),
+            windGusts: Number(data.current.wind_gusts_10m ?? 0),
+            isDay: isDayVal,
+          },
+          phase
+        );
+
+        const dMax: number[] = Array.isArray(data.daily?.temperature_2m_max) ? data.daily.temperature_2m_max : [];
+        const dMin: number[] = Array.isArray(data.daily?.temperature_2m_min) ? data.daily.temperature_2m_min : [];
+        const dCode: number[] = Array.isArray(data.daily?.weather_code) ? data.daily.weather_code : [];
+        const dRain: number[] = Array.isArray(data.daily?.precipitation_probability_max)
+          ? data.daily.precipitation_probability_max
+          : [];
+
+        const labels = ['Today', 'Tomorrow', 'Day after'];
+        const days: BentoForecastDay[] = labels.map((lbl, idx) => {
+          const dayClassified = classifyLiveWeather(
+            {
+              weatherCode: Number(dCode[idx] ?? 0),
+              rain: 0,
+              showers: 0,
+              precipitation: 0,
+              cloudCover: 0,
+              windGusts: 0,
+              isDay: 1,
+            },
+            'day'
+          );
+          return {
+            label: lbl,
+            hi: Math.round(Number(dMax[idx] ?? data.current.temperature_2m ?? 24)),
+            lo: Math.round(Number(dMin[idx] ?? data.current.temperature_2m ?? 13)),
+            rainProb: Math.max(0, Math.min(100, Math.round(Number(dRain[idx] ?? 0)))),
+            kind: dayClassified.kind,
+          };
+        });
+
+        setBentoWeather({
+          city,
+          condition: classified.label,
+          kind: classified.kind,
+          feelsLike: Math.round(Number(data.current.apparent_temperature ?? data.current.temperature_2m ?? 0)),
+          humidity: Math.round(Number(data.current.relative_humidity_2m ?? 0)),
+          windKmh: Math.round(Number(data.current.wind_speed_10m ?? 0)),
+          days,
+        });
+      } catch {
+        // Non-fatal offline fallback keeps last reading
+      }
+    };
+
+    void loadForecast(JIRIBAM_LAT, JIRIBAM_LON, 'Jiribam', false);
+
+    if (typeof navigator !== 'undefined' && navigator.geolocation) {
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          if (!alive || pos.coords.accuracy > 5000) return;
+          const dLat = Math.abs(pos.coords.latitude - JIRIBAM_LAT);
+          const dLon = Math.abs(pos.coords.longitude - JIRIBAM_LON);
+          const nearJiribam = dLat < 0.25 && dLon < 0.25;
+          void loadForecast(
+            pos.coords.latitude,
+            pos.coords.longitude,
+            nearJiribam ? 'Jiribam' : 'Live Area',
+            !nearJiribam
+          );
+        },
+        () => {},
+        { enableHighAccuracy: true, timeout: 4500, maximumAge: 300000 }
+      );
+    }
+
+    return () => {
+      alive = false;
+    };
+  }, [open]);
+
+  // Live system stats polling while open
   useEffect(() => {
     if (!open) return;
     let alive = true;
@@ -217,8 +479,8 @@ export const CrystalSettingsDrawer: React.FC<CrystalSettingsDrawerProps> = ({
             memory?: { usedJSHeapSize: number; jsHeapSizeLimit: number };
           }).memory;
           if (alive && mem && mem.jsHeapSizeLimit > 0) {
-            const usedGb = mem.usedJSHeapSize / (1024 ** 3);
-            const limitGb = mem.jsHeapSizeLimit / (1024 ** 3);
+            const usedGb = mem.usedJSHeapSize / 1024 ** 3;
+            const limitGb = mem.jsHeapSizeLimit / 1024 ** 3;
             setMemFreeGb(Math.max(0, Number((limitGb - usedGb).toFixed(2))));
             setMemTotalGb(Number(limitGb.toFixed(2)));
             setMemPct(Math.round((mem.usedJSHeapSize / mem.jsHeapSizeLimit) * 100));
@@ -226,9 +488,8 @@ export const CrystalSettingsDrawer: React.FC<CrystalSettingsDrawerProps> = ({
         }
         const nav = navigator as Navigator & { connection?: { downlink?: number; effectiveType?: string } };
         if (alive) {
-          if (!navigator.onLine) {
-            setNetLabel('Offline');
-          } else if (nav.connection?.downlink && nav.connection.downlink > 0) {
+          if (!navigator.onLine) setNetLabel('Offline');
+          else if (nav.connection?.downlink && nav.connection.downlink > 0) {
             setNetLabel(`${nav.connection.downlink.toFixed(1)} Mb/s`);
           } else if (nav.connection?.effectiveType) {
             setNetLabel(nav.connection.effectiveType.toUpperCase());
@@ -240,8 +501,8 @@ export const CrystalSettingsDrawer: React.FC<CrystalSettingsDrawerProps> = ({
         // Non-fatal
       }
     };
-    refreshSystemTelemetry();
-    const id = window.setInterval(refreshSystemTelemetry, 4000);
+    void refreshSystemTelemetry();
+    const id = window.setInterval(() => void refreshSystemTelemetry(), 4000);
     return () => {
       alive = false;
       window.clearInterval(id);
@@ -251,15 +512,24 @@ export const CrystalSettingsDrawer: React.FC<CrystalSettingsDrawerProps> = ({
   if (!open) return null;
 
   const matched561 = filterCrystalThemes561(drawerThemeFamily, drawerThemeSearch);
+  const upcomingFestivals = computeUpcomingFestivals(now);
+  const nextFestival = upcomingFestivals[0];
+  const anyRainSoon = bentoWeather.days.some((d) => d.rainProb >= 40);
+  const activeWheelPreset = resolveActiveWheelPreset(extended);
+
+  const dateLine1 = now.toLocaleDateString('en-GB', { weekday: 'short', day: '2-digit', month: 'short' });
+  const timeLine2 = `${now.getFullYear()} · ${now.toLocaleTimeString('en-US', {
+    hour: 'numeric',
+    minute: '2-digit',
+    hour12: true,
+  })}`;
 
   const handleBoostRam = async () => {
     if (boosting) return;
     setBoosting(true);
     try {
       const bridge = getNativeWindowsBridge();
-      if (bridge?.clearCache) {
-        await bridge.clearCache();
-      }
+      if (bridge?.clearCache) await bridge.clearCache();
       if (typeof caches !== 'undefined') {
         const keys = await caches.keys();
         await Promise.all(keys.map((k) => caches.delete(k)));
@@ -323,25 +593,169 @@ export const CrystalSettingsDrawer: React.FC<CrystalSettingsDrawerProps> = ({
     }
   };
 
-  const sidebarItems: {
+  // Exact 14-Orb 2x7 Sidebar Grid from Attached Reference Screenshots
+  const sidebarOrbs: {
     id: MenuTab;
     label: string;
-    orbTint: string;
-    icon: React.ReactNode;
+    renderArt: () => React.ReactNode;
   }[] = [
-    { id: 'CONTROLS', label: 'Controls', orbTint: 'linear-gradient(135deg, rgba(251,191,36,0.55), rgba(245,158,11,0.35))', icon: <Home className="w-3.5 h-3.5 text-amber-200" /> },
-    { id: 'MODULES', label: 'Modules', orbTint: 'linear-gradient(135deg, rgba(168,85,247,0.55), rgba(236,72,153,0.35))', icon: <LayoutGrid className="w-3.5 h-3.5 text-fuchsia-200" /> },
-    { id: 'IPTV', label: 'IPTV & GitHub', orbTint: 'linear-gradient(135deg, rgba(250,204,21,0.55), rgba(234,88,12,0.35))', icon: <Tv className="w-3.5 h-3.5 text-yellow-200" /> },
-    { id: 'IPTV_CATS', label: 'IPTV Categories', orbTint: 'linear-gradient(135deg, rgba(56,189,248,0.55), rgba(37,99,235,0.35))', icon: <Globe className="w-3.5 h-3.5 text-sky-200" /> },
-    { id: 'YTTV', label: 'YouTube & YTTV', orbTint: 'linear-gradient(135deg, rgba(244,63,94,0.55), rgba(220,38,38,0.35))', icon: <Youtube className="w-3.5 h-3.5 text-rose-200" /> },
-    { id: 'JIOTV', label: 'JioTV', orbTint: 'linear-gradient(135deg, rgba(236,72,153,0.55), rgba(190,24,93,0.35))', icon: <Smartphone className="w-3.5 h-3.5 text-pink-200" /> },
-    { id: 'SOTT_MUSIC', label: 'S.OTT & Music', orbTint: 'linear-gradient(135deg, rgba(245,158,11,0.55), rgba(16,185,129,0.35))', icon: <Film className="w-3.5 h-3.5 text-amber-200" /> },
-    { id: 'RADIO', label: 'Radio & Audio', orbTint: 'linear-gradient(135deg, rgba(251,113,133,0.55), rgba(139,92,246,0.35))', icon: <Radio className="w-3.5 h-3.5 text-rose-200" /> },
-    { id: 'OFFLINE', label: 'Offline Player+', orbTint: 'linear-gradient(135deg, rgba(14,165,233,0.55), rgba(192,38,211,0.35))', icon: <Music className="w-3.5 h-3.5 text-cyan-200" /> },
-    { id: 'PLAYBACK', label: 'Playback & Engine', orbTint: 'linear-gradient(135deg, rgba(20,184,166,0.55), rgba(59,130,246,0.35))', icon: <Settings className="w-3.5 h-3.5 text-teal-200" /> },
-    { id: 'PARENTAL', label: 'Parental PIN', orbTint: 'linear-gradient(135deg, rgba(249,115,22,0.55), rgba(239,68,68,0.35))', icon: <Lock className="w-3.5 h-3.5 text-orange-200" /> },
-    { id: 'THEMES', label: 'Themes & Weather', orbTint: 'linear-gradient(135deg, rgba(244,114,182,0.55), rgba(168,85,247,0.35))', icon: <Heart className="w-3.5 h-3.5 text-pink-200" /> },
-    { id: 'ABOUT', label: 'About & Reset', orbTint: 'linear-gradient(135deg, rgba(99,102,241,0.55), rgba(56,189,248,0.35))', icon: <Info className="w-3.5 h-3.5 text-indigo-200" /> },
+    {
+      id: 'CONTROLS',
+      label: 'Controls',
+      renderArt: () => <Home className="w-5 h-5 text-white fill-white/90 drop-shadow" />,
+    },
+    {
+      id: 'MODULES',
+      label: 'Modules',
+      renderArt: () => <LuxuryMenuCommandIcon size={24} />,
+    },
+    {
+      id: 'IPTV',
+      label: 'IPTV',
+      renderArt: () => (
+        <img src={MEDALLION_ASSETS.IPTV} alt="IPTV" className="w-full h-full object-cover scale-105" />
+      ),
+    },
+    {
+      id: 'IPTV_CATS',
+      label: 'IPTV Cats',
+      renderArt: () => <PlaySquare className="w-5 h-5 text-white drop-shadow" />,
+    },
+    {
+      id: 'YTTV',
+      label: 'YouTube',
+      renderArt: () => (
+        <img src={MEDALLION_ASSETS.YOUTUBE} alt="YouTube" className="w-full h-full object-cover scale-115" />
+      ),
+    },
+    {
+      id: 'YTMUSIC',
+      label: 'YT Music',
+      renderArt: () => <YtMusicDiscArt size={48} />,
+    },
+    {
+      id: 'RADIO',
+      label: 'Radio',
+      renderArt: () => (
+        <img src={MEDALLION_ASSETS.RADIO} alt="Radio" className="w-full h-full object-cover scale-105" />
+      ),
+    },
+    {
+      id: 'OFFLINE',
+      label: 'Offline+',
+      renderArt: () => (
+        <img
+          src={MEDALLION_ASSETS.MUSIC_PLAYER}
+          alt="Offline+"
+          className="w-full h-full object-cover scale-115"
+        />
+      ),
+    },
+    {
+      id: 'JIOTV',
+      label: 'JioTV',
+      renderArt: () => (
+        <img src={MEDALLION_ASSETS.JIOTV} alt="JioTV" className="w-full h-full object-cover scale-115" />
+      ),
+    },
+    {
+      id: 'SOTT_MUSIC',
+      label: 'S.OTT',
+      renderArt: () => (
+        <img src={MEDALLION_ASSETS.SOTT} alt="S.OTT" className="w-full h-full object-cover scale-115" />
+      ),
+    },
+    {
+      id: 'PLAYBACK',
+      label: 'Playback',
+      renderArt: () => <Settings className="w-5 h-5 text-white drop-shadow" />,
+    },
+    {
+      id: 'PARENTAL',
+      label: 'Parental',
+      renderArt: () => <Lock className="w-5 h-5 text-white fill-white/85 drop-shadow" />,
+    },
+    {
+      id: 'THEMES',
+      label: 'Themes',
+      renderArt: () => <Heart className="w-5 h-5 text-rose-400 fill-rose-500 drop-shadow" />,
+    },
+    {
+      id: 'ABOUT',
+      label: 'About',
+      renderArt: () => <Info className="w-5 h-5 text-white drop-shadow" />,
+    },
+  ];
+
+  // Exact 8 Quick 360° Launchers (4x2 Medallion Orb Grid)
+  const quickLaunchers: {
+    title: string;
+    sub?: string;
+    targetMode: AppMode;
+    renderMedallion: () => React.ReactNode;
+  }[] = [
+    {
+      title: 'YouTube',
+      sub: 'YT TV',
+      targetMode: 'YTTV',
+      renderMedallion: () => (
+        <img src={MEDALLION_ASSETS.YOUTUBE} alt="YouTube" className="w-full h-full object-cover scale-115" />
+      ),
+    },
+    {
+      title: 'YT Music',
+      targetMode: 'SMUSIC',
+      renderMedallion: () => <YtMusicDiscArt size={54} />,
+    },
+    {
+      title: 'Radio',
+      sub: 'Live FM',
+      targetMode: 'RADIO',
+      renderMedallion: () => (
+        <img src={MEDALLION_ASSETS.RADIO} alt="Radio" className="w-full h-full object-cover scale-105" />
+      ),
+    },
+    {
+      title: 'Offline Player',
+      sub: 'Local Media',
+      targetMode: 'OFFVIDEO',
+      renderMedallion: () => (
+        <img
+          src={MEDALLION_ASSETS.MUSIC_PLAYER}
+          alt="Offline Player"
+          className="w-full h-full object-cover scale-115"
+        />
+      ),
+    },
+    {
+      title: 'IPTV+',
+      targetMode: 'IPTV',
+      renderMedallion: () => (
+        <img src={MEDALLION_ASSETS.IPTV} alt="IPTV+" className="w-full h-full object-cover scale-105" />
+      ),
+    },
+    {
+      title: 'JioTV+',
+      sub: 'Ready',
+      targetMode: 'JIOTV',
+      renderMedallion: () => (
+        <img src={MEDALLION_ASSETS.JIOTV} alt="JioTV+" className="w-full h-full object-cover scale-115" />
+      ),
+    },
+    {
+      title: 'S.OTT+',
+      targetMode: 'SOTT',
+      renderMedallion: () => (
+        <img src={MEDALLION_ASSETS.SOTT} alt="S.OTT+" className="w-full h-full object-cover scale-115" />
+      ),
+    },
+    {
+      title: 'S.Music+',
+      targetMode: 'SMUSIC',
+      renderMedallion: () => (
+        <img src={MEDALLION_ASSETS.SMUSIC} alt="S.Music+" className="w-full h-full object-cover scale-105" />
+      ),
+    },
   ];
 
   const themeIdx = Math.max(0, GLASS_THEMES.findIndex((g) => g.id === theme.id));
@@ -352,7 +766,7 @@ export const CrystalSettingsDrawer: React.FC<CrystalSettingsDrawerProps> = ({
   };
 
   const renderGoogleAccountCard = () => (
-    <div className="rounded-[20px] border border-white/55 bg-white/8 p-3 flex flex-wrap items-center justify-between gap-3">
+    <div className="menu-obsidian-card rounded-[20px] p-3 flex flex-wrap items-center justify-between gap-3">
       {googleUser && googleToken ? (
         <>
           <div className="flex items-center gap-2.5 min-w-0">
@@ -361,23 +775,21 @@ export const CrystalSettingsDrawer: React.FC<CrystalSettingsDrawerProps> = ({
                 src={googleUser.photoURL}
                 alt={googleUser.displayName}
                 referrerPolicy="no-referrer"
-                className="w-10 h-10 rounded-full border-2 border-white/80 object-cover shrink-0 shadow"
+                className="w-10 h-10 rounded-full border-2 border-amber-200/80 object-cover shrink-0 shadow"
               />
             ) : (
-              <div className="w-10 h-10 rounded-full crystal-orb border border-white/80 flex items-center justify-center text-sm font-black text-white shrink-0">
+              <div className="w-10 h-10 rounded-full menu-orb-gold flex items-center justify-center text-sm font-black text-white shrink-0">
                 {googleUser.displayName.charAt(0).toUpperCase()}
               </div>
             )}
             <div className="min-w-0">
               <div className="flex items-center gap-1.5">
-                <span className="text-xs font-black text-white truncate">
-                  {googleUser.displayName}
-                </span>
-                <span className="crystal-3d-pill crystal-3d-pill-active rounded-xl px-2.5 py-0.5 text-[9px] font-black text-white shrink-0">
+                <span className="text-xs font-black text-white truncate">{googleUser.displayName}</span>
+                <span className="menu-coral-pill menu-coral-pill-active rounded-xl px-2.5 py-0.5 text-[9px] font-black text-white shrink-0">
                   <span className="relative z-10">CONNECTED</span>
                 </span>
               </div>
-              <div className="text-[10.5px] font-semibold text-white/85 truncate">
+              <div className="text-[10.5px] font-semibold text-white/80 truncate">
                 {googleUser.email || 'Google & YouTube Synced'}
               </div>
             </div>
@@ -386,10 +798,10 @@ export const CrystalSettingsDrawer: React.FC<CrystalSettingsDrawerProps> = ({
           <button
             type="button"
             onClick={onGoogleSignOut}
-            className="menu-coral-pill h-9 px-3.5 rounded-2xl flex items-center gap-1.5 text-[11px] font-black text-white cursor-pointer active:scale-95 shrink-0"
+            className="menu-obsidian-pill h-9 px-3.5 rounded-2xl flex items-center gap-1.5 text-[11px] font-black text-white cursor-pointer active:scale-95 shrink-0"
           >
-            <LogOut className="w-3.5 h-3.5" />
-            <span>Sign Out</span>
+            <LogOut className="w-3.5 h-3.5 relative z-10" />
+            <span className="relative z-10">Sign Out</span>
           </button>
         </>
       ) : (
@@ -398,7 +810,7 @@ export const CrystalSettingsDrawer: React.FC<CrystalSettingsDrawerProps> = ({
             <div className="text-xs font-black text-white">
               {googleUser ? `Reconnect ${googleUser.displayName}` : 'Google & YouTube Account'}
             </div>
-            <div className="text-[10.5px] font-semibold text-white/85 mt-0.5">
+            <div className="text-[10.5px] font-semibold text-white/75 mt-0.5">
               Sign in with Google to sync real YouTube feed, search, subscriptions &amp; likes
             </div>
           </div>
@@ -421,79 +833,97 @@ export const CrystalSettingsDrawer: React.FC<CrystalSettingsDrawerProps> = ({
         paddingBottom: 'calc(env(safe-area-inset-bottom, 0px) + 8px)',
         paddingLeft: 'calc(env(safe-area-inset-left, 0px) + 8px)',
         paddingRight: 'calc(env(safe-area-inset-right, 0px) + 8px)',
-        background: 'rgba(4, 8, 22, 0.36)',
+        background: 'rgba(6, 8, 8, 0.44)',
       }}
       className="fixed inset-0 z-[200] backdrop-blur-md flex items-center justify-center overscroll-contain"
       onClick={onClose}
     >
-      {/* Centered Floating Pure Clear Optical Crystal Glass Menu Modal */}
+      {/* Centered Smoked Obsidian-Olive Frosted Glass Menu Modal */}
       <div
         data-testid="crystal-settings-drawer"
         onClick={(e) => e.stopPropagation()}
         onWheel={(e) => e.stopPropagation()}
-        style={{
-          borderColor: activeCrystalTheme.panelBorder,
-        }}
-        className="menu-glass-shell w-full max-w-[940px] h-[min(700px,calc(100dvh-16px))] rounded-[24px] sm:rounded-[28px] p-2.5 sm:p-4 flex flex-col sm:flex-row gap-2.5 sm:gap-3 overflow-hidden text-white border"
+        className="menu-glass-shell w-full max-w-[940px] h-[min(700px,calc(100dvh-16px))] rounded-[24px] sm:rounded-[28px] p-3 sm:p-4 flex flex-col sm:flex-row gap-3 overflow-hidden text-white border"
       >
-        {/* LEFT SIDEBAR (Desktop/Landscape) / TOP COMPACT SCROLLABLE BAR (Portrait Mobile) */}
-        <div className="w-full sm:w-[225px] md:w-[250px] lg:w-[270px] shrink-0 flex flex-col gap-2 sm:min-h-0">
+        {/* LEFT SIDEBAR: 2x7 Crystal Orb Grid + Bottom < and X Orbs */}
+        <div className="w-full sm:w-[228px] md:w-[248px] shrink-0 flex flex-col gap-2 sm:min-h-0">
           <div className="flex items-center justify-between gap-2 px-1 shrink-0">
-            <div className="flex items-center gap-2">
-              <RainbowCrystalAppIcon size={28} />
-              <div
-                className="text-[13.5px] font-black tracking-wide text-white drop-shadow"
-                style={{ fontFamily: 'var(--font-display)' }}
-              >
-                Menu &amp; Settings
-              </div>
+            <div
+              className="text-[13.5px] font-black tracking-wide text-white drop-shadow"
+              style={{ fontFamily: 'var(--font-display)' }}
+            >
+              Menu &amp; Settings
             </div>
-            {/* Compact Mobile Portrait Home + Close */}
-            <div className="flex sm:hidden items-center gap-1.5 shrink-0">
-              {currentMode !== 'HOME' && (
-                <button
-                  type="button"
-                  onClick={() => {
+
+            {/* Compact Mobile Header Orbs (< sm) */}
+            <div className="flex sm:hidden items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => {
+                  if (tab !== 'CONTROLS') setTab('CONTROLS');
+                  else if (currentMode !== 'HOME') {
                     onSwitchMode('HOME');
                     onClose();
-                  }}
-                  className="menu-coral-pill h-8 px-2.5 rounded-xl flex items-center gap-1 text-[11px] font-black text-white cursor-pointer active:scale-95"
-                >
-                  <Home className="w-3.5 h-3.5" />
-                  <span>Home</span>
-                </button>
-              )}
+                  } else {
+                    onClose();
+                  }
+                }}
+                aria-label="Back"
+                className="menu-orb-gold w-8 h-8 flex items-center justify-center text-white cursor-pointer active:scale-95"
+              >
+                <ChevronLeft className="w-4 h-4 relative z-10" />
+              </button>
               <button
                 type="button"
                 onClick={onClose}
                 aria-label="Close Menu"
-                className="menu-coral-pill w-8 h-8 rounded-xl flex items-center justify-center text-white cursor-pointer active:scale-95"
+                className="menu-orb-rose w-8 h-8 flex items-center justify-center text-white cursor-pointer active:scale-95"
               >
-                <X className="w-4 h-4" />
+                <X className="w-4 h-4 relative z-10" />
               </button>
             </div>
           </div>
 
-          {/* Scrollable Tab Rail (Horizontal on mobile portrait, Vertical crystal-scroll on sm+) */}
-          <div className="flex sm:flex-col sm:flex-1 min-h-0 overflow-x-auto sm:overflow-x-hidden sm:overflow-y-auto crystal-scroll gap-1.5 sm:space-y-1.5 sm:gap-0 sm:pr-1 rounded-[18px] sm:rounded-[22px] border border-white/30 p-1.5 sm:p-2 bg-gradient-to-b from-fuchsia-500/10 via-sky-500/5 to-transparent">
-            {sidebarItems.map((item) => {
+          {/* 2-Column x 7-Row Sidebar Orb Rail */}
+          <div className="menu-obsidian-card flex sm:grid sm:grid-cols-2 sm:flex-1 min-h-0 overflow-x-auto sm:overflow-x-hidden sm:overflow-y-auto crystal-scroll gap-3 sm:gap-y-2.5 sm:gap-x-1.5 rounded-[20px] sm:rounded-[22px] p-2 sm:p-2.5 content-start">
+            {sidebarOrbs.map((item) => {
               const active = tab === item.id;
               return (
                 <button
                   key={item.id}
                   type="button"
                   onClick={() => setTab(item.id)}
-                  className={`menu-coral-pill shrink-0 sm:w-full h-9 rounded-2xl px-2.5 flex items-center gap-2 text-left cursor-pointer ${
-                    active ? 'menu-coral-pill-active' : ''
-                  }`}
+                  className="group relative shrink-0 flex flex-col items-center justify-start gap-1 py-0.5 cursor-pointer focus-visible:outline-none"
                 >
-                  <span
-                    className="w-6 h-6 rounded-[9px] border border-white/60 flex items-center justify-center shrink-0 shadow-sm"
-                    style={{ background: item.orbTint }}
-                  >
-                    {item.icon}
+                  {active && (
+                    <span
+                      aria-hidden="true"
+                      className="pointer-events-none absolute -top-1 left-1/2 -translate-x-1/2 w-14 h-14 rounded-full bg-amber-300/25 blur-md"
+                    />
+                  )}
+                  <span className="relative inline-flex items-center justify-center">
+                    <CrystalStarGlints
+                      variant="orb"
+                      orbSize={46}
+                      isCenter={active}
+                      accent="#fef08a"
+                      accent2="#ffffff"
+                    />
+                    <span
+                      className={`menu-orb-crystal w-[44px] h-[44px] sm:w-[46px] sm:h-[46px] flex items-center justify-center overflow-hidden group-hover:scale-105 group-active:scale-95 ${
+                        active ? 'menu-orb-crystal-active scale-[1.03]' : ''
+                      }`}
+                    >
+                      <span className="relative z-10 w-full h-full flex items-center justify-center overflow-hidden rounded-full">
+                        {item.renderArt()}
+                      </span>
+                    </span>
                   </span>
-                  <span className="text-[11.5px] sm:text-[12px] font-extrabold text-white whitespace-nowrap sm:truncate drop-shadow">
+                  <span
+                    className={`relative z-10 text-[10px] leading-tight whitespace-nowrap ${
+                      active ? 'font-extrabold text-white' : 'font-semibold text-white/80 group-hover:text-white'
+                    }`}
+                  >
                     {item.label}
                   </span>
                 </button>
@@ -501,8 +931,8 @@ export const CrystalSettingsDrawer: React.FC<CrystalSettingsDrawerProps> = ({
             })}
           </div>
 
-          {/* Bottom Sidebar Row (Desktop / Landscape) */}
-          <div className="hidden sm:grid grid-cols-2 gap-2 shrink-0 pt-0.5">
+          {/* Bottom Centered Circular < and ✕ Orbs (Desktop) */}
+          <div className="hidden sm:flex items-center justify-center gap-3.5 shrink-0 pt-0.5">
             <button
               type="button"
               onClick={() => {
@@ -514,27 +944,36 @@ export const CrystalSettingsDrawer: React.FC<CrystalSettingsDrawerProps> = ({
                   onClose();
                 }
               }}
-              className="menu-coral-pill h-9 rounded-2xl flex items-center justify-center gap-1 text-[12px] font-black text-white cursor-pointer active:scale-95"
+              aria-label={tab !== 'CONTROLS' ? 'Back to Controls' : 'Back to Home'}
+              title={tab !== 'CONTROLS' ? 'Back to Controls' : 'Back / Home'}
+              className="relative inline-flex items-center justify-center cursor-pointer group active:scale-95"
             >
-              <ChevronLeft className="w-3.5 h-3.5" />
-              <span>{tab !== 'CONTROLS' ? 'Back' : 'Home'}</span>
+              <CrystalStarGlints variant="orb" orbSize={38} accent="#fde047" />
+              <span className="menu-orb-gold w-9 h-9 flex items-center justify-center text-white group-hover:scale-105">
+                <ChevronLeft className="w-4 h-4 relative z-10" />
+              </span>
             </button>
+
             <button
               type="button"
               onClick={onClose}
-              className="menu-coral-pill h-9 rounded-2xl flex items-center justify-center gap-1 text-[12px] font-black text-white cursor-pointer active:scale-95"
+              aria-label="Close Menu"
+              title="Close Menu"
+              className="relative inline-flex items-center justify-center cursor-pointer group active:scale-95"
             >
-              <X className="w-3.5 h-3.5" />
-              <span>Close</span>
+              <CrystalStarGlints variant="orb" orbSize={38} accent="#fb7185" />
+              <span className="menu-orb-rose w-9 h-9 flex items-center justify-center text-white group-hover:scale-105">
+                <X className="w-4 h-4 relative z-10" />
+              </span>
             </button>
           </div>
         </div>
 
-        {/* RIGHT CONTENT PANE (Full Smooth Vertical Scroll with Crystal Scrollbar) */}
+        {/* RIGHT PANE */}
         <div className="flex-1 min-w-0 min-h-0 flex flex-col gap-2.5 overflow-hidden">
           <div className="flex flex-wrap items-center justify-between gap-2 shrink-0 px-0.5">
             <h2
-              className="text-base sm:text-lg font-black text-white drop-shadow"
+              className="text-base sm:text-[17px] font-black text-white tracking-tight drop-shadow"
               style={{ fontFamily: 'var(--font-display)' }}
             >
               {tab === 'CONTROLS' && 'Controls & Quick Hub'}
@@ -542,6 +981,7 @@ export const CrystalSettingsDrawer: React.FC<CrystalSettingsDrawerProps> = ({
               {tab === 'IPTV' && 'IPTV Pro & GitHub M3U'}
               {tab === 'IPTV_CATS' && 'IPTV & Audio Categories'}
               {tab === 'YTTV' && 'YouTube & YT TV Pro'}
+              {tab === 'YTMUSIC' && 'YT Music & S.Music+'}
               {tab === 'JIOTV' && 'Jio TV+ Live Guide'}
               {tab === 'SOTT_MUSIC' && 'S.OTT+ & S.Music+ Audio'}
               {tab === 'RADIO' && 'Radio, Music TV & News Audio'}
@@ -552,184 +992,177 @@ export const CrystalSettingsDrawer: React.FC<CrystalSettingsDrawerProps> = ({
               {tab === 'ABOUT' && 'About Alpha + (Windows Edition)'}
             </h2>
 
-            <div className="flex items-center gap-1.5 shrink-0">
-              {memFreeGb !== null && (
-                <span className="crystal-3d-pill rounded-xl px-2.5 py-0.5 text-[10.5px] font-extrabold text-white tabular-nums">
-                  <span className="relative z-10">{memFreeGb.toFixed(1)} GB free</span>
+            {tab !== 'CONTROLS' && (
+              <div className="flex items-center gap-1.5 shrink-0">
+                {memFreeGb !== null && (
+                  <span className="menu-obsidian-pill rounded-xl px-2.5 py-0.5 text-[10.5px] font-extrabold text-white tabular-nums">
+                    <span className="relative z-10">{memFreeGb.toFixed(1)} GB free</span>
+                  </span>
+                )}
+                <span className="menu-obsidian-pill rounded-xl px-2.5 py-0.5 text-[10.5px] font-extrabold text-white tabular-nums">
+                  <span className="relative z-10">{githubChannelCount} Audio Ch</span>
                 </span>
-              )}
-              <span className="crystal-3d-pill rounded-xl px-2.5 py-0.5 text-[10.5px] font-extrabold text-white tabular-nums">
-                <span className="relative z-10">{githubChannelCount} Audio Ch</span>
-              </span>
-            </div>
+              </div>
+            )}
           </div>
 
-          {/* Smooth Scrollable Body — crystal-scroll guarantees touch + wheel scroll works cleanly! */}
-          <div className="flex-1 min-h-0 overflow-y-auto crystal-scroll space-y-2.5 pr-1.5 pb-4">
+          {/* Smooth Scrollable Body */}
+          <div className="flex-1 min-h-0 overflow-y-auto crystal-scroll space-y-3 pr-1.5 pb-4">
             {/* ==================== 1. CONTROLS & QUICK HUB ==================== */}
             {tab === 'CONTROLS' && (
               <>
-                <div className="grid grid-cols-2 gap-2.5">
-                  <button
-                    type="button"
-                    onClick={handleBoostRam}
-                    className="menu-blue-pill h-10 rounded-2xl px-3.5 flex items-center gap-2.5 text-left cursor-pointer active:scale-[0.98]"
-                  >
-                    <span className="w-6 h-6 rounded-[9px] border border-white/60 bg-white/15 flex items-center justify-center shrink-0">
-                      <Cpu className="w-3.5 h-3.5 text-white" />
-                    </span>
-                    <span className="text-xs sm:text-[13px] font-black text-white tabular-nums">
-                      {memFreeGb !== null && memTotalGb !== null
-                        ? `${memFreeGb.toFixed(1)} / ${memTotalGb.toFixed(1)} GB`
-                        : 'Clear Cache'}
-                    </span>
-                  </button>
+                {/* 3x2 Live Weather, Location & Festival Bento Card */}
+                <div className="menu-obsidian-card rounded-[20px] p-2.5">
+                  <div className="grid grid-cols-3 gap-2">
+                    {/* Tile 1: Location & Date/Time */}
+                    <div className="menu-bento-blue rounded-[16px] p-2.5 min-h-[104px] flex flex-col items-center justify-center text-center gap-1">
+                      <MapPin className="relative z-10 w-6 h-6 fill-rose-500 text-rose-100 drop-shadow" />
+                      <div className="relative z-10 text-sm sm:text-[15px] font-extrabold text-white leading-tight truncate max-w-full">
+                        {bentoWeather.city}
+                      </div>
+                      <div className="relative z-10 text-[10px] sm:text-[10.5px] font-semibold text-white/90 leading-snug">
+                        <div>{dateLine1}</div>
+                        <div className="tabular-nums">{timeLine2}</div>
+                      </div>
+                    </div>
 
-                  <div className="menu-teal-pill h-10 rounded-2xl px-3.5 flex items-center gap-2.5">
-                    <span className="w-6 h-6 rounded-[9px] border border-white/60 bg-white/15 flex items-center justify-center shrink-0">
-                      <Gauge className="w-3.5 h-3.5 text-white" />
-                    </span>
-                    <span className="text-xs sm:text-[13px] font-black text-white tabular-nums">
-                      {netLabel}
-                    </span>
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                  <div className="rounded-[20px] border border-sky-300/45 bg-gradient-to-br from-sky-500/20 via-indigo-500/12 to-slate-900/35 p-3 flex flex-col justify-between gap-2">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-[10.5px] font-extrabold tracking-wider text-sky-200 uppercase">
-                        SYSTEM MEMORY
-                      </span>
-                      <button
-                        type="button"
-                        onClick={handleBoostRam}
-                        className="menu-blue-pill rounded-xl px-2.5 py-0.5 text-[10px] font-black text-white cursor-pointer active:scale-95"
-                      >
-                        {boosting ? 'CLEANING…' : 'CLEAR CACHE'}
-                      </button>
-                    </div>
-                    <div className="text-base font-black text-white tabular-nums drop-shadow">
-                      {memFreeGb !== null ? `${memFreeGb.toFixed(1)} GB Free` : 'Live Monitor Ready'}
-                    </div>
-                    <div className="h-1.5 rounded-full bg-white/15 overflow-hidden">
-                      <div
-                        className="h-full rounded-full transition-all duration-500 bg-gradient-to-r from-cyan-300 to-sky-400"
-                        style={{
-                          width: `${memPct !== null ? Math.min(96, Math.max(8, memPct)) : 12}%`,
-                        }}
-                      />
-                    </div>
-                  </div>
-
-                  <div className="rounded-[20px] border border-emerald-300/45 bg-gradient-to-br from-emerald-500/20 via-teal-500/12 to-slate-900/35 p-3 flex flex-col justify-between gap-1.5">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-[10.5px] font-extrabold tracking-wider text-emerald-200 uppercase">
-                        ADBLOCK &amp; FAST AUDIO
-                      </span>
-                      <span className="crystal-3d-pill crystal-3d-pill-active rounded-xl px-2.5 py-0.5 text-[10px] font-black text-white">
-                        <span className="relative z-10">ACTIVE</span>
-                      </span>
-                    </div>
-                    <div className="text-base font-black text-white drop-shadow">
-                      Zero-Ad &amp; Instant Zap
-                    </div>
-                    <div className="text-[10.5px] font-semibold text-white/85 truncate">
-                      {githubChannelCount} Audio Channels · Section: {currentMode}
-                    </div>
-                  </div>
-                </div>
-
-                {renderGoogleAccountCard()}
-
-                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      onClose();
-                      onOpenVoiceSearch();
-                    }}
-                    className="menu-coral-pill rounded-2xl px-3 py-2.5 flex items-center gap-2 text-left cursor-pointer active:scale-[0.98]"
-                  >
-                    <span className="w-8 h-8 rounded-xl border border-white/60 bg-white/18 flex items-center justify-center shrink-0">
-                      <Mic className="w-3.5 h-3.5 text-white" />
-                    </span>
-                    <div className="min-w-0">
-                      <div className="text-xs font-black text-white truncate">Voice</div>
-                      <div className="text-[9.5px] font-semibold text-white/80 truncate">Speak command</div>
-                    </div>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => {
-                      onSwitchMode('IPTV');
-                      onClose();
-                    }}
-                    className="menu-coral-pill rounded-2xl px-3 py-2.5 flex items-center gap-2 text-left cursor-pointer active:scale-[0.98]"
-                  >
-                    <span className="w-8 h-8 rounded-xl border border-white/60 bg-white/18 flex items-center justify-center shrink-0">
-                      <Search className="w-3.5 h-3.5 text-white" />
-                    </span>
-                    <div className="min-w-0">
-                      <div className="text-xs font-black text-white truncate">Live TV</div>
-                      <div className="text-[9.5px] font-semibold text-white/80 truncate">Find channels</div>
-                    </div>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => {
-                      onSwitchMode('HOME');
-                      onClose();
-                    }}
-                    className="col-span-2 sm:col-span-1 menu-coral-pill rounded-2xl px-3 py-2.5 flex items-center gap-2 text-left cursor-pointer active:scale-[0.98]"
-                  >
-                    <span className="w-8 h-8 rounded-xl border border-white/60 bg-white/18 flex items-center justify-center shrink-0">
-                      <Home className="w-3.5 h-3.5 text-white" />
-                    </span>
-                    <div className="min-w-0">
-                      <div className="text-xs font-black text-white truncate">Home Wheel</div>
-                      <div className="text-[9.5px] font-semibold text-white/80 truncate">3D Launcher</div>
-                    </div>
-                  </button>
-                </div>
-
-                {/* HOME STYLE · GLASS OPACITY (0-100%) · GLOBAL FONT SCALE (S/M/B) */}
-                <div className="rounded-[22px] border border-white/55 bg-white/10 p-3 space-y-3">
-                  <div className="space-y-1.5">
-                    <div className="text-[11px] font-black tracking-wider uppercase text-white/90 px-1">
-                      HOME WHEEL STYLE (3 MODES)
-                    </div>
-                    <div className="grid grid-cols-3 gap-2">
-                      {HOME_WHEEL_STYLES.map((st) => {
-                        const active = (extended.homeWheelStyle || 'golden3d') === st.id;
-                        return (
-                          <button
-                            key={st.id}
-                            type="button"
-                            onClick={() => {
-                              onUpdateExtended({ homeWheelStyle: st.id });
-                              onToast(`Home Style · ${st.label}`);
-                            }}
-                            className={`menu-coral-pill rounded-2xl px-2.5 py-2 text-left cursor-pointer ${
-                              active ? 'menu-coral-pill-active' : ''
-                            }`}
-                          >
-                            <div className="text-[11px] font-black text-white truncate">{st.shortLabel}</div>
-                            <div className="text-[9.5px] font-semibold text-amber-200/90 truncate">
-                              {st.id === 'golden3d' ? '3D Spheres' : st.id === 'h9' ? 'Gold Bar' : '3:4 Glass Cards'}
+                    {/* Tile 2: Sky Condition + Feels / Humidity / Wind */}
+                    <div className="menu-bento-teal rounded-[16px] p-2.5 min-h-[104px] flex flex-col items-center justify-center text-center gap-1">
+                      <span className="relative z-10">{renderWeatherIcon(bentoWeather.kind, 'w-6 h-6')}</span>
+                      <div className="relative z-10 text-xs sm:text-[14px] font-extrabold text-white leading-tight truncate max-w-full">
+                        {bentoWeather.condition}
+                      </div>
+                      <div className="relative z-10 text-[10px] sm:text-[10.5px] font-semibold text-white/90 leading-snug">
+                        {bentoWeather.feelsLike !== null ? (
+                          <>
+                            <div>
+                              Feels {bentoWeather.feelsLike}° · {bentoWeather.humidity ?? 0}%
                             </div>
-                          </button>
-                        );
-                      })}
+                            <div>· Wind {bentoWeather.windKmh ?? 0} km/h</div>
+                          </>
+                        ) : (
+                          <div>Live Telemetry Ready</div>
+                        )}
+                      </div>
                     </div>
+
+                    {/* Tile 3: Next Festival & Rain Outlook */}
+                    <div className="menu-bento-plum rounded-[16px] p-2.5 min-h-[104px] flex flex-col items-center justify-center text-center gap-1">
+                      <PartyPopper className="relative z-10 w-6 h-6 text-amber-300 drop-shadow" />
+                      <div className="relative z-10 text-[11px] sm:text-[12px] font-extrabold text-white leading-tight line-clamp-2">
+                        {nextFestival
+                          ? `${nextFestival.name} in ${nextFestival.daysLeft}d`
+                          : 'Festivals Ready'}
+                      </div>
+                      <div className="relative z-10 text-[11px] sm:text-[12px] font-extrabold text-white/95">
+                        {anyRainSoon ? 'Rain expected soon' : 'No rain soon'}
+                      </div>
+                    </div>
+
+                    {/* Tiles 4-6: Today / Tomorrow / Day after */}
+                    {bentoWeather.days.map((d) => (
+                      <div
+                        key={d.label}
+                        className="menu-bento-forecast rounded-[16px] p-2.5 min-h-[102px] flex flex-col items-center justify-center text-center gap-0.5"
+                      >
+                        <span className="relative z-10 mb-0.5">{renderWeatherIcon(d.kind, 'w-7 h-7')}</span>
+                        <div className="relative z-10 text-[11px] sm:text-[12px] font-extrabold text-white leading-tight">
+                          {d.label}
+                        </div>
+                        <div className="relative z-10 text-[12px] sm:text-[13px] font-black text-white tabular-nums leading-tight">
+                          {d.hi}°/{d.lo}°
+                        </div>
+                        <div className="relative z-10 text-[10px] sm:text-[10.5px] font-semibold text-white/85 tabular-nums">
+                          Rain {d.rainProb}%
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                {/* HOME WHEEL STYLE: 4x2 Orb Grid (Round Grouped Top, Square Grouped Bottom) + Show Weather */}
+                <div className="menu-obsidian-card rounded-[20px] p-3 space-y-3">
+                  <div className="text-[11px] font-black tracking-wider uppercase text-white/90 px-0.5">
+                    HOME WHEEL STYLE
                   </div>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                    {/* 0% - 100% Drawer / Glass Opacity Slider */}
-                    <div className="rounded-2xl border border-white/35 bg-white/8 px-3 py-2 space-y-1.5">
-                      <div className="flex items-center justify-between text-[10.5px] font-black uppercase text-white/90">
+                  <div className="grid grid-cols-4 gap-2 sm:gap-3">
+                    {WHEEL_STYLE_ORBS.map((opt) => {
+                      const active = activeWheelPreset === opt.preset;
+                      return (
+                        <button
+                          key={opt.preset}
+                          type="button"
+                          onClick={() => {
+                            onUpdateExtended({
+                              homeWheelStyle: opt.styleId,
+                              homeWheelPreset: opt.preset,
+                            });
+                            onToast(`Home Wheel · ${opt.title}`);
+                          }}
+                          className="group relative flex flex-col items-center justify-start gap-1 py-0.5 cursor-pointer focus-visible:outline-none"
+                        >
+                          {active && (
+                            <span
+                              aria-hidden="true"
+                              className="pointer-events-none absolute -top-1 left-1/2 -translate-x-1/2 w-16 h-16 rounded-full bg-amber-300/30 blur-md"
+                            />
+                          )}
+                          <span className="relative inline-flex items-center justify-center">
+                            <CrystalStarGlints
+                              variant="orb"
+                              orbSize={52}
+                              isCenter={active}
+                              accent="#fef08a"
+                              accent2="#ffffff"
+                            />
+                            <span
+                              className={`menu-orb-crystal w-12 h-12 sm:w-[52px] sm:h-[52px] flex items-center justify-center group-hover:scale-105 group-active:scale-95 ${
+                                active ? 'menu-orb-crystal-active scale-[1.03]' : ''
+                              }`}
+                            >
+                              <span className="relative z-10 flex items-center justify-center">
+                                <LuxuryMenuCommandIcon size={23} />
+                              </span>
+                            </span>
+                          </span>
+                          <div className="relative z-10 text-center leading-tight mt-0.5">
+                            <div
+                              className={`text-[10.5px] sm:text-[11px] truncate ${
+                                active ? 'font-black text-white' : 'font-bold text-white/90'
+                              }`}
+                            >
+                              {opt.title}
+                            </div>
+                            <div
+                              className={`text-[9px] font-extrabold truncate ${
+                                active ? 'text-cyan-300' : 'text-cyan-300/90'
+                              }`}
+                            >
+                              {active ? 'Active' : opt.sub}
+                            </div>
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  {/* Full-width Show Weather Olive-Lime Toggle Bar */}
+                  <LimeToggleBar
+                    label="Show Weather"
+                    checked={widgetPrefs.showClockWeather}
+                    onClick={() =>
+                      onUpdateWidgets({
+                        ...widgetPrefs,
+                        showClockWeather: !widgetPrefs.showClockWeather,
+                      })
+                    }
+                  />
+
+                  {/* Compact Glass Opacity & Font Scale Controls */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-0.5">
+                    <div className="menu-obsidian-pill rounded-2xl px-3.5 py-2 space-y-1">
+                      <div className="relative z-10 flex items-center justify-between text-[10.5px] font-black uppercase text-white/90">
                         <span>Glass Opacity</span>
                         <span className="font-mono text-amber-200 tabular-nums">
                           {extended.glassOpacity ?? 35}%
@@ -743,19 +1176,18 @@ export const CrystalSettingsDrawer: React.FC<CrystalSettingsDrawerProps> = ({
                         value={extended.glassOpacity ?? 35}
                         aria-label="Glass Opacity Percentage"
                         onChange={(e) => onUpdateExtended({ glassOpacity: Number(e.target.value) })}
-                        className="w-full accent-amber-300 cursor-pointer"
+                        className="relative z-10 w-full accent-lime-400 cursor-pointer"
                       />
                     </div>
 
-                    {/* Global Font Scale (S / M / B) */}
-                    <div className="rounded-2xl border border-white/35 bg-white/8 px-3 py-2 space-y-1.5">
-                      <div className="flex items-center justify-between text-[10.5px] font-black uppercase text-white/90">
+                    <div className="menu-obsidian-pill rounded-2xl px-3.5 py-2 space-y-1">
+                      <div className="relative z-10 flex items-center justify-between text-[10.5px] font-black uppercase text-white/90">
                         <span>Global Font Scale</span>
                         <span className="font-mono text-cyan-200">
                           {ALPHA_FONT_SCALE_LABELS[extended.fontScale || 'M']}
                         </span>
                       </div>
-                      <div className="grid grid-cols-3 gap-1.5">
+                      <div className="relative z-10 grid grid-cols-3 gap-1.5">
                         {(['S', 'M', 'B'] as const).map((sc) => {
                           const active = (extended.fontScale || 'M') === sc;
                           return (
@@ -766,10 +1198,10 @@ export const CrystalSettingsDrawer: React.FC<CrystalSettingsDrawerProps> = ({
                                 onUpdateExtended({ fontScale: sc });
                                 onToast(`Font Scale · ${ALPHA_FONT_SCALE_LABELS[sc]}`);
                               }}
-                              className={`h-8 rounded-xl text-[11px] font-black cursor-pointer ${
+                              className={`h-7 rounded-xl text-[11px] font-black cursor-pointer ${
                                 active
-                                  ? 'crystal-3d-pill-active text-amber-200'
-                                  : 'crystal-3d-pill text-white/95'
+                                  ? 'menu-coral-pill menu-coral-pill-active text-white'
+                                  : 'menu-obsidian-pill text-white/85'
                               }`}
                             >
                               <span className="relative z-10">{sc}</span>
@@ -781,144 +1213,226 @@ export const CrystalSettingsDrawer: React.FC<CrystalSettingsDrawerProps> = ({
                   </div>
                 </div>
 
-                {/* HOME WIDGETS & NAVIGATION */}
-                <div className="rounded-[22px] border border-white/55 bg-white/8 p-3 space-y-2">
-                  <div className="text-[11px] font-black tracking-wider uppercase text-white/90 px-1">
-                    HOME WIDGETS &amp; GESTURES
+                {/* Voice Search & Quick Search Side-by-Side Obsidian-Gold Pills */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onClose();
+                      onOpenVoiceSearch();
+                    }}
+                    className="menu-obsidian-pill h-12 rounded-2xl px-3 flex items-center gap-3 text-left cursor-pointer active:scale-[0.98]"
+                  >
+                    <span className="relative z-10 w-8 h-8 rounded-full bg-gradient-to-b from-amber-100 to-amber-300 border border-white flex items-center justify-center shrink-0 shadow">
+                      <Mic className="w-4 h-4 text-neutral-900" />
+                    </span>
+                    <div className="relative z-10 min-w-0">
+                      <div className="text-xs font-black text-white truncate">Voice Search</div>
+                      <div className="text-[10px] font-semibold text-white/75 truncate">
+                        Speak channel or movie
+                      </div>
+                    </div>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (onOpenQuickSearch) {
+                        onOpenQuickSearch();
+                      } else {
+                        onSwitchMode('IPTV');
+                      }
+                      onClose();
+                    }}
+                    className="menu-obsidian-pill h-12 rounded-2xl px-3 flex items-center gap-3 text-left cursor-pointer active:scale-[0.98]"
+                  >
+                    <span className="relative z-10 w-8 h-8 rounded-full bg-gradient-to-b from-lime-100 to-lime-300 border border-white flex items-center justify-center shrink-0 shadow">
+                      <Search className="w-4 h-4 text-neutral-900" />
+                    </span>
+                    <div className="relative z-10 min-w-0">
+                      <div className="text-xs font-black text-white truncate">Quick Search</div>
+                      <div className="text-[10px] font-semibold text-white/75 truncate">
+                        Find channels &amp; VOD
+                      </div>
+                    </div>
+                  </button>
+                </div>
+
+                {/* QUICK 360° LAUNCHERS (YOUTUBE, YT MUSIC, RADIO & OFFLINE) */}
+                <div className="menu-obsidian-card rounded-[20px] p-3 space-y-2.5">
+                  <div className="text-[10.5px] sm:text-[11px] font-black tracking-wider uppercase text-white/90 px-0.5">
+                    QUICK 360° LAUNCHERS (YOUTUBE, YT MUSIC, RADIO &amp; OFFLINE)
+                  </div>
+
+                  <div className="grid grid-cols-4 gap-2 sm:gap-3">
+                    {quickLaunchers.map((item) => {
+                      const active = currentMode === item.targetMode;
+                      return (
+                        <button
+                          key={item.title}
+                          type="button"
+                          onClick={() => {
+                            onSwitchMode(item.targetMode);
+                            onClose();
+                          }}
+                          className="group relative flex flex-col items-center justify-start gap-1 py-0.5 cursor-pointer focus-visible:outline-none"
+                        >
+                          <span className="relative inline-flex items-center justify-center">
+                            <CrystalStarGlints
+                              variant="orb"
+                              orbSize={54}
+                              isCenter={active}
+                              accent="#fef08a"
+                              accent2="#ffffff"
+                            />
+                            <span
+                              className={`menu-orb-crystal w-12 h-12 sm:w-[54px] sm:h-[54px] flex items-center justify-center overflow-hidden group-hover:scale-105 group-active:scale-95 ${
+                                active ? 'menu-orb-crystal-active' : ''
+                              }`}
+                            >
+                              <span className="relative z-10 w-full h-full flex items-center justify-center overflow-hidden rounded-full">
+                                {item.renderMedallion()}
+                              </span>
+                            </span>
+                          </span>
+                          <div className="relative z-10 text-center leading-tight mt-0.5">
+                            <div className="text-[10.5px] sm:text-[11px] font-bold text-white truncate">
+                              {item.title}
+                            </div>
+                            {item.sub && (
+                              <div className="text-[9px] font-extrabold text-cyan-300 truncate">
+                                {item.sub}
+                              </div>
+                            )}
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* HOME WIDGETS & WALLPAPER */}
+                <div className="menu-obsidian-card rounded-[20px] p-3 space-y-2">
+                  <div className="text-[11px] font-black tracking-wider uppercase text-white/90 px-0.5">
+                    HOME WIDGETS &amp; WALLPAPER
                   </div>
 
                   <div className="space-y-2">
-                    <button
-                      type="button"
+                    <LimeToggleBar
+                      label="Top Widgets Bar"
+                      checked={widgetPrefs.showTopBar ?? true}
                       onClick={() =>
                         onUpdateWidgets({
                           ...widgetPrefs,
                           showTopBar: !(widgetPrefs.showTopBar ?? true),
                         })
                       }
-                      className="menu-coral-pill w-full h-11 rounded-2xl px-4 flex items-center justify-between cursor-pointer"
-                    >
-                      <span className="flex items-center gap-2.5 text-xs font-extrabold text-white">
-                        <span className="w-2 h-2 rotate-45 rounded-[2px] bg-white/80 border border-white" />
-                        <span>Top Widgets Bar</span>
-                      </span>
-                      <GlossyToggle checked={widgetPrefs.showTopBar ?? true} color="orange" />
-                    </button>
-
-                    <button
-                      type="button"
+                    />
+                    <LimeToggleBar
+                      label="Weather & Watch Widget"
+                      checked={widgetPrefs.showClockWeather}
                       onClick={() =>
                         onUpdateWidgets({
                           ...widgetPrefs,
                           showClockWeather: !widgetPrefs.showClockWeather,
                         })
                       }
-                      className="menu-coral-pill w-full h-11 rounded-2xl px-4 flex items-center justify-between cursor-pointer"
-                    >
-                      <span className="flex items-center gap-2.5 text-xs font-extrabold text-white">
-                        <span className="w-2 h-2 rotate-45 rounded-[2px] bg-white/80 border border-white" />
-                        <span>Weather &amp; 24K Watch Widget</span>
-                      </span>
-                      <GlossyToggle checked={widgetPrefs.showClockWeather} color="orange" />
-                    </button>
-
-                    <button
-                      type="button"
+                    />
+                    <LimeToggleBar
+                      label="Cricket & Sports Score"
+                      checked={widgetPrefs.showSports}
                       onClick={() =>
                         onUpdateWidgets({
                           ...widgetPrefs,
                           showSports: !widgetPrefs.showSports,
                         })
                       }
-                      className="menu-coral-pill w-full h-11 rounded-2xl px-4 flex items-center justify-between cursor-pointer"
-                    >
-                      <span className="flex items-center gap-2.5 text-xs font-extrabold text-white">
-                        <span className="w-2 h-2 rotate-45 rounded-[2px] bg-white/80 border border-white" />
-                        <span>Cricket &amp; Sports Live Score</span>
-                      </span>
-                      <GlossyToggle checked={widgetPrefs.showSports} color="green" />
-                    </button>
-
-                    <button
-                      type="button"
+                    />
+                    <LimeToggleBar
+                      label="Festival Calendar"
+                      checked={widgetPrefs.showFest}
                       onClick={() =>
                         onUpdateWidgets({
                           ...widgetPrefs,
                           showFest: !widgetPrefs.showFest,
                         })
                       }
-                      className="menu-coral-pill w-full h-11 rounded-2xl px-4 flex items-center justify-between cursor-pointer"
-                    >
-                      <span className="flex items-center gap-2.5 text-xs font-extrabold text-white">
-                        <span className="w-2 h-2 rotate-45 rounded-[2px] bg-white/80 border border-white" />
-                        <span>Festival Calendar (त्योहार)</span>
-                      </span>
-                      <GlossyToggle checked={widgetPrefs.showFest} color="green" />
-                    </button>
-
-                    <button
-                      type="button"
+                    />
+                    <LimeToggleBar
+                      label="RAM & Speed Pill"
+                      checked={widgetPrefs.showStats}
                       onClick={() =>
                         onUpdateWidgets({
                           ...widgetPrefs,
                           showStats: !widgetPrefs.showStats,
                         })
                       }
-                      className="menu-coral-pill w-full h-11 rounded-2xl px-4 flex items-center justify-between cursor-pointer"
-                    >
-                      <span className="flex items-center gap-2.5 text-xs font-extrabold text-white">
-                        <span className="w-2 h-2 rotate-45 rounded-[2px] bg-white/80 border border-white" />
-                        <span>RAM, CPU, Storage &amp; Net Gauges</span>
-                      </span>
-                      <GlossyToggle checked={widgetPrefs.showStats} color="orange" />
-                    </button>
-
-                    <button
-                      type="button"
+                    />
+                    <LimeToggleBar
+                      label="Music Mini-Player"
+                      checked={widgetPrefs.showMusicMini ?? true}
                       onClick={() =>
                         onUpdateWidgets({
                           ...widgetPrefs,
                           showMusicMini: !(widgetPrefs.showMusicMini ?? true),
                         })
                       }
-                      className="menu-coral-pill w-full h-11 rounded-2xl px-4 flex items-center justify-between cursor-pointer"
-                    >
-                      <span className="flex items-center gap-2.5 text-xs font-extrabold text-white">
-                        <span className="w-2 h-2 rotate-45 rounded-[2px] bg-white/80 border border-white" />
-                        <span>Bottom Crystal Music Control Orb</span>
-                      </span>
-                      <GlossyToggle checked={widgetPrefs.showMusicMini ?? true} color="orange" />
-                    </button>
-
-                    <button
-                      type="button"
+                    />
+                    <LimeToggleBar
+                      label="Edge Swipe-Back to Home"
+                      checked={extended.swipeBackEnabled}
                       onClick={() =>
                         onUpdateExtended({ swipeBackEnabled: !extended.swipeBackEnabled })
                       }
-                      className="menu-coral-pill w-full h-11 rounded-2xl px-4 flex items-center justify-between cursor-pointer"
-                    >
-                      <span className="flex items-center gap-2.5 text-xs font-extrabold text-white">
-                        <span className="w-2 h-2 rotate-45 rounded-[2px] bg-white/80 border border-white" />
-                        <span>Edge Swipe-Back to Home</span>
-                      </span>
-                      <GlossyToggle checked={extended.swipeBackEnabled} color="green" />
-                    </button>
-
+                    />
                     <button
                       type="button"
                       onClick={cycleTheme}
-                      className="menu-coral-pill w-full h-11 rounded-2xl px-4 flex items-center justify-between cursor-pointer"
+                      className="menu-obsidian-pill w-full h-10 rounded-full px-4 flex items-center justify-between cursor-pointer active:scale-[0.99]"
                     >
-                      <span className="flex items-center gap-2.5 text-xs font-extrabold text-white">
-                        <span className="w-2 h-2 rotate-45 rounded-[2px] bg-white/80 border border-white" />
+                      <span className="relative z-10 flex items-center gap-2.5 text-[12px] font-extrabold text-white">
+                        <span className="w-1.5 h-1.5 rounded-full bg-amber-300" />
                         <span>Crystal Theme</span>
                       </span>
-                      <span className="text-xs font-black text-amber-100">
+                      <span className="relative z-10 text-xs font-black text-amber-200">
                         {theme.name}
                       </span>
                     </button>
                   </div>
                 </div>
+
+                {/* System Memory & Google Account Card */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <button
+                    type="button"
+                    onClick={handleBoostRam}
+                    className="menu-obsidian-pill h-10 rounded-2xl px-3.5 flex items-center justify-between gap-2 text-left cursor-pointer active:scale-[0.98]"
+                  >
+                    <span className="relative z-10 flex items-center gap-2 text-xs font-black text-white truncate">
+                      <Cpu className="w-3.5 h-3.5 text-amber-200 shrink-0" />
+                      <span className="tabular-nums truncate">
+                        {memFreeGb !== null && memTotalGb !== null
+                          ? `${memFreeGb.toFixed(1)} / ${memTotalGb.toFixed(1)} GB`
+                          : 'Clear Cache'}
+                      </span>
+                    </span>
+                    <span className="relative z-10 text-[10px] font-black text-lime-300 uppercase shrink-0">
+                      {boosting ? 'Cleaning…' : 'Boost'}
+                    </span>
+                  </button>
+
+                  <div className="menu-obsidian-pill h-10 rounded-2xl px-3.5 flex items-center justify-between gap-2">
+                    <span className="relative z-10 flex items-center gap-2 text-xs font-black text-white">
+                      <Gauge className="w-3.5 h-3.5 text-cyan-300 shrink-0" />
+                      <span className="tabular-nums">{netLabel}</span>
+                    </span>
+                    <span className="relative z-10 text-[10px] font-extrabold text-white/75 tabular-nums">
+                      {memPct !== null ? `${memPct}% RAM` : `${githubChannelCount} Ch`}
+                    </span>
+                  </div>
+                </div>
+
+                {renderGoogleAccountCard()}
               </>
             )}
 
@@ -935,8 +1449,8 @@ export const CrystalSettingsDrawer: React.FC<CrystalSettingsDrawerProps> = ({
                     currentMode === 'HOME' ? 'menu-coral-pill-active' : ''
                   }`}
                 >
-                  <div className="text-xs font-black">Home 3D Wheel</div>
-                  <div className="text-[10px] text-white/85">Crystal Launcher</div>
+                  <div className="relative z-10 text-xs font-black">Home 3D Wheel</div>
+                  <div className="relative z-10 text-[10px] text-white/85">Crystal Launcher</div>
                 </button>
                 <button
                   type="button"
@@ -948,8 +1462,8 @@ export const CrystalSettingsDrawer: React.FC<CrystalSettingsDrawerProps> = ({
                     currentMode === 'CINEMA' ? 'menu-coral-pill-active' : ''
                   }`}
                 >
-                  <div className="text-xs font-black">S.Cinema+ HD</div>
-                  <div className="text-[10px] text-white/85">4K Movie Theater</div>
+                  <div className="relative z-10 text-xs font-black">S.Cinema+ HD</div>
+                  <div className="relative z-10 text-[10px] text-white/85">4K Movie Theater</div>
                 </button>
                 {HOME_TILES.map((t) => (
                   <button
@@ -963,8 +1477,8 @@ export const CrystalSettingsDrawer: React.FC<CrystalSettingsDrawerProps> = ({
                       currentMode === t.id ? 'menu-coral-pill-active' : ''
                     }`}
                   >
-                    <div className="text-xs font-black truncate">{t.name}</div>
-                    <div className="text-[10px] text-white/85 truncate">{t.subtitle}</div>
+                    <div className="relative z-10 text-xs font-black truncate">{t.name}</div>
+                    <div className="relative z-10 text-[10px] text-white/85 truncate">{t.subtitle}</div>
                   </button>
                 ))}
               </div>
@@ -973,11 +1487,11 @@ export const CrystalSettingsDrawer: React.FC<CrystalSettingsDrawerProps> = ({
             {/* ==================== 3. IPTV & GITHUB M3U ENGINE ==================== */}
             {tab === 'IPTV' && (
               <div className="space-y-3">
-                <div className="rounded-[22px] border border-white/55 bg-white/10 p-4 space-y-3">
+                <div className="menu-obsidian-card rounded-[20px] p-4 space-y-3">
                   <div className="flex items-center justify-between gap-2">
                     <div>
                       <div className="text-sm font-black">GitHub iptv-org Live Audio &amp; TV</div>
-                      <div className="text-[11px] text-white/80">
+                      <div className="text-[11px] text-white/75">
                         India Music TV (9XM, Zoom, E24, B4U), Regional &amp; Live News ({githubChannelCount} ready)
                       </div>
                     </div>
@@ -987,21 +1501,18 @@ export const CrystalSettingsDrawer: React.FC<CrystalSettingsDrawerProps> = ({
                       disabled={isSyncingGithub}
                       className="menu-coral-pill menu-coral-pill-active h-9 px-3.5 rounded-2xl flex items-center gap-1.5 text-xs font-black cursor-pointer shrink-0 disabled:opacity-60"
                     >
-                      <RefreshCw className={`w-3.5 h-3.5 ${isSyncingGithub ? 'animate-spin' : ''}`} />
-                      <span>{isSyncingGithub ? 'Syncing…' : 'Sync Now'}</span>
+                      <RefreshCw className={`w-3.5 h-3.5 relative z-10 ${isSyncingGithub ? 'animate-spin' : ''}`} />
+                      <span className="relative z-10">{isSyncingGithub ? 'Syncing…' : 'Sync Now'}</span>
                     </button>
                   </div>
 
-                  <button
-                    type="button"
+                  <LimeToggleBar
+                    label="Auto-Sync GitHub IPTV on Startup"
+                    checked={extended.githubM3uAutoSync}
                     onClick={() =>
                       onUpdateExtended({ githubM3uAutoSync: !extended.githubM3uAutoSync })
                     }
-                    className="menu-coral-pill w-full h-11 rounded-2xl px-4 flex items-center justify-between text-xs font-black cursor-pointer"
-                  >
-                    <span>Auto-Sync GitHub IPTV on Startup</span>
-                    <GlossyToggle checked={extended.githubM3uAutoSync} color="green" />
-                  </button>
+                  />
 
                   <div className="space-y-1.5 pt-1">
                     <div className="text-[11px] font-black uppercase text-amber-200 flex items-center gap-1.5">
@@ -1015,7 +1526,7 @@ export const CrystalSettingsDrawer: React.FC<CrystalSettingsDrawerProps> = ({
                           value={m3uUrlDraft}
                           onChange={(e) => setM3uUrlDraft(e.target.value)}
                           placeholder="https://iptv-org.github.io/iptv/countries/in.m3u"
-                          className="relative z-10 flex-1 min-w-0 bg-transparent text-xs font-bold text-white placeholder:text-white/75 focus:outline-none"
+                          className="relative z-10 flex-1 min-w-0 bg-transparent text-xs font-bold text-white placeholder:text-white/65 focus:outline-none"
                         />
                       </div>
                       <button
@@ -1024,7 +1535,7 @@ export const CrystalSettingsDrawer: React.FC<CrystalSettingsDrawerProps> = ({
                         disabled={importingM3u}
                         className="menu-coral-pill menu-coral-pill-active h-10 px-4 rounded-2xl text-xs font-black cursor-pointer shrink-0 disabled:opacity-60"
                       >
-                        {importingM3u ? 'Loading…' : 'Import'}
+                        <span className="relative z-10">{importingM3u ? 'Loading…' : 'Import'}</span>
                       </button>
                     </div>
                   </div>
@@ -1039,7 +1550,7 @@ export const CrystalSettingsDrawer: React.FC<CrystalSettingsDrawerProps> = ({
                     }}
                     className="menu-coral-pill menu-coral-pill-active h-11 rounded-2xl px-4 text-xs font-black cursor-pointer"
                   >
-                    Open IPTV Pro Video Grid
+                    <span className="relative z-10">Open IPTV Pro Video Grid</span>
                   </button>
                   <button
                     type="button"
@@ -1047,9 +1558,9 @@ export const CrystalSettingsDrawer: React.FC<CrystalSettingsDrawerProps> = ({
                       onSwitchMode('RADIO');
                       onClose();
                     }}
-                    className="menu-coral-pill h-11 rounded-2xl px-4 text-xs font-black cursor-pointer"
+                    className="menu-obsidian-pill h-11 rounded-2xl px-4 text-xs font-black cursor-pointer"
                   >
-                    Open Fast Audio-Only Channels
+                    <span className="relative z-10">Open Fast Audio-Only Channels</span>
                   </button>
                 </div>
               </div>
@@ -1057,7 +1568,7 @@ export const CrystalSettingsDrawer: React.FC<CrystalSettingsDrawerProps> = ({
 
             {/* ==================== 4. IPTV CATEGORIES ==================== */}
             {tab === 'IPTV_CATS' && (
-              <div className="rounded-[22px] border border-white/55 bg-white/10 p-4 space-y-3">
+              <div className="menu-obsidian-card rounded-[20px] p-4 space-y-3">
                 <div className="text-xs font-extrabold text-white/85">
                   Tap any category to jump straight into Live Channels or Fast Audio mode:
                 </div>
@@ -1082,10 +1593,10 @@ export const CrystalSettingsDrawer: React.FC<CrystalSettingsDrawerProps> = ({
                         onClose();
                         onToast(`Opening ${cat.name}`);
                       }}
-                      className="menu-coral-pill rounded-2xl p-3 text-left cursor-pointer"
+                      className="menu-obsidian-pill rounded-2xl p-3 text-left cursor-pointer"
                     >
-                      <div className="text-xs font-black truncate">{cat.name}</div>
-                      <div className="text-[10px] text-white/80 truncate mt-0.5">{cat.sub}</div>
+                      <div className="relative z-10 text-xs font-black truncate">{cat.name}</div>
+                      <div className="relative z-10 text-[10px] text-white/75 truncate mt-0.5">{cat.sub}</div>
                     </button>
                   ))}
                 </div>
@@ -1096,27 +1607,19 @@ export const CrystalSettingsDrawer: React.FC<CrystalSettingsDrawerProps> = ({
             {tab === 'YTTV' && (
               <div className="space-y-3">
                 {renderGoogleAccountCard()}
-                <div className="rounded-[22px] border border-white/55 bg-white/10 p-3.5 space-y-2.5">
-                  <button
-                    type="button"
+                <div className="menu-obsidian-card rounded-[20px] p-3.5 space-y-2.5">
+                  <LimeToggleBar
+                    label="Zero-Ad & SponsorBlock Shield"
+                    checked={extended.sponsorBlock}
+                    leftIcon={<ShieldCheck className="w-4 h-4 text-lime-100 shrink-0" />}
                     onClick={() => onUpdateExtended({ sponsorBlock: !extended.sponsorBlock })}
-                    className="menu-coral-pill w-full h-11 rounded-2xl px-4 flex items-center justify-between text-xs font-black cursor-pointer"
-                  >
-                    <span className="flex items-center gap-2">
-                      <ShieldCheck className="w-4 h-4 text-emerald-300" />
-                      <span>Zero-Ad &amp; SponsorBlock Shield</span>
-                    </span>
-                    <GlossyToggle checked={extended.sponsorBlock} color="green" />
-                  </button>
+                  />
 
-                  <button
-                    type="button"
+                  <LimeToggleBar
+                    label="Auto Floating Mini PiP on Mode Switch"
+                    checked={extended.ytAutoPip}
                     onClick={() => onUpdateExtended({ ytAutoPip: !extended.ytAutoPip })}
-                    className="menu-coral-pill w-full h-11 rounded-2xl px-4 flex items-center justify-between text-xs font-black cursor-pointer"
-                  >
-                    <span>Auto Floating Mini PiP on Mode Switch</span>
-                    <GlossyToggle checked={extended.ytAutoPip} color="orange" />
-                  </button>
+                  />
 
                   <div className="pt-1 space-y-1.5">
                     <div className="text-[11px] font-black uppercase text-white/85 px-1">
@@ -1135,7 +1638,7 @@ export const CrystalSettingsDrawer: React.FC<CrystalSettingsDrawerProps> = ({
                             extended.ytQuality === q ? 'menu-coral-pill-active' : ''
                           }`}
                         >
-                          {q}
+                          <span className="relative z-10">{q}</span>
                         </button>
                       ))}
                     </div>
@@ -1150,23 +1653,86 @@ export const CrystalSettingsDrawer: React.FC<CrystalSettingsDrawerProps> = ({
                   }}
                   className="menu-coral-pill menu-coral-pill-active w-full h-11 rounded-2xl text-xs font-black cursor-pointer"
                 >
-                  Launch YT TV Ad-Free Pro
+                  <span className="relative z-10">Launch YT TV Ad-Free Pro</span>
                 </button>
+              </div>
+            )}
+
+            {/* ==================== 5B. YT MUSIC & S.MUSIC+ ==================== */}
+            {tab === 'YTMUSIC' && (
+              <div className="space-y-3">
+                <div className="menu-obsidian-card rounded-[20px] p-4 space-y-3">
+                  <LimeToggleBar
+                    label="Show GitHub Live Music TV inside YT Music & S.Music+"
+                    checked={extended.includeGithubMusicTv}
+                    onClick={() =>
+                      onUpdateExtended({
+                        includeGithubMusicTv: !extended.includeGithubMusicTv,
+                      })
+                    }
+                  />
+
+                  <div className="space-y-1.5">
+                    <div className="text-[11px] font-black uppercase text-white/85 px-1 flex items-center gap-1.5">
+                      <Sliders className="w-3.5 h-3.5 text-lime-300" />
+                      <span>Audio Equalizer Profile</span>
+                    </div>
+                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                      {['Crystal Bass', 'Dolby Studio', 'Bollywood Club', 'Vocal Clear', 'Acoustic', 'Flat'].map(
+                        (eq) => (
+                          <button
+                            key={eq}
+                            type="button"
+                            onClick={() => {
+                              onUpdateExtended({ audioEq: eq });
+                              onToast(`Equalizer: ${eq}`);
+                            }}
+                            className={`menu-coral-pill h-9 rounded-xl text-[11px] font-black cursor-pointer ${
+                              extended.audioEq === eq ? 'menu-coral-pill-active' : ''
+                            }`}
+                          >
+                            <span className="relative z-10">{eq}</span>
+                          </button>
+                        )
+                      )}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onSwitchMode('SMUSIC');
+                      onClose();
+                    }}
+                    className="menu-coral-pill menu-coral-pill-active h-11 rounded-2xl px-4 text-xs font-black cursor-pointer"
+                  >
+                    <span className="relative z-10">Open S.Music+ &amp; YT Music</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onSwitchMode('RADIO');
+                      onClose();
+                    }}
+                    className="menu-obsidian-pill h-11 rounded-2xl px-4 text-xs font-black cursor-pointer"
+                  >
+                    <span className="relative z-10">Open Live FM &amp; Music TV</span>
+                  </button>
+                </div>
               </div>
             )}
 
             {/* ==================== 6. JIOTV ==================== */}
             {tab === 'JIOTV' && (
-              <div className="rounded-[22px] border border-white/55 bg-white/10 p-4 space-y-3">
+              <div className="menu-obsidian-card rounded-[20px] p-4 space-y-3">
                 <div className="text-sm font-black">Jio TV+ Live Guide &amp; EPG Settings</div>
-                <button
-                  type="button"
+                <LimeToggleBar
+                  label="Auto-Sync Live EPG Program Guide"
+                  checked={extended.jioEpgAuto}
                   onClick={() => onUpdateExtended({ jioEpgAuto: !extended.jioEpgAuto })}
-                  className="menu-coral-pill w-full h-11 rounded-2xl px-4 flex items-center justify-between text-xs font-black cursor-pointer"
-                >
-                  <span>Auto-Sync Live EPG Program Guide</span>
-                  <GlossyToggle checked={extended.jioEpgAuto} color="green" />
-                </button>
+                />
 
                 <div className="space-y-1.5">
                   <div className="text-[11px] font-black uppercase text-white/85 px-1">
@@ -1186,7 +1752,7 @@ export const CrystalSettingsDrawer: React.FC<CrystalSettingsDrawerProps> = ({
                             extended.jioLang === lang ? 'menu-coral-pill-active' : ''
                           }`}
                         >
-                          {lang}
+                          <span className="relative z-10">{lang}</span>
                         </button>
                       )
                     )}
@@ -1201,7 +1767,7 @@ export const CrystalSettingsDrawer: React.FC<CrystalSettingsDrawerProps> = ({
                   }}
                   className="menu-coral-pill menu-coral-pill-active w-full h-11 rounded-2xl text-xs font-black cursor-pointer"
                 >
-                  Launch Jio TV+ Live
+                  <span className="relative z-10">Launch Jio TV+ Live</span>
                 </button>
               </div>
             )}
@@ -1209,23 +1775,20 @@ export const CrystalSettingsDrawer: React.FC<CrystalSettingsDrawerProps> = ({
             {/* ==================== 7. S.OTT & S.MUSIC ==================== */}
             {tab === 'SOTT_MUSIC' && (
               <div className="space-y-3">
-                <div className="rounded-[22px] border border-white/55 bg-white/10 p-4 space-y-3">
-                  <button
-                    type="button"
+                <div className="menu-obsidian-card rounded-[20px] p-4 space-y-3">
+                  <LimeToggleBar
+                    label="Show GitHub Live Music TV inside S.Music"
+                    checked={extended.includeGithubMusicTv}
                     onClick={() =>
                       onUpdateExtended({
                         includeGithubMusicTv: !extended.includeGithubMusicTv,
                       })
                     }
-                    className="menu-coral-pill w-full h-11 rounded-2xl px-4 flex items-center justify-between text-xs font-black cursor-pointer"
-                  >
-                    <span>Show GitHub Live Music TV inside S.Music</span>
-                    <GlossyToggle checked={extended.includeGithubMusicTv} color="green" />
-                  </button>
+                  />
 
                   <div className="space-y-1.5">
                     <div className="text-[11px] font-black uppercase text-white/85 px-1 flex items-center gap-1.5">
-                      <Sliders className="w-3.5 h-3.5 text-emerald-300" />
+                      <Sliders className="w-3.5 h-3.5 text-lime-300" />
                       <span>S.Music Audio Equalizer Profile</span>
                     </div>
                     <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
@@ -1242,7 +1805,7 @@ export const CrystalSettingsDrawer: React.FC<CrystalSettingsDrawerProps> = ({
                               extended.audioEq === eq ? 'menu-coral-pill-active' : ''
                             }`}
                           >
-                            {eq}
+                            <span className="relative z-10">{eq}</span>
                           </button>
                         )
                       )}
@@ -1259,7 +1822,7 @@ export const CrystalSettingsDrawer: React.FC<CrystalSettingsDrawerProps> = ({
                     }}
                     className="menu-coral-pill menu-coral-pill-active h-11 rounded-2xl px-4 text-xs font-black cursor-pointer"
                   >
-                    Open S.OTT+ (30 Platforms)
+                    <span className="relative z-10">Open S.OTT+ (30 Platforms)</span>
                   </button>
                   <button
                     type="button"
@@ -1269,7 +1832,7 @@ export const CrystalSettingsDrawer: React.FC<CrystalSettingsDrawerProps> = ({
                     }}
                     className="menu-coral-pill menu-coral-pill-active h-11 rounded-2xl px-4 text-xs font-black cursor-pointer"
                   >
-                    Open S.Music+ &amp; Music TV
+                    <span className="relative z-10">Open S.Music+ &amp; Music TV</span>
                   </button>
                 </div>
               </div>
@@ -1278,25 +1841,22 @@ export const CrystalSettingsDrawer: React.FC<CrystalSettingsDrawerProps> = ({
             {/* ==================== 8. RADIO, MUSIC TV & NEWS AUDIO ==================== */}
             {tab === 'RADIO' && (
               <div className="space-y-3">
-                <div className="rounded-[22px] border border-white/55 bg-white/10 p-4 space-y-3">
+                <div className="menu-obsidian-card rounded-[20px] p-4 space-y-3">
                   <div className="flex items-center justify-between gap-2">
                     <div>
                       <div className="text-sm font-black">Fast Audio-Only Channel Engine</div>
-                      <div className="text-[11px] text-white/80">
+                      <div className="text-[11px] text-white/75">
                         Instant low-latency audio lock for Hindi, English, Regional &amp; News TV
                       </div>
                     </div>
-                    <Volume2 className="w-5 h-5 text-pink-300 shrink-0" />
+                    <Volume2 className="w-5 h-5 text-lime-300 shrink-0" />
                   </div>
 
-                  <button
-                    type="button"
+                  <LimeToggleBar
+                    label="Zero-Lag Audio-Only Mode (Skip Video)"
+                    checked={extended.fastAudioZap}
                     onClick={() => onUpdateExtended({ fastAudioZap: !extended.fastAudioZap })}
-                    className="menu-coral-pill w-full h-11 rounded-2xl px-4 flex items-center justify-between text-xs font-black cursor-pointer"
-                  >
-                    <span>Zero-Lag Audio-Only Mode (Skip Video)</span>
-                    <GlossyToggle checked={extended.fastAudioZap} color="green" />
-                  </button>
+                  />
 
                   <div className="space-y-1.5">
                     <div className="text-[11px] font-black uppercase text-white/85 px-1 flex items-center gap-1.5">
@@ -1316,7 +1876,7 @@ export const CrystalSettingsDrawer: React.FC<CrystalSettingsDrawerProps> = ({
                             extended.sleepTimerMin === min ? 'menu-coral-pill-active' : ''
                           }`}
                         >
-                          {min === 0 ? 'Off' : `${min}m`}
+                          <span className="relative z-10">{min === 0 ? 'Off' : `${min}m`}</span>
                         </button>
                       ))}
                     </div>
@@ -1328,10 +1888,10 @@ export const CrystalSettingsDrawer: React.FC<CrystalSettingsDrawerProps> = ({
                     type="button"
                     onClick={onSyncGithubM3u}
                     disabled={isSyncingGithub}
-                    className="menu-coral-pill h-11 rounded-2xl px-4 flex items-center justify-center gap-2 text-xs font-black cursor-pointer disabled:opacity-60"
+                    className="menu-obsidian-pill h-11 rounded-2xl px-4 flex items-center justify-center gap-2 text-xs font-black cursor-pointer disabled:opacity-60"
                   >
-                    <RefreshCw className={`w-3.5 h-3.5 ${isSyncingGithub ? 'animate-spin' : ''}`} />
-                    <span>{isSyncingGithub ? 'Syncing GitHub…' : 'Sync GitHub Music & News'}</span>
+                    <RefreshCw className={`w-3.5 h-3.5 relative z-10 ${isSyncingGithub ? 'animate-spin' : ''}`} />
+                    <span className="relative z-10">{isSyncingGithub ? 'Syncing GitHub…' : 'Sync GitHub Music & News'}</span>
                   </button>
                   <button
                     type="button"
@@ -1341,7 +1901,7 @@ export const CrystalSettingsDrawer: React.FC<CrystalSettingsDrawerProps> = ({
                     }}
                     className="menu-coral-pill menu-coral-pill-active h-11 rounded-2xl px-4 text-xs font-black cursor-pointer"
                   >
-                    Open Radio &amp; News Audio
+                    <span className="relative z-10">Open Radio &amp; News Audio</span>
                   </button>
                 </div>
               </div>
@@ -1350,17 +1910,14 @@ export const CrystalSettingsDrawer: React.FC<CrystalSettingsDrawerProps> = ({
             {/* ==================== 9. OFFLINE PLAYER+ ==================== */}
             {tab === 'OFFLINE' && (
               <div className="space-y-3">
-                <div className="rounded-[22px] border border-white/55 bg-white/10 p-4 space-y-3">
-                  <button
-                    type="button"
+                <div className="menu-obsidian-card rounded-[20px] p-4 space-y-3">
+                  <LimeToggleBar
+                    label="Swipe Volume / Brightness & Double-Tap Seek"
+                    checked={extended.offlineGestures}
                     onClick={() =>
                       onUpdateExtended({ offlineGestures: !extended.offlineGestures })
                     }
-                    className="menu-coral-pill w-full h-11 rounded-2xl px-4 flex items-center justify-between text-xs font-black cursor-pointer"
-                  >
-                    <span>Swipe Volume / Brightness &amp; Double-Tap Seek</span>
-                    <GlossyToggle checked={extended.offlineGestures} color="green" />
-                  </button>
+                  />
 
                   <div className="space-y-1.5">
                     <div className="text-[11px] font-black uppercase text-white/85 px-1">
@@ -1379,7 +1936,7 @@ export const CrystalSettingsDrawer: React.FC<CrystalSettingsDrawerProps> = ({
                             extended.subtitleSize === sz ? 'menu-coral-pill-active' : ''
                           }`}
                         >
-                          {sz}
+                          <span className="relative z-10">{sz}</span>
                         </button>
                       ))}
                     </div>
@@ -1395,7 +1952,7 @@ export const CrystalSettingsDrawer: React.FC<CrystalSettingsDrawerProps> = ({
                     }}
                     className="menu-coral-pill menu-coral-pill-active h-11 rounded-2xl px-4 text-xs font-black cursor-pointer"
                   >
-                    Open Video Player+ HD
+                    <span className="relative z-10">Open Video Player+ HD</span>
                   </button>
                   <button
                     type="button"
@@ -1405,7 +1962,7 @@ export const CrystalSettingsDrawer: React.FC<CrystalSettingsDrawerProps> = ({
                     }}
                     className="menu-coral-pill menu-coral-pill-active h-11 rounded-2xl px-4 text-xs font-black cursor-pointer"
                   >
-                    Open Music Player+ 3D
+                    <span className="relative z-10">Open Music Player+ 3D</span>
                   </button>
                 </div>
               </div>
@@ -1414,7 +1971,7 @@ export const CrystalSettingsDrawer: React.FC<CrystalSettingsDrawerProps> = ({
             {/* ==================== 10. PLAYBACK & ENGINE ==================== */}
             {tab === 'PLAYBACK' && (
               <div className="space-y-3">
-                <div className="rounded-[22px] border border-white/55 bg-white/10 p-3 space-y-2">
+                <div className="menu-obsidian-card rounded-[20px] p-3 space-y-2">
                   <div className="text-[11px] font-black uppercase text-white/90 px-1">
                     Primary Video Engine
                   </div>
@@ -1435,16 +1992,16 @@ export const CrystalSettingsDrawer: React.FC<CrystalSettingsDrawerProps> = ({
                         decoder === eng ? 'menu-coral-pill-active' : ''
                       }`}
                     >
-                      <span className="flex items-center gap-2">
+                      <span className="relative z-10 flex items-center gap-2">
                         <PlaySquare className="w-3.5 h-3.5" />
                         <span>{eng}</span>
                       </span>
-                      {decoder === eng && <Check className="w-4 h-4 text-amber-200" />}
+                      {decoder === eng && <Check className="relative z-10 w-4 h-4 text-amber-200" />}
                     </button>
                   ))}
                 </div>
 
-                <div className="rounded-[22px] border border-white/55 bg-white/10 p-3 space-y-2">
+                <div className="menu-obsidian-card rounded-[20px] p-3 space-y-2">
                   <div className="text-[11px] font-black uppercase text-white/90 px-1">
                     Default Aspect Ratio (Stretch Edge-to-Edge Default)
                   </div>
@@ -1461,13 +2018,13 @@ export const CrystalSettingsDrawer: React.FC<CrystalSettingsDrawerProps> = ({
                           aspectRatio === ar ? 'menu-coral-pill-active' : ''
                         }`}
                       >
-                        {ar}
+                        <span className="relative z-10">{ar}</span>
                       </button>
                     ))}
                   </div>
                 </div>
 
-                <div className="rounded-[22px] border border-white/55 bg-white/10 p-3 space-y-2">
+                <div className="menu-obsidian-card rounded-[20px] p-3 space-y-2">
                   <div className="text-[11px] font-black uppercase text-white/90 px-1">
                     IPTV+ Stream Quality (Includes 4K 2160p &amp; 2K 1440p)
                   </div>
@@ -1484,7 +2041,7 @@ export const CrystalSettingsDrawer: React.FC<CrystalSettingsDrawerProps> = ({
                           (extended.iptvQuality || 'Auto (Best)') === q ? 'menu-coral-pill-active' : ''
                         }`}
                       >
-                        {q}
+                        <span className="relative z-10">{q}</span>
                       </button>
                     ))}
                   </div>
@@ -1494,11 +2051,11 @@ export const CrystalSettingsDrawer: React.FC<CrystalSettingsDrawerProps> = ({
 
             {/* ==================== 11. PARENTAL PIN ==================== */}
             {tab === 'PARENTAL' && (
-              <div className="rounded-[22px] border border-white/55 bg-white/10 p-4 space-y-3">
+              <div className="menu-obsidian-card rounded-[20px] p-4 space-y-3">
                 <div className="flex items-center justify-between gap-2">
                   <div>
                     <div className="text-sm font-black">Family Parental PIN Lock</div>
-                    <div className="text-[11px] text-white/80">
+                    <div className="text-[11px] text-white/75">
                       {pinMode === 'change'
                         ? 'Enter a new 4-digit PIN to save'
                         : `Enter 4-digit PIN (default ${extended.parentalPin}) to ${
@@ -1512,7 +2069,7 @@ export const CrystalSettingsDrawer: React.FC<CrystalSettingsDrawerProps> = ({
                       setPinEntry('');
                       setPinMode((m) => (m === 'verify' ? 'change' : 'verify'));
                     }}
-                    className="crystal-3d-pill rounded-xl px-3.5 py-1 text-[10.5px] font-black text-white cursor-pointer"
+                    className="menu-obsidian-pill rounded-xl px-3.5 py-1.5 text-[10.5px] font-black text-white cursor-pointer"
                   >
                     <span className="relative z-10">{pinMode === 'change' ? 'Cancel' : 'Change PIN'}</span>
                   </button>
@@ -1524,8 +2081,8 @@ export const CrystalSettingsDrawer: React.FC<CrystalSettingsDrawerProps> = ({
                       key={idx}
                       className={`w-10 h-10 rounded-2xl flex items-center justify-center text-base font-black ${
                         pinEntry.length > idx
-                          ? 'crystal-3d-pill-active text-white'
-                          : 'crystal-3d-pill text-white/60'
+                          ? 'menu-coral-pill menu-coral-pill-active text-white'
+                          : 'menu-obsidian-pill text-white/60'
                       }`}
                     >
                       <span className="relative z-10">{pinEntry.length > idx ? '●' : '·'}</span>
@@ -1539,38 +2096,35 @@ export const CrystalSettingsDrawer: React.FC<CrystalSettingsDrawerProps> = ({
                       key={k}
                       type="button"
                       onClick={() => handlePinKey(k)}
-                      className="menu-coral-pill h-10 rounded-2xl text-sm font-black cursor-pointer active:scale-95"
+                      className="menu-obsidian-pill h-10 rounded-2xl text-sm font-black cursor-pointer active:scale-95"
                     >
-                      {k}
+                      <span className="relative z-10">{k}</span>
                     </button>
                   ))}
                 </div>
 
-                <button
-                  type="button"
+                <LimeToggleBar
+                  label={parentalLocked ? 'Parental Lock Active' : 'Parental Lock Disabled'}
+                  checked={parentalLocked}
                   onClick={onToggleParental}
-                  className="menu-coral-pill menu-coral-pill-active w-full h-11 rounded-2xl px-4 flex items-center justify-between text-xs font-black cursor-pointer"
-                >
-                  <span>{parentalLocked ? 'Parental Lock Active' : 'Parental Lock Disabled'}</span>
-                  <GlossyToggle checked={parentalLocked} color="orange" />
-                </button>
+                />
               </div>
             )}
 
             {/* ==================== 12. THEMES & WEATHER ==================== */}
             {tab === 'THEMES' && (
               <div className="space-y-3">
-                <div className="rounded-[22px] border border-white/55 bg-white/10 p-3 space-y-1.5">
+                <div className="menu-obsidian-card rounded-[20px] p-3 space-y-1.5">
                   <div className="text-[11px] font-black uppercase text-white/90 px-1 flex items-center gap-1.5">
-                    <CloudSun className="w-3.5 h-3.5 text-amber-200" />
+                    <Sparkles className="w-3.5 h-3.5 text-amber-200" />
                     <span>Live District Weather Sync</span>
                   </div>
-                  <p className="text-[11px] font-semibold text-white/80 px-1 leading-relaxed">
-                    Top weather widget automatically detects your real district &amp; live sky conditions (rain, clouds, sun, night). Tap the weather card anytime to refresh immediately.
+                  <p className="text-[11px] font-semibold text-white/75 px-1 leading-relaxed">
+                    Top weather widget &amp; Control Hub Bento automatically detect your real district &amp; live sky conditions (rain, clouds, sun, night). Tap the weather card anytime to refresh immediately.
                   </p>
                 </div>
 
-                <div className="rounded-[22px] border border-white/55 bg-white/12 p-3 space-y-2.5">
+                <div className="menu-obsidian-card rounded-[20px] p-3 space-y-2.5">
                   <div className="flex items-center justify-between gap-2 px-1">
                     <div className="text-[11px] font-black uppercase text-white">
                       {CRYSTAL_THEMES_561.length} Named Glass Themes ({activeCrystalTheme.code} · {activeCrystalTheme.name})
@@ -1581,9 +2135,9 @@ export const CrystalSettingsDrawer: React.FC<CrystalSettingsDrawerProps> = ({
                         onSelectAppTheme?.(DEFAULT_CRYSTAL_THEME_561.id);
                         onToast(`Restored ${DEFAULT_CRYSTAL_THEME_561.code} ${DEFAULT_CRYSTAL_THEME_561.name}`);
                       }}
-                      className="menu-coral-pill rounded-xl px-3 py-1 text-[10px] font-black cursor-pointer"
+                      className="menu-obsidian-pill rounded-xl px-3 py-1 text-[10px] font-black cursor-pointer"
                     >
-                      Default #001
+                      <span className="relative z-10">Default #001</span>
                     </button>
                   </div>
 
@@ -1600,7 +2154,7 @@ export const CrystalSettingsDrawer: React.FC<CrystalSettingsDrawerProps> = ({
                       value={extended.glassOpacity ?? 35}
                       aria-label="Theme Glass Opacity"
                       onChange={(e) => onUpdateExtended({ glassOpacity: Number(e.target.value) })}
-                      className="flex-1 accent-amber-300 cursor-pointer"
+                      className="flex-1 accent-lime-400 cursor-pointer"
                     />
                     <span className="text-[11px] font-mono font-black text-amber-200 w-9 text-right tabular-nums">
                       {extended.glassOpacity ?? 35}%
@@ -1616,7 +2170,7 @@ export const CrystalSettingsDrawer: React.FC<CrystalSettingsDrawerProps> = ({
                         setDrawerThemeLimit(48);
                       }}
                       placeholder={`Search ${CRYSTAL_THEMES_561.length} crystal themes (#001–#561)…`}
-                      className="relative z-10 w-full bg-transparent text-xs font-bold text-white placeholder:text-white/75 focus:outline-none"
+                      className="relative z-10 w-full bg-transparent text-xs font-bold text-white placeholder:text-white/70 focus:outline-none"
                     />
                   </div>
 
@@ -1629,8 +2183,8 @@ export const CrystalSettingsDrawer: React.FC<CrystalSettingsDrawerProps> = ({
                       }}
                       className={`px-3 py-1 rounded-xl text-[10px] font-black whitespace-nowrap cursor-pointer ${
                         drawerThemeFamily === 'ALL'
-                          ? 'crystal-3d-pill crystal-3d-pill-active text-white'
-                          : 'crystal-3d-pill text-white/90'
+                          ? 'menu-coral-pill menu-coral-pill-active text-white'
+                          : 'menu-obsidian-pill text-white/90'
                       }`}
                     >
                       <span className="relative z-10">All ({CRYSTAL_THEMES_561.length})</span>
@@ -1645,8 +2199,8 @@ export const CrystalSettingsDrawer: React.FC<CrystalSettingsDrawerProps> = ({
                         }}
                         className={`px-3 py-1 rounded-xl text-[10px] font-bold whitespace-nowrap cursor-pointer ${
                           drawerThemeFamily === fam
-                            ? 'crystal-3d-pill crystal-3d-pill-active text-white'
-                            : 'crystal-3d-pill text-white/90'
+                            ? 'menu-coral-pill menu-coral-pill-active text-white'
+                            : 'menu-obsidian-pill text-white/90'
                         }`}
                       >
                         <span className="relative z-10">{fam}</span>
@@ -1707,7 +2261,7 @@ export const CrystalSettingsDrawer: React.FC<CrystalSettingsDrawerProps> = ({
                     <button
                       type="button"
                       onClick={() => setDrawerThemeLimit((n) => n + 72)}
-                      className="crystal-3d-pill w-full py-2 rounded-2xl text-[11px] font-black text-white cursor-pointer"
+                      className="menu-obsidian-pill w-full py-2 rounded-2xl text-[11px] font-black text-white cursor-pointer"
                     >
                       <span className="relative z-10">
                         Load More ({matched561.length - drawerThemeLimit} more themes)
@@ -1716,7 +2270,7 @@ export const CrystalSettingsDrawer: React.FC<CrystalSettingsDrawerProps> = ({
                   )}
                 </div>
 
-                <div className="rounded-[22px] border border-white/55 bg-white/10 p-3 space-y-2">
+                <div className="menu-obsidian-card rounded-[20px] p-3 space-y-2">
                   <div className="text-[11px] font-black uppercase text-white/90 px-1">
                     Classic Glass Presets
                   </div>
@@ -1740,7 +2294,7 @@ export const CrystalSettingsDrawer: React.FC<CrystalSettingsDrawerProps> = ({
                   </div>
                 </div>
 
-                <div className="rounded-[22px] border border-white/55 bg-white/10 p-3 space-y-2">
+                <div className="menu-obsidian-card rounded-[20px] p-3 space-y-2">
                   <div className="text-[11px] font-black uppercase text-white/90 px-1">
                     Pill Accent
                   </div>
@@ -1765,18 +2319,18 @@ export const CrystalSettingsDrawer: React.FC<CrystalSettingsDrawerProps> = ({
 
             {/* ==================== 13. ABOUT & RESET ==================== */}
             {tab === 'ABOUT' && (
-              <div className="rounded-[22px] border border-white/55 bg-white/10 p-4 space-y-3 text-xs">
+              <div className="menu-obsidian-card rounded-[20px] p-4 space-y-3 text-xs">
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
                     <RainbowCrystalAppIcon size={28} />
                     <span className="text-sm font-black">Alpha + (Windows Edition)</span>
                   </div>
-                  <span className="crystal-3d-pill rounded-xl px-3 py-0.5 text-[10px] font-black text-white">
+                  <span className="menu-obsidian-pill rounded-xl px-3 py-0.5 text-[10px] font-black text-white">
                     <span className="relative z-10">Made by Shwett Kumar</span>
                   </span>
                 </div>
                 <div className="text-white/85">
-                  All-in-One Desktop Crystal Glass Entertainment Suite · 3 Home Wheel Styles · 561 Themes · 4K/2K IPTV+ · YouTube+ · S.Cinema+ · Offline Media+
+                  All-in-One Desktop Crystal Glass Entertainment Suite · Round &amp; Square 3D Wheels · 561 Themes · 4K/2K IPTV+ · YouTube+ · S.Cinema+ · Offline Media+
                 </div>
                 <div className="space-y-1.5 text-white/90 leading-relaxed">
                   <p>• Use mouse wheel, arrow keys, or drag on the Home screen to spin Golden 3D, Horizontal 9, or Classic 3:4 glass cards.</p>
@@ -1787,10 +2341,10 @@ export const CrystalSettingsDrawer: React.FC<CrystalSettingsDrawerProps> = ({
                 <button
                   type="button"
                   onClick={onResetDefaults}
-                  className="menu-coral-pill w-full h-10 rounded-2xl flex items-center justify-center gap-2 text-xs font-black text-white cursor-pointer"
+                  className="menu-obsidian-pill w-full h-10 rounded-2xl flex items-center justify-center gap-2 text-xs font-black text-white cursor-pointer"
                 >
-                  <RotateCcw className="w-3.5 h-3.5" />
-                  <span>Restore All Settings to Default</span>
+                  <RotateCcw className="w-3.5 h-3.5 relative z-10" />
+                  <span className="relative z-10">Restore All Settings to Default</span>
                 </button>
               </div>
             )}

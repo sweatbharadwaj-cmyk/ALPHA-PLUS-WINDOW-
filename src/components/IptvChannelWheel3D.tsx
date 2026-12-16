@@ -454,6 +454,12 @@ export const IptvChannelWheel3D: React.FC<IptvChannelWheel3DProps> = ({
   const verticalRef = useRef<HTMLDivElement | null>(null);
   const pipeTrackRef = useRef<HTMLDivElement | null>(null);
   const pipeDraggingRef = useRef(false);
+  const vDraggingRef = useRef(false);
+  const vDragPointerIdRef = useRef<number | null>(null);
+  const vDragStartYRef = useRef(0);
+  const vDragStartScrollRef = useRef(0);
+  const vDragMovedRef = useRef(false);
+  const vSuppressClickUntilRef = useRef(0);
   const [vertBox, setVertBox] = useState({ w: 1024, h: 640 });
   const [scrollTop, setScrollTop] = useState(0);
   const scrollRafRef = useRef<number | null>(null);
@@ -732,19 +738,71 @@ export const IptvChannelWheel3D: React.FC<IptvChannelWheel3DProps> = ({
     const firstVisibleRow = Math.max(0, Math.floor((scrollTop - topPadPx + 12) / rowStepPx));
     const currentDisplayIdx = Math.min(
       displayTotal,
-      Math.max(1, (firstVisibleRow + 1) * cols)
+      Math.max(1, (firstVisibleRow + 2) * cols)
     );
     const maxScroll = Math.max(1, totalScrollHeight - vertBox.h);
     const scrollProgress = clamp(scrollTop / maxScroll, 0, 1);
 
     return (
       <div className="relative w-full h-full overflow-hidden">
-        {/* Scrollable virtualized 5-column glossy crystal squircle grid */}
+        {/* Scrollable virtualized 5-column glossy crystal squircle grid (supports wheel, touch & mouse drag!) */}
         <div
           ref={verticalRef}
           onScroll={handleVerticalScroll}
+          onPointerDown={(e) => {
+            if (e.pointerType === 'touch') return;
+            if (e.button !== 0) return;
+            const scroller = verticalRef.current;
+            if (!scroller) return;
+            vDraggingRef.current = true;
+            vDragPointerIdRef.current = e.pointerId;
+            vDragStartYRef.current = e.clientY;
+            vDragStartScrollRef.current = scroller.scrollTop;
+            vDragMovedRef.current = false;
+          }}
+          onPointerMove={(e) => {
+            if (!vDraggingRef.current || vDragPointerIdRef.current !== e.pointerId) return;
+            const scroller = verticalRef.current;
+            if (!scroller) return;
+            const dy = e.clientY - vDragStartYRef.current;
+            if (!vDragMovedRef.current && Math.abs(dy) > 6) {
+              vDragMovedRef.current = true;
+              try {
+                scroller.setPointerCapture(e.pointerId);
+              } catch {
+                // ignore
+              }
+            }
+            if (vDragMovedRef.current) {
+              e.preventDefault();
+              const nextTop = clamp(vDragStartScrollRef.current - dy, 0, maxScroll);
+              scroller.scrollTop = nextTop;
+              setScrollTop(nextTop);
+              if (nextTop + scroller.clientHeight >= scroller.scrollHeight - 600) {
+                onReachEnd?.();
+              }
+            }
+          }}
+          onPointerUp={(e) => {
+            if (!vDraggingRef.current || vDragPointerIdRef.current !== e.pointerId) return;
+            const scroller = verticalRef.current;
+            vDraggingRef.current = false;
+            vDragPointerIdRef.current = null;
+            if (vDragMovedRef.current) {
+              vSuppressClickUntilRef.current = performance.now() + 180;
+              try {
+                scroller?.releasePointerCapture(e.pointerId);
+              } catch {
+                // ignore
+              }
+            }
+          }}
+          onPointerCancel={() => {
+            vDraggingRef.current = false;
+            vDragPointerIdRef.current = null;
+          }}
           data-testid="iptv-vertical-wheel"
-          className="w-full h-full overflow-y-auto no-scrollbar pl-3 pr-5 sm:pl-5 sm:pr-7"
+          className="w-full h-full overflow-y-auto no-scrollbar pl-3 pr-5 sm:pl-5 sm:pr-7 cursor-grab active:cursor-grabbing select-none"
         >
           <div
             className="relative w-full"
@@ -773,11 +831,14 @@ export const IptvChannelWheel3D: React.FC<IptvChannelWheel3DProps> = ({
                       <button
                         key={ch.id}
                         type="button"
-                        onClick={() => onSelectAndPlay(ch)}
+                        onClick={() => {
+                          if (performance.now() < vSuppressClickUntilRef.current) return;
+                          onSelectAndPlay(ch);
+                        }}
                         aria-label={`Play ${ch.name}`}
                         style={{
                           background: isActive
-                            ? 'linear-gradient(180deg, rgba(209,250,229,0.34) 0%, rgba(167,243,208,0.16) 54%, rgba(15,23,42,0.44) 100%)'
+                            ? 'linear-gradient(168deg, rgba(226,232,240,0.42) 0%, rgba(100,116,139,0.52) 48%, rgba(15,23,42,0.74) 100%)'
                             : 'linear-gradient(180deg, rgba(255,255,255,0.22) 0%, rgba(255,255,255,0.06) 58%, rgba(0,0,0,0.24) 100%)',
                           backdropFilter: 'blur(8px) saturate(155%)',
                           WebkitBackdropFilter: 'blur(8px) saturate(155%)',
@@ -875,17 +936,17 @@ export const IptvChannelWheel3D: React.FC<IptvChannelWheel3DProps> = ({
           </div>
         </div>
 
-        {/* Floating Top-Right Live Counter Pill (e.g. "10 / 14891") matching Attachment 1 */}
+        {/* Floating Top-Right Live Counter Pill (e.g. "(10 / 14891)") matching Screenshot */}
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute top-3 right-4 sm:right-5 z-30 px-2.5 py-0.5 rounded-full text-[10px] font-extrabold tracking-wide text-white/95 border border-white/60 shadow-[0_4px_12px_rgba(0,0,0,0.42)]"
+          className="pointer-events-none absolute top-2.5 right-4 sm:right-6 z-30 px-2.5 py-0.5 rounded-full text-[10px] font-extrabold tracking-wide text-white/95 border border-white/60 shadow-[0_4px_12px_rgba(0,0,0,0.42)]"
           style={{
-            background: 'rgba(15,23,42,0.52)',
+            background: 'rgba(15,23,42,0.56)',
             backdropFilter: 'blur(8px)',
             WebkitBackdropFilter: 'blur(8px)',
           }}
         >
-          {currentDisplayIdx} / {displayTotal}
+          ({currentDisplayIdx} / {displayTotal})
         </div>
 
         {/* Interactive Clickable & Draggable Right-Edge Vertical Rainbow Scrollbar Pipeline */}

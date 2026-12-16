@@ -2,7 +2,6 @@ import React, { useEffect, useMemo, useState } from 'react';
 import {
   Baby,
   Check,
-  Clapperboard,
   Clock,
   Compass,
   Cpu,
@@ -12,7 +11,6 @@ import {
   Globe2,
   Grid2x2,
   Heart,
-  Home,
   KeyRound,
   Layers,
   LayoutGrid,
@@ -22,7 +20,6 @@ import {
   Newspaper,
   Palette,
   Play,
-  Radio,
   RefreshCw,
   Search,
   Settings,
@@ -48,7 +45,7 @@ import { IptvChannelWheel3D } from './IptvChannelWheel3D';
 import { WindowsMouseScrollRow } from './WindowsMouseScrollRow';
 import { CrystalRoundPill } from './CrystalOrbButton';
 import { CosmicStarfield } from './CosmicStarfield';
-import { LuxuryMenuCommandIcon } from './BrandMarks';
+import { LuxuryMenuCommandIcon, MEDALLION_ASSETS } from './BrandMarks';
 import { CrystalStarGlints } from './CrystalStarGlints';
 import { MacWindowCornerControls } from './MacWindowCornerControls';
 import {
@@ -108,6 +105,7 @@ interface LiveTvModeViewProps {
   onBackHome: () => void;
   onOpenRadio: () => void;
   onOpenSettings: () => void;
+  autoOpenSearchSignal?: number;
   onToast: (msg: string) => void;
 }
 
@@ -197,11 +195,13 @@ const CrystalHeaderOrb: React.FC<{
           }
         : undefined
     }
-    className={`crystal-orb relative shrink-0 w-[56px] h-[56px] sm:w-[62px] sm:h-[62px] rounded-full flex flex-col items-center justify-center gap-0.5 pt-0.5 pb-1 cursor-pointer focus-visible:outline-none select-none active:scale-95 ${
-      active ? 'scale-[1.05]' : ''
+    className={`crystal-orb relative shrink-0 w-[56px] h-[56px] sm:w-[64px] sm:h-[64px] rounded-full flex flex-col items-center justify-center gap-0.5 pt-1 pb-1 cursor-pointer focus-visible:outline-none select-none active:scale-95 transition-transform duration-150 hover:scale-[1.06] ${
+      active ? 'scale-[1.06]' : ''
     }`}
   >
-    {/* Vibrant centered icon */}
+    <CrystalStarGlints variant="mini" accent="#ffffff" accent2="#fde68a" />
+
+    {/* Vibrant centered icon / medallion */}
     <span className="relative z-10 flex items-center justify-center drop-shadow-[0_2px_6px_rgba(0,0,0,0.75)]">
       {icon}
     </span>
@@ -235,6 +235,7 @@ export const LiveTvModeView: React.FC<LiveTvModeViewProps> = ({
   onBackHome,
   onOpenRadio,
   onOpenSettings,
+  autoOpenSearchSignal = 0,
   onToast,
 }) => {
   const activeTheme = useMemo<CrystalTheme500>(() => {
@@ -264,6 +265,13 @@ export const LiveTvModeView: React.FC<LiveTvModeViewProps> = ({
   const [searchOpen, setSearchOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [sidebarCatQuery, setSidebarCatQuery] = useState('');
+
+  useEffect(() => {
+    if (autoOpenSearchSignal > 0) {
+      setSearchOpen(true);
+      setSettingsHubOpen(false);
+    }
+  }, [autoOpenSearchSignal]);
 
   // Unified Pro Settings Hub (Categories · Library · IPTV ID · Parental · 500 Themes)
   const [settingsHubOpen, setSettingsHubOpen] = useState(false);
@@ -1708,7 +1716,7 @@ export const LiveTvModeView: React.FC<LiveTvModeViewProps> = ({
     onToast(`Imported ${parsed.length} real IPTV channels`);
   };
 
-  // STRICTLY 4 CENTER NAVIGATION ORBS (Live TV · Movies · Series · Radio)
+  // STRICTLY 4 CENTER NAVIGATION ORBS WITH CRYSTAL MEDALLIONS (Live · Movies · Series · Radio)
   const centerTabs: {
     id: IptvBrowseSection;
     label: string;
@@ -1717,26 +1725,50 @@ export const LiveTvModeView: React.FC<LiveTvModeViewProps> = ({
     {
       id: 'LIVE',
       label: 'Live',
-      icon: <Tv className="w-5 h-5 text-sky-200 drop-shadow-[0_2px_6px_rgba(56,189,248,0.65)]" />,
+      icon: (
+        <img
+          src={MEDALLION_ASSETS.STV}
+          alt="Live TV"
+          draggable={false}
+          className="w-8 h-8 sm:w-9 sm:h-9 rounded-full object-cover border border-white/60 shadow-[0_2px_8px_rgba(0,0,0,0.65)]"
+        />
+      ),
     },
     {
       id: 'MOVIES',
       label: 'Movies',
       icon: (
-        <Clapperboard className="w-5 h-5 text-amber-200 drop-shadow-[0_2px_6px_rgba(251,191,36,0.65)]" />
+        <img
+          src={MEDALLION_ASSETS.SOTT}
+          alt="Movies"
+          draggable={false}
+          className="w-8 h-8 sm:w-9 sm:h-9 rounded-full object-cover border border-amber-200/70 shadow-[0_2px_8px_rgba(0,0,0,0.65)]"
+        />
       ),
     },
     {
       id: 'SERIES',
       label: 'Series',
       icon: (
-        <Film className="w-5 h-5 text-fuchsia-200 drop-shadow-[0_2px_6px_rgba(232,121,249,0.65)]" />
+        <img
+          src={MEDALLION_ASSETS.VIDEO_PLAYER}
+          alt="Series"
+          draggable={false}
+          className="w-8 h-8 sm:w-9 sm:h-9 rounded-full object-cover border border-fuchsia-200/70 shadow-[0_2px_8px_rgba(0,0,0,0.65)]"
+        />
       ),
     },
     {
       id: 'RADIO',
       label: 'Radio',
-      icon: <Radio className="w-5 h-5 text-rose-200 drop-shadow-[0_2px_6px_rgba(251,113,133,0.65)]" />,
+      icon: (
+        <img
+          src={MEDALLION_ASSETS.RADIO}
+          alt="Radio"
+          draggable={false}
+          className="w-8 h-8 sm:w-9 sm:h-9 rounded-full object-cover border border-rose-200/70 shadow-[0_2px_8px_rgba(0,0,0,0.65)]"
+        />
+      ),
     },
   ];
 
@@ -1775,29 +1807,20 @@ export const LiveTvModeView: React.FC<LiveTvModeViewProps> = ({
         testId="iptv-mac-corner-pill"
       />
 
-      {/* ==================== LEFT-ALIGNED UNIFIED GLOSSY CRYSTAL HEADER + INLINE EXPANDING SEARCH ==================== */}
-      {/* Single row starting flush from Left Corner: Home · Menu · Live · Movies · Series · Radio · Fav · Search (Round -> Inline Pill) */}
+      {/* ==================== CENTERED GLOSSY CRYSTAL HEADER + INLINE EXPANDING SEARCH ==================== */}
+      {/* Matches Screenshot: Menu · Live · Movies · Series · Radio · Fav · Search centered in one pure crystal orb row */}
       <header
         data-testid="iptv-luxury-header"
-        className="relative z-30 shrink-0 pl-3 sm:pl-5 pr-28 sm:pr-32 pt-2.5 pb-2 flex items-center justify-start"
+        className="relative z-30 shrink-0 px-3 sm:px-28 pt-2.5 pb-1.5 flex items-center justify-center"
       >
         <nav
           aria-label="IPTV sections"
           data-testid="iptv-section-tabs"
-          className="flex items-center justify-start gap-2 sm:gap-3 w-full overflow-x-auto no-scrollbar py-1"
+          className="flex items-center justify-start sm:justify-center gap-2.5 sm:gap-4 max-w-full overflow-x-auto no-scrollbar py-1 mx-auto"
         >
           <CrystalHeaderOrb
-            label="Home"
-            icon={<Home className="w-5 h-5 text-white" />}
-            theme={activeTheme}
-            onClick={onBackHome}
-            ariaLabel="Back to Home"
-            testId="iptv-home-btn"
-          />
-
-          <CrystalHeaderOrb
             label="Menu"
-            icon={<LuxuryMenuCommandIcon size={22} />}
+            icon={<LuxuryMenuCommandIcon size={24} />}
             active={settingsHubOpen}
             badgeDot={hasActiveSubFilter}
             theme={activeTheme}
