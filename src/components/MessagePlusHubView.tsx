@@ -24,13 +24,11 @@ import { CosmicStarfield } from './CosmicStarfield';
 import { LuxuryMenuCommandIcon } from './BrandMarks';
 import { CrystalStarGlints } from './CrystalStarGlints';
 
-import type { TopWidgetsLeftMenuConfig } from './TopWidgetsBar';
-
 interface MessagePlusHubViewProps {
   portrait: boolean;
   accent: string;
   activeTheme?: CrystalTheme500;
-  renderTopWidgets?: (menuBtn?: TopWidgetsLeftMenuConfig) => React.ReactNode;
+  topWidgetsNode?: React.ReactNode;
   onBackHome: () => void;
   onOpenSettings: () => void;
   onToast: (msg: string) => void;
@@ -53,7 +51,7 @@ export const MessagePlusHubView: React.FC<MessagePlusHubViewProps> = ({
   portrait,
   accent,
   activeTheme,
-  renderTopWidgets,
+  topWidgetsNode,
   onBackHome,
   onOpenSettings,
   onToast,
@@ -103,17 +101,7 @@ export const MessagePlusHubView: React.FC<MessagePlusHubViewProps> = ({
     >
       <CosmicStarfield accent={appColor} accent2={accent} intensity={0.95} />
 
-      {/* Top Widgets Bar + Standardized Top-Left Menu Orb under Festival Pill */}
-      {renderTopWidgets && (
-        <div className="shrink-0 z-30">
-          {renderTopWidgets({
-            label: 'Menu',
-            active: menuOpen,
-            onClick: () => setMenuOpen(true),
-            testId: 'message-menu-orb',
-          })}
-        </div>
-      )}
+      {topWidgetsNode && <div className="shrink-0 z-30">{topWidgetsNode}</div>}
 
       {/* Center Stage: 3D Wheel (Golden Patti Medallions!) OR 100% Fully Round 3D Crystal Sphere Grid */}
       <div className="flex-1 min-h-0 relative z-10 flex flex-col overflow-hidden">
@@ -148,7 +136,7 @@ export const MessagePlusHubView: React.FC<MessagePlusHubViewProps> = ({
         ) : (
           <div
             data-testid="message-circular-grid"
-            className="flex-1 overflow-y-auto crystal-scroll pl-[62px] sm:pl-[74px] pr-6 sm:pr-10 pb-8 pt-6 flex items-start justify-center"
+            className="flex-1 overflow-y-auto crystal-scroll px-6 sm:px-10 pb-16 pt-6 flex items-start justify-center"
           >
             <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-8 sm:gap-10 max-w-6xl w-full justify-items-center">
               {filteredApps.map((app) => (
@@ -212,14 +200,39 @@ export const MessagePlusHubView: React.FC<MessagePlusHubViewProps> = ({
         )}
       </div>
 
-      {/* Unified Message+ Crystal Menu Drawer (Left-Aligned under Menu Orb) */}
+      {/* Restored Bottom-Right Message+ Crystal Menu Dock */}
+      <div
+        data-testid="message-bottom-dock"
+        style={{
+          paddingRight: 'calc(env(safe-area-inset-right, 0px) + 14px)',
+          paddingBottom: 'calc(env(safe-area-inset-bottom, 0px) + 12px)',
+        }}
+        className="pointer-events-none absolute bottom-0 right-0 z-30 flex items-center gap-2"
+      >
+        <button
+          type="button"
+          data-testid="message-menu-orb"
+          onClick={() => setMenuOpen(true)}
+          aria-label="Open Message+ Menu"
+          title="Message+ Menu, Search & Collections"
+          className="pointer-events-auto crystal-orb relative w-12 h-12 sm:w-14 sm:h-14 rounded-full flex flex-col items-center justify-center gap-0.5 text-white cursor-pointer active:scale-95 transition-transform hover:scale-105"
+        >
+          <CrystalStarGlints variant="mini" accent="#ffffff" accent2="#fde68a" />
+          <LuxuryMenuCommandIcon size={19} />
+          <span className="text-[9px] font-extrabold tracking-wide leading-none text-white">
+            Menu
+          </span>
+        </button>
+      </div>
+
+      {/* Unified Message+ Crystal Menu Drawer (Right-Aligned) */}
       {menuOpen && (
         <div
           role="dialog"
           aria-modal="true"
           aria-label="Message+ Menu"
           data-testid="message-menu-drawer"
-          className="fixed inset-0 z-[85] flex justify-start p-2.5 sm:p-4 bg-black/45 backdrop-blur-md"
+          className="fixed inset-0 z-[85] flex justify-end p-2.5 sm:p-4 bg-black/45 backdrop-blur-md"
           onClick={() => setMenuOpen(false)}
           onWheel={(e) => e.stopPropagation()}
           onPointerDown={(e) => e.stopPropagation()}

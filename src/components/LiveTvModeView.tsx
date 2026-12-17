@@ -47,7 +47,6 @@ import { CrystalRoundPill } from './CrystalOrbButton';
 import { CosmicStarfield } from './CosmicStarfield';
 import { LuxuryMenuCommandIcon, MEDALLION_ASSETS } from './BrandMarks';
 import { CrystalStarGlints } from './CrystalStarGlints';
-import type { TopWidgetsLeftMenuConfig } from './TopWidgetsBar';
 import {
   IMPLAYER_BUFFERS,
   IMPLAYER_DECODERS,
@@ -99,7 +98,7 @@ interface LiveTvModeViewProps {
   decoder: string;
   aspectRatio: string;
   activeTheme?: CrystalTheme500;
-  renderTopWidgets?: (menuBtn?: TopWidgetsLeftMenuConfig) => React.ReactNode;
+  topWidgetsNode?: React.ReactNode;
   onSelectAppTheme?: (themeId: string) => void;
   parentalLocked?: boolean;
   parentalPin?: string;
@@ -231,7 +230,7 @@ export const LiveTvModeView: React.FC<LiveTvModeViewProps> = ({
   portrait,
   accent,
   activeTheme: rawActiveTheme = DEFAULT_CRYSTAL_THEME_500,
-  renderTopWidgets,
+  topWidgetsNode,
   onSelectAppTheme,
   parentalLocked = true,
   parentalPin = '1234',
@@ -1824,25 +1823,28 @@ export const LiveTvModeView: React.FC<LiveTvModeViewProps> = ({
         }}
       />
 
-      {/* Global Top Pins + Left Menu Orb directly under Festival pill */}
-      {renderTopWidgets?.({
-        label: 'Menu',
-        active: settingsHubOpen,
-        badgeDot: hasActiveSubFilter,
-        onClick: () => openHubAt(isIptvEmpty ? 'id' : 'categories'),
-        testId: 'iptv-settings-hub-btn',
-      })}
+      {topWidgetsNode}
 
       {/* ==================== CENTERED GLOSSY CRYSTAL HEADER + INLINE EXPANDING SEARCH ==================== */}
       <header
         data-testid="iptv-luxury-header"
-        className="relative z-30 shrink-0 pl-[62px] sm:pl-[74px] pr-3 sm:pr-5 pt-2.5 pb-1.5 flex items-center justify-center"
+        className="relative z-30 shrink-0 px-3 sm:px-28 pt-2 pb-1.5 flex items-center justify-center"
       >
         <nav
           aria-label="IPTV sections"
           data-testid="iptv-section-tabs"
           className="flex items-center justify-start sm:justify-center gap-2.5 sm:gap-4 max-w-full overflow-x-auto no-scrollbar py-1 mx-auto"
         >
+          <CrystalHeaderOrb
+            label="Menu"
+            icon={<LuxuryMenuCommandIcon size={20} />}
+            active={settingsHubOpen}
+            theme={activeTheme}
+            badgeDot={hasActiveSubFilter}
+            onClick={() => openHubAt(isIptvEmpty ? 'id' : 'categories')}
+            ariaLabel="Open IPTV Menu"
+            testId="iptv-settings-hub-btn"
+          />
 
           {centerTabs.map((t) => {
             const active = section === t.id;
@@ -2598,6 +2600,38 @@ export const LiveTvModeView: React.FC<LiveTvModeViewProps> = ({
           </div>
         )}
       </main>
+
+      {/* Restored Bottom-Right Floating Crystal IPTV Menu Orb */}
+      {(isIptvEmpty || browseOrientation === 'vertical') && (
+        <div
+          style={{
+            paddingRight: 'calc(env(safe-area-inset-right, 0px) + 14px)',
+            paddingBottom: 'calc(env(safe-area-inset-bottom, 0px) + 12px)',
+          }}
+          className="pointer-events-none fixed bottom-0 right-0 z-40"
+        >
+          <button
+            type="button"
+            data-testid="iptv-corner-menu-orb"
+            onClick={() => openHubAt(isIptvEmpty ? 'id' : 'categories')}
+            aria-label="Open IPTV Menu & Settings"
+            title="IPTV Menu, Categories, Library & Settings"
+            className="pointer-events-auto crystal-orb relative w-12 h-12 sm:w-14 sm:h-14 rounded-full flex flex-col items-center justify-center gap-0.5 text-white cursor-pointer active:scale-95 transition-transform hover:scale-105"
+          >
+            <CrystalStarGlints variant="mini" accent="#ffffff" accent2="#fde68a" />
+            <LuxuryMenuCommandIcon size={19} />
+            <span className="text-[9px] font-extrabold tracking-wide leading-none text-white">
+              Menu
+            </span>
+            {hasActiveSubFilter && (
+              <span
+                aria-hidden="true"
+                className="absolute top-1.5 right-1.5 w-2.5 h-2.5 rounded-full bg-amber-300 border border-white shadow-[0_0_8px_rgba(255,255,255,0.95)]"
+              />
+            )}
+          </button>
+        </div>
+      )}
 
       {/* ==================== PRO CRYSTAL SETTINGS HUB (EXACT MENU POLISH + ROUNDED-SQUARE THEME CARDS) ==================== */}
       {settingsHubOpen && (

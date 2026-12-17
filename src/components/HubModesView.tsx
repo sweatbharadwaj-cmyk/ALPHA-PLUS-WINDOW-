@@ -50,7 +50,6 @@ import { CosmicStarfield } from './CosmicStarfield';
 import { RadioCosmicWheelView } from './RadioCosmicWheelView';
 import { LuxuryMenuCommandIcon } from './BrandMarks';
 import { CrystalStarGlints } from './CrystalStarGlints';
-import type { TopWidgetsLeftMenuConfig } from './TopWidgetsBar';
 import type { RadioCategoryId } from '../ytpro/data/musicHubs';
 import type { AcousticPresetId } from '../ytpro/lib/audioFxEngine';
 import {
@@ -99,7 +98,7 @@ interface HubModesViewProps {
   onGoogleSignIn: () => void;
   onGoogleSignOut: () => void;
   backLabel?: string;
-  renderTopWidgets?: (menuBtn?: TopWidgetsLeftMenuConfig) => React.ReactNode;
+  topWidgetsNode?: React.ReactNode;
   onBackHome: () => void;
   onOpenSettings: () => void;
   onToast: (msg: string) => void;
@@ -156,7 +155,7 @@ export const HubModesView: React.FC<HubModesViewProps> = ({
   onGoogleSignIn,
   onGoogleSignOut,
   backLabel,
-  renderTopWidgets,
+  topWidgetsNode,
   onBackHome,
   onOpenSettings,
   onToast,
@@ -545,15 +544,25 @@ export const HubModesView: React.FC<HubModesViewProps> = ({
     return out;
   }, [musicPool, musicPagesLoaded, musicRefreshSeed, googleToken, liveMusicItems.length]);
 
-  // Shared Crystal Header (cleared cleanly from top-left Menu orb directly below Festival pill)
+  // Shared Crystal Header (cleared cleanly from top-right MacBook corner pill)
   const renderHeader = (
     title: string,
     subtitle: string,
     icon: React.ReactNode,
     extraRight?: React.ReactNode
   ) => (
-    <div className="relative z-20 pl-[62px] sm:pl-[74px] pr-3 sm:pr-5 pt-1.5 pb-2 flex items-center justify-between gap-2 shrink-0">
+    <div className="relative z-20 pl-3 sm:pl-5 pr-28 sm:pr-32 pt-1.5 pb-2 flex items-center justify-between gap-2 shrink-0">
       <div className="flex items-center gap-2 min-w-0">
+        <button
+          type="button"
+          onClick={onBackHome}
+          aria-label={backLabel || 'Home'}
+          title={backLabel || 'Home'}
+          className="crystal-orb h-9 px-3 rounded-full flex items-center gap-1.5 text-xs font-black text-white cursor-pointer active:scale-95 shrink-0"
+        >
+          <Home className="w-3.5 h-3.5 text-amber-200" />
+          <span className="hidden sm:inline">Home</span>
+        </button>
         <div className="crystal-glass rounded-2xl px-3.5 py-1.5 flex items-center gap-2 min-w-0">
           {icon}
           <span className="text-xs sm:text-sm font-black truncate">{title}</span>
@@ -1097,30 +1106,34 @@ export const HubModesView: React.FC<HubModesViewProps> = ({
           background: 'radial-gradient(ellipse 80% 70% at 50% 40%, #a8264f 0%, #6d1b4b 56%, #45144a 100%)',
         }}
       >
-        {renderTopWidgets && (
-          <div className="relative z-30 shrink-0">
-            {renderTopWidgets({
-              label: 'Menu',
-              onClick: onOpenSettings,
-              testId: 'cinema-menu-orb',
-            })}
-          </div>
-        )}
+        {topWidgetsNode && <div className="relative z-30 shrink-0">{topWidgetsNode}</div>}
         {renderHeader(
           'S.Cinema+ 4K HD',
           'Instant 4K HDR Switching · Dolby & Dual Audio',
           <Film className="w-4 h-4 text-amber-200 shrink-0" />,
-          <button
-            type="button"
-            onClick={() => {
-              setCinemaSeed((s) => s + 1);
-              onToast('Refreshed 4K Cinema lineup');
-            }}
-            className="crystal-orb h-9 px-3 rounded-full flex items-center gap-1.5 text-[11px] font-black text-white cursor-pointer"
-          >
-            <RefreshCw className="w-3.5 h-3.5" />
-            <span className="hidden sm:inline">Refresh</span>
-          </button>
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => {
+                setCinemaSeed((s) => s + 1);
+                onToast('Refreshed 4K Cinema lineup');
+              }}
+              className="crystal-orb h-9 px-3 rounded-full flex items-center gap-1.5 text-[11px] font-black text-white cursor-pointer"
+            >
+              <RefreshCw className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">Refresh</span>
+            </button>
+            <button
+              type="button"
+              data-testid="cinema-menu-orb"
+              onClick={onOpenSettings}
+              aria-label="Open Settings"
+              className="crystal-orb h-9 px-3 rounded-full flex items-center gap-1.5 text-[11px] font-black text-white cursor-pointer active:scale-95"
+            >
+              <Settings className="w-3.5 h-3.5 text-amber-200" />
+              <span className="hidden sm:inline">Settings</span>
+            </button>
+          </div>
         )}
 
         {/* Genre Filter Pills */}
@@ -1230,7 +1243,7 @@ export const HubModesView: React.FC<HubModesViewProps> = ({
         kind="video"
         accent={accent}
         activeTheme={activeTheme}
-        renderTopWidgets={renderTopWidgets}
+        topWidgetsNode={topWidgetsNode}
         onBackHome={onBackHome}
         onOpenSettings={onOpenSettings}
         onToast={onToast}
@@ -1322,7 +1335,7 @@ export const HubModesView: React.FC<HubModesViewProps> = ({
         onSyncGithubM3u={onSyncGithubM3u}
         onImportCustomM3u={onImportCustomM3u}
         backLabel={backLabel}
-        renderTopWidgets={renderTopWidgets}
+        topWidgetsNode={topWidgetsNode}
         onBackHome={onBackHome}
         onOpenSettings={onOpenSettings}
         onToast={onToast}
@@ -1337,7 +1350,7 @@ export const HubModesView: React.FC<HubModesViewProps> = ({
         kind="audio"
         accent={accent}
         activeTheme={activeTheme}
-        renderTopWidgets={renderTopWidgets}
+        topWidgetsNode={topWidgetsNode}
         onBackHome={onBackHome}
         onOpenSettings={onOpenSettings}
         onToast={onToast}
@@ -1403,15 +1416,9 @@ export const HubModesView: React.FC<HubModesViewProps> = ({
           intensity={0.95}
         />
 
-        {/* Standardized Top Widgets + Top-Left Menu Orb directly under Festival pill */}
-        {renderTopWidgets && (
+        {topWidgetsNode && (
           <div data-testid="smusic-top-widgets" className="relative z-30 shrink-0">
-            {renderTopWidgets({
-              label: 'Menu',
-              active: musicMenuOpen,
-              onClick: () => setMusicMenuOpen(true),
-              testId: 'smusic-menu-orb',
-            })}
+            {topWidgetsNode}
           </div>
         )}
 
@@ -1447,9 +1454,13 @@ export const HubModesView: React.FC<HubModesViewProps> = ({
               />
             </div>
 
-            {/* Bottom-Left Audio Transport when playing */}
-            {(isRadioPlaying || centeredMusic.isAudioChannel) && (
-              <div className="pointer-events-none absolute inset-x-0 bottom-0 z-30 px-3 sm:px-5 pb-[max(10px,env(safe-area-inset-bottom,0px))] flex items-end justify-start gap-2">
+            {/* Bottom Dock: Optional Left Audio Transport + Restored Bottom-Right S.Music Menu Orb */}
+            <div
+              className={`pointer-events-none absolute inset-x-0 bottom-0 z-30 px-3 sm:px-5 pb-[max(12px,env(safe-area-inset-bottom,0px))] flex items-end ${
+                isRadioPlaying || centeredMusic.isAudioChannel ? 'justify-between' : 'justify-end'
+              } gap-2`}
+            >
+              {(isRadioPlaying || centeredMusic.isAudioChannel) && (
                 <div className="pointer-events-auto flex items-center gap-1.5">
                   <button
                     type="button"
@@ -1490,8 +1501,23 @@ export const HubModesView: React.FC<HubModesViewProps> = ({
                     <SkipForward className="w-4 h-4 fill-white" />
                   </button>
                 </div>
-              </div>
-            )}
+              )}
+
+              <button
+                type="button"
+                data-testid="smusic-menu-orb"
+                onClick={() => setMusicMenuOpen(true)}
+                aria-label="Open S.Music Menu"
+                title="S.Music Menu, Audio & Themes"
+                className="pointer-events-auto crystal-orb relative w-12 h-12 sm:w-14 sm:h-14 rounded-full flex flex-col items-center justify-center gap-0.5 text-white cursor-pointer active:scale-95 transition-transform hover:scale-105 shrink-0"
+              >
+                <CrystalStarGlints variant="mini" accent="#ffffff" accent2="#fde68a" />
+                <LuxuryMenuCommandIcon size={19} />
+                <span className="text-[9px] font-extrabold tracking-wide leading-none text-white">
+                  Menu
+                </span>
+              </button>
+            </div>
           </>
         ) : (
           <>
@@ -1515,6 +1541,16 @@ export const HubModesView: React.FC<HubModesViewProps> = ({
                 >
                   <RefreshCw className={`w-3.5 h-3.5 ${liveMusicLoading ? 'animate-spin' : ''}`} />
                   <span className="hidden sm:inline">New Mix</span>
+                </button>
+                <button
+                  type="button"
+                  data-testid="smusic-menu-orb"
+                  onClick={() => setMusicMenuOpen(true)}
+                  aria-label="Open S.Music Menu"
+                  className="crystal-orb h-9 px-3.5 rounded-full flex items-center gap-1.5 text-[11px] font-black text-white cursor-pointer active:scale-95"
+                >
+                  <LuxuryMenuCommandIcon size={15} />
+                  <span>Menu</span>
                 </button>
               </div>
             )}
@@ -1546,10 +1582,10 @@ export const HubModesView: React.FC<HubModesViewProps> = ({
           </>
         )}
 
-        {/* S.MUSIC Corner Settings Drawer — Left-Aligned Crystal Glass Menu */}
+        {/* S.MUSIC Corner Settings Drawer — Right-Aligned Crystal Glass Menu */}
         {musicMenuOpen && (
           <div
-            className="fixed inset-0 z-[85] flex justify-start p-2.5 sm:p-4 bg-black/45 backdrop-blur-md"
+            className="fixed inset-0 z-[85] flex justify-end p-2.5 sm:p-4 bg-black/45 backdrop-blur-md"
             onClick={() => setMusicMenuOpen(false)}
             onWheel={(e) => e.stopPropagation()}
             onPointerDown={(e) => e.stopPropagation()}
@@ -1768,15 +1804,9 @@ export const HubModesView: React.FC<HubModesViewProps> = ({
     >
       <CosmicStarfield accent={centeredOtt.color} accent2={centeredOtt.accent2} intensity={0.95} />
 
-      {/* Standardized Top Widgets + Top-Left Menu Orb directly under Festival pill */}
-      {renderTopWidgets && (
+      {topWidgetsNode && (
         <div data-testid="sott-top-widgets" className="relative z-30 shrink-0">
-          {renderTopWidgets({
-            label: 'Menu',
-            active: ottMenuOpen,
-            onClick: () => setOttMenuOpen(true),
-            testId: 'sott-menu-orb',
-          })}
+          {topWidgetsNode}
         </div>
       )}
 
@@ -1799,11 +1829,45 @@ export const HubModesView: React.FC<HubModesViewProps> = ({
               hideArrows
             />
           </div>
+
+          {/* Restored Bottom-Right S.OTT Floating Menu Orb */}
+          <div
+            style={{
+              paddingRight: 'calc(env(safe-area-inset-right, 0px) + 14px)',
+              paddingBottom: 'calc(env(safe-area-inset-bottom, 0px) + 12px)',
+            }}
+            className="pointer-events-none absolute bottom-0 right-0 z-30 flex items-center"
+          >
+            <button
+              type="button"
+              data-testid="sott-menu-orb"
+              onClick={() => setOttMenuOpen(true)}
+              aria-label="Open S.OTT Menu"
+              title="S.OTT Menu, Search & Filters"
+              className="pointer-events-auto crystal-orb relative w-12 h-12 sm:w-14 sm:h-14 rounded-full flex flex-col items-center justify-center gap-0.5 text-white cursor-pointer active:scale-95 transition-transform hover:scale-105"
+            >
+              <CrystalStarGlints variant="mini" accent="#ffffff" accent2="#fde68a" />
+              <LuxuryMenuCommandIcon size={19} />
+              <span className="text-[9px] font-extrabold tracking-wide leading-none text-white">
+                Menu
+              </span>
+            </button>
+          </div>
         </>
       ) : (
         <>
-          <div className="shrink-0 z-20 flex items-center justify-between gap-3 pl-[62px] sm:pl-[74px] pr-4 pt-2 pb-2">
+          <div className="shrink-0 z-20 flex items-center justify-between gap-3 pl-3 sm:pl-5 pr-28 sm:pr-32 pt-2 pb-2">
             <div className="flex items-center gap-3 min-w-0">
+              <button
+                type="button"
+                onClick={onBackHome}
+                aria-label={backLabel || 'Home'}
+                title={backLabel || 'Home'}
+                className="crystal-orb h-9 px-3 rounded-full flex items-center gap-1.5 text-xs font-black text-white cursor-pointer active:scale-95 shrink-0"
+              >
+                <Home className="w-3.5 h-3.5 text-amber-200" />
+                <span className="hidden sm:inline">Home</span>
+              </button>
               <div className="min-w-0">
                 <h1 className="text-base font-black tracking-tight flex items-center gap-2 truncate">
                   <Film className="w-4 h-4 text-amber-200 shrink-0" />
@@ -1831,6 +1895,17 @@ export const HubModesView: React.FC<HubModesViewProps> = ({
                 accent={centeredOtt.color}
                 onClick={() => setOttViewMode('wheel')}
                 ariaLabel="Switch to 360° Wheel"
+              />
+              <CrystalOrbButton
+                icon={<LuxuryMenuCommandIcon size={17} />}
+                label="Menu"
+                size="sm"
+                active={ottMenuOpen}
+                theme={activeTheme}
+                accent={centeredOtt.color}
+                onClick={() => setOttMenuOpen(true)}
+                ariaLabel="Open S.OTT Menu"
+                testId="sott-menu-orb"
               />
             </div>
           </div>
@@ -1867,10 +1942,10 @@ export const HubModesView: React.FC<HubModesViewProps> = ({
         </>
       )}
 
-      {/* S.OTT Corner Settings Modal — Left-Aligned Crystal Glass Menu */}
+      {/* S.OTT Corner Settings Modal — Right-Aligned Crystal Glass Menu */}
       {ottMenuOpen && (
         <div
-          className="fixed inset-0 z-[85] flex justify-start p-2.5 sm:p-4 bg-black/45 backdrop-blur-md"
+          className="fixed inset-0 z-[85] flex justify-end p-2.5 sm:p-4 bg-black/45 backdrop-blur-md"
           onClick={() => setOttMenuOpen(false)}
           onWheel={(e) => e.stopPropagation()}
           onPointerDown={(e) => e.stopPropagation()}

@@ -35,7 +35,7 @@ import type { RadioCategoryId } from '../ytpro/data/musicHubs';
 import { RADIO_CATEGORY_TABS } from '../utils/radioCatalogLogic';
 import { computeWheelMetrics, computeWheelSlot } from '../utils/wheelGeometry';
 import { LuxuryMenuCommandIcon } from './BrandMarks';
-import type { TopWidgetsLeftMenuConfig } from './TopWidgetsBar';
+import { CrystalStarGlints } from './CrystalStarGlints';
 
 export interface RadioWheelStation {
   id: string;
@@ -83,7 +83,7 @@ export interface RadioCosmicWheelViewProps {
   onOpenSettings?: () => void;
   onToast?: (msg: string) => void;
   embedded?: boolean;
-  renderTopWidgets?: (menuBtn?: TopWidgetsLeftMenuConfig) => React.ReactNode;
+  topWidgetsNode?: React.ReactNode;
 }
 
 function clamp(v: number, lo: number, hi: number): number {
@@ -626,7 +626,7 @@ export const RadioCosmicWheelView: React.FC<RadioCosmicWheelViewProps> = ({
   onOpenSettings,
   onToast,
   embedded = false,
-  renderTopWidgets,
+  topWidgetsNode,
 }) => {
   const [menuOpen, setMenuOpen] = useState(false);
   const [favoritesOnly, setFavoritesOnly] = useState(false);
@@ -1047,15 +1047,7 @@ export const RadioCosmicWheelView: React.FC<RadioCosmicWheelViewProps> = ({
         embedded ? 'h-[calc(100vh-130px)] min-h-[540px] rounded-[28px]' : 'h-full'
       } flex flex-col overflow-hidden text-white select-none`}
     >
-      {/* GLOBAL TOP PINS + LEFT MENU ORB DIRECTLY UNDER FESTIVAL PILL */}
-      {!embedded &&
-        renderTopWidgets?.({
-          label: 'Menu',
-          active: menuOpen,
-          badgeDot: Boolean(searchQuery || favoritesOnly || selectedCategory !== 'All'),
-          onClick: () => setMenuOpen(true),
-          testId: 'radio-corner-menu-btn',
-        })}
+      {!embedded && topWidgetsNode}
 
       {/* UNOBSTRUCTED FULL-SCREEN COSMIC ROUND PULSE + HEADPHONE WINGS + SPECTRUM STAGE */}
       <CosmicRadioFullBackdrop
@@ -1074,14 +1066,14 @@ export const RadioCosmicWheelView: React.FC<RadioCosmicWheelViewProps> = ({
       {/* OPEN VISUAL STAGE SPACER (lets the glowing headphone & round pulse shine unobstructed!) */}
       <div className="flex-1 min-h-0 pointer-events-none" />
 
-      {/* BOTTOM FULL-WIDTH HOME-FEEL 3D HORIZONTAL RADIO WHEEL */}
+      {/* BOTTOM FULL-WIDTH HOME-FEEL 3D HORIZONTAL RADIO WHEEL + BOTTOM-RIGHT GLOSSY MENU ORB */}
       <div
         style={{
           paddingLeft: 'calc(env(safe-area-inset-left, 0px) + 12px)',
           paddingRight: 'calc(env(safe-area-inset-right, 0px) + 12px)',
           paddingBottom: 'calc(env(safe-area-inset-bottom, 0px) + 8px)',
         }}
-        className="relative z-30 shrink-0 w-full flex items-end justify-center"
+        className="relative z-30 shrink-0 w-full flex items-end justify-between gap-2 sm:gap-3"
       >
         <div
           ref={wheelDockRef}
@@ -1184,16 +1176,41 @@ export const RadioCosmicWheelView: React.FC<RadioCosmicWheelViewProps> = ({
             </div>
           )}
         </div>
+
+        {/* Bottom-Right Glossy Crystal Radio Menu Orb */}
+        <button
+          type="button"
+          data-testid="radio-corner-menu-btn"
+          onClick={() => setMenuOpen(true)}
+          aria-label="Open Radio Menu"
+          title="Radio Menu, Categories, EQ & Volume"
+          className="crystal-orb relative shrink-0 w-[56px] h-[56px] sm:w-[64px] sm:h-[64px] rounded-full flex flex-col items-center justify-center gap-0.5 text-white cursor-pointer active:scale-95 transition-transform hover:scale-105 mb-2"
+        >
+          <CrystalStarGlints variant="mini" accent="#ffffff" accent2="#fde68a" />
+          <LuxuryMenuCommandIcon size={20} />
+          <span
+            className="text-[9px] sm:text-[9.5px] font-extrabold tracking-wide leading-none text-white"
+            style={{ textShadow: '0 1.5px 6px rgba(0,0,0,0.92)' }}
+          >
+            Menu
+          </span>
+          {(searchQuery || favoritesOnly || selectedCategory !== 'All') && (
+            <span
+              aria-hidden="true"
+              className="absolute top-1.5 right-1.5 w-2.5 h-2.5 rounded-full bg-amber-300 border border-white shadow-[0_0_8px_rgba(255,255,255,0.95)]"
+            />
+          )}
+        </button>
       </div>
 
-      {/* GLOSSY CRYSTAL RADIO MENU DRAWER (LEFT-ALIGNED: SEARCH + VOICE + CATEGORIES + EQ + VOLUME + SYNC) */}
+      {/* GLOSSY CRYSTAL RADIO MENU DRAWER (RIGHT-ALIGNED: SEARCH + VOICE + CATEGORIES + EQ + VOLUME + SYNC) */}
       {menuOpen && (
         <div
           role="dialog"
           aria-modal="true"
           aria-label="Radio Menu"
           data-testid="radio-corner-menu-drawer"
-          className="fixed inset-0 z-[80] flex justify-start bg-black/55 backdrop-blur-sm"
+          className="fixed inset-0 z-[80] flex justify-end bg-black/55 backdrop-blur-sm"
           onClick={() => setMenuOpen(false)}
           onWheel={(e) => e.stopPropagation()}
           onPointerDown={(e) => e.stopPropagation()}

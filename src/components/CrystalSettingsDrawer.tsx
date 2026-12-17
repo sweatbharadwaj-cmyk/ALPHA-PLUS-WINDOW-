@@ -1173,7 +1173,11 @@ export const CrystalSettingsDrawer: React.FC<CrystalSettingsDrawerProps> = ({
                       <PartyPopper className="relative z-10 w-6 h-6 text-amber-300 drop-shadow" />
                       <div className="relative z-10 text-[11px] sm:text-[12px] font-extrabold text-white leading-tight line-clamp-2">
                         {nextFestival
-                          ? `${nextFestival.name} in ${nextFestival.daysLeft}d`
+                          ? nextFestival.daysLeft === 'Today'
+                            ? `${nextFestival.name} Today!`
+                            : nextFestival.daysLeft === 'Tomorrow'
+                            ? `${nextFestival.name} Tomorrow`
+                            : `${nextFestival.name} in ${nextFestival.daysLeft}`
                           : 'Festivals Ready'}
                       </div>
                       <div className="relative z-10 text-[11px] sm:text-[12px] font-extrabold text-white/95">

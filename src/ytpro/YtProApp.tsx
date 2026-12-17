@@ -37,7 +37,8 @@ import {
   isElectronDesktopEnv,
 } from '../components/InAppNativeBrowserStage';
 import { CosmicStarfield } from '../components/CosmicStarfield';
-import type { TopWidgetsLeftMenuConfig } from '../components/TopWidgetsBar';
+import { CrystalStarGlints } from '../components/CrystalStarGlints';
+import { LuxuryMenuCommandIcon } from '../components/BrandMarks';
 import type { CrystalTheme500 } from '../utils/themeCatalog';
 import { DEFAULT_CRYSTAL_THEME_500 } from '../utils/themeCatalog';
 import type { HubAppItem } from '../data/stvCatalog';
@@ -270,14 +271,14 @@ export interface YtProAppProps {
   onBackHome?: () => void;
   activeTheme?: CrystalTheme500;
   onOpenSettings?: () => void;
-  renderTopWidgets?: (menuBtn?: TopWidgetsLeftMenuConfig) => React.ReactNode;
+  topWidgetsNode?: React.ReactNode;
 }
 
 export default function YtProApp({
   onBackHome,
   activeTheme = DEFAULT_CRYSTAL_THEME_500,
   onOpenSettings,
-  renderTopWidgets,
+  topWidgetsNode,
 }: YtProAppProps) {
   const isOnline = useOnlineStatus();
   const inElectron = useMemo(() => isElectronDesktopEnv(), []);
@@ -2342,21 +2343,13 @@ export default function YtProApp({
         </div>
       )}
 
-      {/* Global Top Widgets Bar + Standardized Left Menu Orb Directly Under Festival Pill */}
-      {!isVideoFullscreen && activeView !== 'radio' && !(activeView === 'watch' && !videoMinimized) && renderTopWidgets && (
-        <div className="relative z-30 shrink-0">
-          {renderTopWidgets({
-            label: 'Menu',
-            active: youDrawerOpen,
-            onClick: () => openHub('account'),
-            testId: 'yttv-dock-menu',
-          })}
-        </div>
+      {!isVideoFullscreen && activeView !== 'radio' && !(activeView === 'watch' && !videoMinimized) && topWidgetsNode && (
+        <div className="relative z-30 shrink-0">{topWidgetsNode}</div>
       )}
 
-      {/* NON-STICKY ULTRA-CLEAN HEADER — BRAND LOGO CLEARING TOP-LEFT MENU ORB */}
+      {/* NON-STICKY ULTRA-CLEAN HEADER — CLEARANCE FOR TOP-RIGHT MAC CORNER ORBS */}
       {!isVideoFullscreen && activeView !== 'radio' && !(activeView === 'watch' && !videoMinimized) && (
-        <header className="relative z-20 pt-1 pb-1 pl-[62px] sm:pl-[74px] pr-4 flex items-center justify-between gap-3 w-full max-w-[1680px] mx-auto">
+        <header className="relative z-20 pt-1 pb-1 pl-3 sm:pl-5 pr-28 sm:pr-32 flex items-center justify-between gap-3 w-full max-w-[1680px] mx-auto">
           <button
             type="button"
             onClick={() => {
@@ -2374,12 +2367,37 @@ export default function YtProApp({
             <BrandLogo />
           </button>
 
-          {!isOnline && (
-            <span className="inline-flex items-center gap-1 text-[11px] font-extrabold text-amber-200">
-              <WifiOff className="w-3.5 h-3.5" />
-              <span>Offline</span>
-            </span>
-          )}
+          <div className="flex items-center gap-2 shrink-0">
+            {!isOnline && (
+              <span className="inline-flex items-center gap-1 text-[11px] font-extrabold text-amber-200">
+                <WifiOff className="w-3.5 h-3.5" />
+                <span>Offline</span>
+              </span>
+            )}
+            {onBackHome && (
+              <button
+                type="button"
+                onClick={onBackHome}
+                aria-label="Return to Launcher Home"
+                className="crystal-orb h-9 px-3 rounded-full flex items-center gap-1.5 text-xs font-black text-white cursor-pointer active:scale-95"
+              >
+                <Home className="w-3.5 h-3.5 text-amber-200" />
+                <span className="hidden sm:inline">Home</span>
+              </button>
+            )}
+            <button
+              type="button"
+              data-testid="yttv-header-menu"
+              onClick={() => openHub('account')}
+              aria-label="Open YT TV Menu"
+              title="YT TV Menu, Account, History & Settings"
+              className="crystal-orb relative h-9 px-3.5 rounded-full flex items-center gap-1.5 text-xs font-black text-white cursor-pointer active:scale-95"
+            >
+              <CrystalStarGlints variant="mini" accent="#ffffff" accent2="#fde68a" />
+              <LuxuryMenuCommandIcon size={16} />
+              <span>Menu</span>
+            </button>
+          </div>
         </header>
       )}
 
@@ -2944,6 +2962,48 @@ export default function YtProApp({
               </span>
               <span className="text-[9.5px] font-extrabold tracking-wide text-white/95 drop-shadow-[0_1px_4px_rgba(0,0,0,0.85)]">
                 YT Music
+              </span>
+            </button>
+
+            {/* 3. Home */}
+            {onBackHome && (
+              <button
+                type="button"
+                data-testid="yttv-dock-home"
+                onClick={onBackHome}
+                aria-label="Home"
+                title="Back to Alpha+ Home"
+                className="group flex flex-col items-center gap-0.5 cursor-pointer shrink-0 focus:outline-none"
+              >
+                <span className="w-11 h-11 sm:w-12 sm:h-12 rounded-full crystal-orb text-amber-200 flex items-center justify-center transition-transform active:scale-95">
+                  <Home className="w-5 h-5" />
+                </span>
+                <span className="text-[9.5px] font-extrabold tracking-wide text-white/95 drop-shadow-[0_1px_4px_rgba(0,0,0,0.85)]">
+                  Home
+                </span>
+              </button>
+            )}
+
+            {/* 4. Menu (You Hub Drawer) */}
+            <button
+              type="button"
+              data-testid="yttv-dock-menu"
+              onClick={() => openHub('account')}
+              aria-label="Menu"
+              title="Open YT TV Menu & Account"
+              className="group flex flex-col items-center gap-0.5 cursor-pointer shrink-0 focus:outline-none"
+            >
+              <span
+                className={`w-11 h-11 sm:w-12 sm:h-12 rounded-full flex items-center justify-center transition-transform active:scale-95 ${
+                  youDrawerOpen
+                    ? 'crystal-orb-active text-white ring-1 ring-amber-200/60'
+                    : 'crystal-orb text-white'
+                }`}
+              >
+                <LuxuryMenuCommandIcon size={19} />
+              </span>
+              <span className="text-[9.5px] font-extrabold tracking-wide text-white/95 drop-shadow-[0_1px_4px_rgba(0,0,0,0.85)]">
+                Menu
               </span>
             </button>
           </div>

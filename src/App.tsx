@@ -12,10 +12,11 @@ import {
   YouTubeVideoItem,
 } from './data/stvCatalog';
 import { YOUTUBE_LIVE_RADIO_STATIONS } from './data/youtubeLiveRadioChannels';
-import { TopWidgetsBar, TopWidgetsLeftMenuConfig, WidgetPrefs } from './components/TopWidgetsBar';
+import { TopWidgetsBar, WidgetPrefs } from './components/TopWidgetsBar';
 import { MacWindowCornerControls } from './components/MacWindowCornerControls';
 import { HomeWheel3D } from './components/HomeWheel3D';
 import { CrystalStarGlints } from './components/CrystalStarGlints';
+import { LuxuryMenuCommandIcon } from './components/BrandMarks';
 import { CosmicStarfield } from './components/CosmicStarfield';
 import { LiveTvModeView } from './components/LiveTvModeView';
 import { JioTvNativeView } from './components/JioTvNativeView';
@@ -659,22 +660,22 @@ export function App() {
 
   const isHeroPlaying = radioPlaying || Boolean(activeYtVideo);
 
-  const renderTopWidgets = useCallback(
-    (menuBtn?: TopWidgetsLeftMenuConfig) => (
-      <TopWidgetsBar
-        accent={accent}
-        compact={isCompact}
-        portrait={isPortrait}
-        prefs={prefs.widgets}
-        weatherMode={prefs.extended.weatherMode}
-        onWeatherModeChange={(idx) =>
-          setPrefs((p) => ({ ...p, extended: { ...p.extended, weatherMode: idx } }))
-        }
-        onOpenSettings={() => setSettingsOpen(true)}
-        onToast={showToast}
-        leftMenuButton={menuBtn}
-      />
-    ),
+  const topWidgetsNode = useMemo(
+    () =>
+      (prefs.widgets.showTopBar ?? true) ? (
+        <TopWidgetsBar
+          accent={accent}
+          compact={isCompact}
+          portrait={isPortrait}
+          prefs={prefs.widgets}
+          weatherMode={prefs.extended.weatherMode}
+          onWeatherModeChange={(idx) =>
+            setPrefs((p) => ({ ...p, extended: { ...p.extended, weatherMode: idx } }))
+          }
+          onOpenSettings={() => setSettingsOpen(true)}
+          onToast={showToast}
+        />
+      ) : null,
     [
       accent,
       isCompact,
@@ -745,14 +746,7 @@ export function App() {
           {/* Living 3D Cosmic Universe Starfield strictly behind pills & wheel (z-0, zero moon) */}
           <CosmicStarfield accent={tileWash[0]} accent2={tileWash[1]} intensity={0.95} />
 
-          {renderTopWidgets({
-            label: 'Menu',
-            active: settingsOpen,
-            onClick: () => setSettingsOpen(true),
-            ariaLabel: 'Open Menu & Settings',
-            title: 'Menu & Settings',
-            testId: 'home-menu-btn',
-          })}
+          {topWidgetsNode}
 
           <HomeWheel3D
             tiles={HOME_TILES}
@@ -771,8 +765,27 @@ export function App() {
               paddingRight: 'calc(env(safe-area-inset-right, 0px) + 14px)',
               paddingBottom: 'calc(env(safe-area-inset-bottom, 0px) + 10px)',
             }}
-            className="pointer-events-none absolute inset-x-0 bottom-0 z-30 flex items-end justify-end"
+            className="pointer-events-none absolute inset-x-0 bottom-0 z-30 flex items-end justify-between"
           >
+            {/* LEFT CORNER: Original Translucent Jewel Crystal Menu Orb */}
+            <button
+              type="button"
+              data-testid="home-menu-btn"
+              onClick={() => setSettingsOpen(true)}
+              aria-label="Open Menu & Settings"
+              title="Menu & Settings"
+              style={{
+                background: settingsOpen
+                  ? 'radial-gradient(circle at 30% 24%, rgba(253,224,71,0.55) 0%, rgba(236,72,153,0.44) 55%, rgba(107,33,168,0.64) 100%)'
+                  : 'radial-gradient(circle at 30% 24%, rgba(244,114,182,0.48) 0%, rgba(168,85,247,0.36) 55%, rgba(49,46,129,0.58) 100%)',
+              }}
+              className="pointer-events-auto crystal-orb relative w-11 h-11 sm:w-12 sm:h-12 rounded-full flex items-center justify-center text-white active:scale-90 cursor-pointer !overflow-visible"
+            >
+              <CrystalStarGlints variant="mini" accent="#ffffff" accent2="#fde68a" />
+              <span className="relative z-10 flex items-center justify-center drop-shadow-[0_2px_6px_rgba(0,0,0,0.7)]">
+                <LuxuryMenuCommandIcon size={23} />
+              </span>
+            </button>
 
             {/* RIGHT CORNER: Enlarged Vibrant Translucent Jewel Crystal Music Controls */}
             {(prefs.widgets.showMusicMini ?? true) ? (
@@ -879,7 +892,7 @@ export function App() {
       ) : mode === 'YTTV' ? (
         <YtProApp
           activeTheme={activeCrystalTheme}
-          renderTopWidgets={renderTopWidgets}
+          topWidgetsNode={topWidgetsNode}
           onBackHome={() => handleNavigateMode('HOME')}
           onOpenSettings={() => setSettingsOpen(true)}
         />
@@ -888,7 +901,7 @@ export function App() {
           portrait={isPortrait}
           accent={accent}
           activeTheme={activeCrystalTheme}
-          renderTopWidgets={renderTopWidgets}
+          topWidgetsNode={topWidgetsNode}
           onBackHome={() => handleNavigateMode('HOME')}
           onOpenSettings={() => setSettingsOpen(true)}
           onToast={showToast}
@@ -896,7 +909,7 @@ export function App() {
       ) : mode === 'JIOTV' ? (
         <JioTvNativeView
           activeTheme={activeCrystalTheme}
-          renderTopWidgets={renderTopWidgets}
+          topWidgetsNode={topWidgetsNode}
           onBackHome={() => handleNavigateMode('HOME')}
           onSwitchToStv={() => handleNavigateMode('STV')}
           onSwitchToIptv={() => handleNavigateMode('IPTV')}
@@ -911,7 +924,7 @@ export function App() {
           decoder={prefs.decoder}
           aspectRatio={prefs.aspectRatio}
           activeTheme={activeCrystalTheme}
-          renderTopWidgets={renderTopWidgets}
+          topWidgetsNode={topWidgetsNode}
           onSelectAppTheme={setAppTheme500Id}
           parentalLocked={prefs.parentalLocked}
           parentalPin={prefs.extended.parentalPin}
@@ -938,7 +951,7 @@ export function App() {
           portrait={isPortrait}
           accent={accent}
           activeTheme={activeCrystalTheme}
-          renderTopWidgets={renderTopWidgets}
+          topWidgetsNode={topWidgetsNode}
           allRadioStations={allRadioStations}
           activeStation={activeStation}
           isRadioPlaying={radioPlaying}

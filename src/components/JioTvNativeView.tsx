@@ -26,11 +26,11 @@ import { DESKTOP_CHROME_UA } from './InAppNativeBrowserStage';
 import { IptvChannelWheel3D } from './IptvChannelWheel3D';
 import { LiveStreamPlayer } from './LiveStreamPlayer';
 import { LuxuryMenuCommandIcon } from './BrandMarks';
-import type { TopWidgetsLeftMenuConfig } from './TopWidgetsBar';
+import { CrystalStarGlints } from './CrystalStarGlints';
 
 interface JioTvNativeViewProps {
   activeTheme?: CrystalTheme500;
-  renderTopWidgets?: (menuBtn?: TopWidgetsLeftMenuConfig) => React.ReactNode;
+  topWidgetsNode?: React.ReactNode;
   onBackHome: () => void;
   onSwitchToStv: () => void;
   onSwitchToIptv: () => void;
@@ -85,7 +85,7 @@ const JIO_FAV_STORAGE_KEY = 'alpha_plus_jio_favs_v1';
  */
 export const JioTvNativeView: React.FC<JioTvNativeViewProps> = ({
   activeTheme = DEFAULT_CRYSTAL_THEME_500,
-  renderTopWidgets,
+  topWidgetsNode,
   onBackHome,
   onSwitchToStv,
   onSwitchToIptv,
@@ -405,22 +405,25 @@ export const JioTvNativeView: React.FC<JioTvNativeViewProps> = ({
     >
       <CosmicStarfield accent="#ff2e55" accent2="#fbbf24" intensity={0.92} />
 
-      {/* Global Top Widgets Bar + Standardized Left Menu Orb Directly Under Festival Pill */}
-      {!activeChannel && renderTopWidgets && (
-        <div className="relative z-30 shrink-0">
-          {renderTopWidgets({
-            label: 'Menu',
-            active: menuOpen,
-            onClick: () => setMenuOpen(true),
-            testId: 'jiotv-menu-orb',
-          })}
-        </div>
+      {!activeChannel && topWidgetsNode && (
+        <div className="relative z-30 shrink-0">{topWidgetsNode}</div>
       )}
 
       {/* ==================== VIBRANT CRYSTAL HEADER (VISIBLE WHEN BROWSING) ==================== */}
       {!activeChannel && (
-        <header className="relative z-20 shrink-0 pl-[62px] sm:pl-[74px] pr-3 sm:pr-5 pt-2 pb-1.5 flex flex-wrap items-center justify-between gap-2">
+        <header className="relative z-20 shrink-0 pl-3 sm:pl-5 pr-28 sm:pr-32 pt-2 pb-1.5 flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2 min-w-0">
+            <button
+              type="button"
+              data-testid="jiotv-home-btn"
+              onClick={onBackHome}
+              aria-label="Back to Home"
+              title="Back to Home"
+              className="crystal-orb h-9 px-3 rounded-full flex items-center gap-1.5 text-xs font-black text-white cursor-pointer active:scale-95 shrink-0"
+            >
+              <Home className="w-3.5 h-3.5 text-amber-200" />
+              <span className="hidden sm:inline">Home</span>
+            </button>
             <div
               className="crystal-glass rounded-full px-3.5 py-1.5 flex items-center gap-2 min-w-0 border border-rose-200/55"
               style={{
@@ -495,6 +498,20 @@ export const JioTvNativeView: React.FC<JioTvNativeViewProps> = ({
                 <Smartphone className="w-3.5 h-3.5 text-amber-200 shrink-0" />
               )}
               <span>{jioLoggedIn ? `+91 ${jioMobileSaved.slice(-4)}` : 'Jio OTP'}</span>
+            </button>
+
+            {/* Restored JioTV+ Crystal Menu Button */}
+            <button
+              type="button"
+              data-testid="jiotv-menu-orb"
+              onClick={() => setMenuOpen(true)}
+              aria-label="Open JioTV+ Menu"
+              title="JioTV+ Menu & Settings"
+              className="crystal-orb relative h-9 px-3.5 rounded-full flex items-center gap-1.5 text-xs font-black text-white cursor-pointer active:scale-95 shrink-0"
+            >
+              <CrystalStarGlints variant="mini" accent="#ffffff" accent2="#fde68a" />
+              <LuxuryMenuCommandIcon size={16} />
+              <span>Menu</span>
             </button>
           </div>
 
@@ -841,14 +858,14 @@ export const JioTvNativeView: React.FC<JioTvNativeViewProps> = ({
         </div>
       )}
 
-      {/* ==================== CRYSTAL JIOTV+ MENU DRAWER (LEFT-ALIGNED) ==================== */}
+      {/* ==================== CRYSTAL JIOTV+ MENU DRAWER (RIGHT-ALIGNED) ==================== */}
       {menuOpen && (
         <div
           role="dialog"
           aria-modal="true"
           aria-label="JioTV+ Menu"
           onClick={() => setMenuOpen(false)}
-          className="fixed inset-0 z-[95] flex justify-start bg-black/50 backdrop-blur-md p-2.5 sm:p-4"
+          className="fixed inset-0 z-[95] flex justify-end bg-black/50 backdrop-blur-md p-2.5 sm:p-4"
         >
           <div
             onClick={(e) => e.stopPropagation()}

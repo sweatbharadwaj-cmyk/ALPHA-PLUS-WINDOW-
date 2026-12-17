@@ -56,14 +56,13 @@ import {
 import { CosmicStarfield } from './CosmicStarfield';
 import { CrystalStarGlints } from './CrystalStarGlints';
 import { LuxuryMenuCommandIcon } from './BrandMarks';
-import type { TopWidgetsLeftMenuConfig } from './TopWidgetsBar';
 import { getNativeWindowsBridge } from '../utils/windowsNativeBridge';
 
 interface WindowsMediaExplorerProps {
   kind: 'video' | 'audio';
   accent: string;
   activeTheme?: CrystalTheme500;
-  renderTopWidgets?: (menuBtn?: TopWidgetsLeftMenuConfig) => React.ReactNode;
+  topWidgetsNode?: React.ReactNode;
   onBackHome: () => void;
   onOpenSettings: () => void;
   onToast: (msg: string) => void;
@@ -105,7 +104,7 @@ interface FolderCustomMeta {
 export const WindowsMediaExplorer: React.FC<WindowsMediaExplorerProps> = ({
   kind,
   activeTheme = DEFAULT_CRYSTAL_THEME_500,
-  renderTopWidgets,
+  topWidgetsNode,
   onBackHome,
   onOpenSettings,
   onToast,
@@ -742,18 +741,7 @@ export const WindowsMediaExplorer: React.FC<WindowsMediaExplorerProps> = ({
         }}
       />
 
-      {/* Top Widgets Bar + Top-Left Menu Orb Directly Under Festival Pill */}
-      {renderTopWidgets && (
-        <div className="relative z-30 shrink-0">
-          {renderTopWidgets({
-            label: 'Menu',
-            active: rightMenuOpen,
-            badgeDot: hasSortOrFilterActive,
-            onClick: () => setRightMenuOpen(true),
-            testId: 'media-right-menu-orb',
-          })}
-        </div>
-      )}
+      {topWidgetsNode && <div className="relative z-30 shrink-0">{topWidgetsNode}</div>}
 
       {/* Hidden native pickers */}
       <input
@@ -803,7 +791,7 @@ export const WindowsMediaExplorer: React.FC<WindowsMediaExplorerProps> = ({
       )}
 
       {/* ==================== MAIN CRYSTAL STAGE (PURE TRANSLUCENT CRYSTAL — ZERO UGLY BLACK BOXES!) ==================== */}
-      <main className="relative z-10 flex-1 min-h-0 flex flex-col overflow-hidden pt-3 pl-[62px] sm:pl-[74px] pr-3 sm:pr-6 pb-3">
+      <main className="relative z-10 flex-1 min-h-0 flex flex-col overflow-hidden pt-3 sm:pt-4 px-3 sm:px-6 pb-2">
         {!isVideo ? (
           /* ==================== CRYSTAL AUDIO PLAYER+ (CENTER: OPEN FILE / CRYSTAL VINYL & SONG LIST ONLY!) ==================== */
           <div
@@ -1445,14 +1433,91 @@ export const WindowsMediaExplorer: React.FC<WindowsMediaExplorerProps> = ({
         )}
       </main>
 
-      {/* ==================== UNIFIED PLAYER MENU DRAWER (LEFT-ALIGNED) ==================== */}
+      {/* ==================== RESTORED BOTTOM EXPLORER DOCK + MENU ORB ==================== */}
+      <footer
+        data-testid="windows-media-footer"
+        style={{
+          paddingLeft: 'calc(env(safe-area-inset-left, 0px) + 12px)',
+          paddingRight: 'calc(env(safe-area-inset-right, 0px) + 14px)',
+          paddingBottom: 'calc(env(safe-area-inset-bottom, 0px) + 10px)',
+        }}
+        className="relative z-30 shrink-0 pt-1.5 flex items-center justify-between gap-2"
+      >
+        <div className="flex items-center gap-1.5 sm:gap-2 overflow-x-auto no-scrollbar">
+          <button
+            type="button"
+            onClick={onBackHome}
+            aria-label="Back to Home"
+            title="Back to Home"
+            className="crystal-orb h-10 px-3 rounded-full flex items-center gap-1.5 text-xs font-black text-white cursor-pointer active:scale-95 shrink-0"
+          >
+            <Home className="w-3.5 h-3.5 text-amber-200" />
+            <span className="hidden sm:inline">Home</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => fileInputRef.current?.click()}
+            aria-label={isVideo ? 'Open Video File' : 'Open Audio File'}
+            className="menu-coral-pill h-10 px-3.5 rounded-full flex items-center gap-1.5 text-xs font-black text-white cursor-pointer active:scale-95 shrink-0"
+          >
+            <Upload className="w-3.5 h-3.5 relative z-10" />
+            <span className="relative z-10">Open File</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => void handleBrowseWindowsFolder()}
+            aria-label="Open Windows Folder"
+            className="menu-blue-pill h-10 px-3.5 rounded-full flex items-center gap-1.5 text-xs font-black text-white cursor-pointer active:scale-95 shrink-0"
+          >
+            <FolderOpen className="w-3.5 h-3.5 relative z-10 text-amber-200" />
+            <span className="relative z-10 hidden sm:inline">Open Folder</span>
+          </button>
+          {files.length > 0 && (
+            <button
+              type="button"
+              onClick={() => setLibraryTab((t) => (t === 'folders' ? 'all' : 'folders'))}
+              className={`menu-teal-pill h-10 px-3.5 rounded-full flex items-center gap-1.5 text-xs font-black text-white cursor-pointer active:scale-95 shrink-0 ${
+                libraryTab === 'folders' ? 'ring-1 ring-amber-200' : ''
+              }`}
+            >
+              <Folder className="w-3.5 h-3.5 relative z-10 text-emerald-200" />
+              <span className="relative z-10">
+                {libraryTab === 'folders' ? 'All Files' : 'Folders'}
+              </span>
+            </button>
+          )}
+        </div>
+
+        <button
+          type="button"
+          data-testid="media-right-menu-orb"
+          onClick={() => setRightMenuOpen(true)}
+          aria-label="Open Player Menu"
+          title="Library, EQ, Sort & Controls"
+          className="crystal-orb relative w-12 h-12 sm:w-14 sm:h-14 rounded-full flex flex-col items-center justify-center gap-0.5 text-white cursor-pointer active:scale-95 transition-transform hover:scale-105 shrink-0"
+        >
+          <CrystalStarGlints variant="mini" accent="#ffffff" accent2="#fde68a" />
+          <LuxuryMenuCommandIcon size={19} />
+          <span className="text-[9px] font-extrabold tracking-wide leading-none text-white">
+            Menu
+          </span>
+          {hasSortOrFilterActive && (
+            <span
+              aria-hidden="true"
+              className="absolute top-1.5 right-1.5 w-2.5 h-2.5 rounded-full bg-amber-300 border border-white shadow-[0_0_8px_rgba(255,255,255,0.95)]"
+            />
+          )}
+        </button>
+      </footer>
+
+      {/* ==================== UNIFIED PLAYER MENU DRAWER (RIGHT-ALIGNED) ==================== */}
       {rightMenuOpen && (
         <div
           role="dialog"
           aria-modal="true"
           aria-label="Player Menu and Settings"
           data-testid="media-right-menu-drawer"
-          className="fixed inset-0 z-[80] flex justify-start bg-black/50 backdrop-blur-sm"
+          className="fixed inset-0 z-[80] flex justify-end bg-black/50 backdrop-blur-sm"
           onClick={() => setRightMenuOpen(false)}
         >
           <div

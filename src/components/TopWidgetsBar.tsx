@@ -1401,7 +1401,6 @@ export const TopWidgetsBar: React.FC<TopWidgetsBarProps> = ({
   prefs,
   onOpenSettings,
   onToast,
-  leftMenuButton,
 }) => {
   const barRef = useRef<HTMLDivElement | null>(null);
   const [dims, setDims] = useState(() => ({
@@ -2333,7 +2332,7 @@ export const TopWidgetsBar: React.FC<TopWidgetsBarProps> = ({
       style={{
         paddingLeft: `calc(env(safe-area-inset-left, 0px) + ${outerPadX}px)`,
         paddingRight: `calc(env(safe-area-inset-right, 0px) + ${outerPadX}px)`,
-        paddingTop: `calc(env(safe-area-inset-top, 0px) + 2px)`,
+        paddingTop: `calc(env(safe-area-inset-top, 0px) + 26px)`,
       }}
       className="relative z-20 w-full pb-0.5 shrink-0"
     >
