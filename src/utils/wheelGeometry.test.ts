@@ -1,8 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  HOME_WHEEL_STYLES,
   computeWheelMetrics,
   computeWheelSlot,
+  isSquareWheelStyle,
   modWheel,
   projectOrbHorizontalBounds,
 } from './wheelGeometry';
@@ -167,4 +169,27 @@ test('classic wheel style produces 3:4 rounded-square CoverFlow card dimensions 
   assert.equal(metrics.itemW, Math.round(0.75 * metrics.itemH));
   assert.ok(metrics.itemW < metrics.itemH);
   assert.equal(metrics.style, 'classic');
+});
+
+test('all 8 wheel styles produce distinct presets with valid metrics and symmetrical CoverFlow wings', () => {
+  assert.equal(HOME_WHEEL_STYLES.length, 8);
+  const subLabels = new Set(HOME_WHEEL_STYLES.map((s) => s.subLabel));
+  assert.equal(subLabels.size, 8);
+
+  for (const styleMeta of HOME_WHEEL_STYLES) {
+    const m = computeWheelMetrics(1440, 740, false, 44, styleMeta.id);
+    assert.equal(m.style, styleMeta.id);
+    assert.ok(m.orbSize >= 184);
+    if (isSquareWheelStyle(styleMeta.id)) {
+      assert.ok(m.itemW < m.itemH, `${styleMeta.id} should be 3:4 card`);
+      assert.equal(m.labelZoneH, 44);
+    } else {
+      assert.equal(m.itemW, m.itemH, `${styleMeta.id} should be circular orb`);
+      assert.equal(m.labelZoneH, 0);
+    }
+    const left1 = computeWheelSlot(0, 1, 0, 9, m, 1440, false, styleMeta.id);
+    const right1 = computeWheelSlot(2, 1, 0, 9, m, 1440, false, styleMeta.id);
+    assert.equal(Math.round(left1.x), -Math.round(right1.x));
+    assert.ok(left1.rotY > 0 && right1.rotY < 0);
+  }
 });

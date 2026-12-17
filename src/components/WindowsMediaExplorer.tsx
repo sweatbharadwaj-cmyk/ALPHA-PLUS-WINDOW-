@@ -56,13 +56,14 @@ import {
 import { CosmicStarfield } from './CosmicStarfield';
 import { CrystalStarGlints } from './CrystalStarGlints';
 import { LuxuryMenuCommandIcon } from './BrandMarks';
-import { MacWindowCornerControls } from './MacWindowCornerControls';
+import type { TopWidgetsLeftMenuConfig } from './TopWidgetsBar';
 import { getNativeWindowsBridge } from '../utils/windowsNativeBridge';
 
 interface WindowsMediaExplorerProps {
   kind: 'video' | 'audio';
   accent: string;
   activeTheme?: CrystalTheme500;
+  renderTopWidgets?: (menuBtn?: TopWidgetsLeftMenuConfig) => React.ReactNode;
   onBackHome: () => void;
   onOpenSettings: () => void;
   onToast: (msg: string) => void;
@@ -101,57 +102,10 @@ interface FolderCustomMeta {
   hidden?: boolean;
 }
 
-/** Unified Bottom Glossy Crystal Orb matching Home/Radio/IPTV polish */
-const MediaDockOrb: React.FC<{
-  icon: React.ReactNode;
-  label: string;
-  active?: boolean;
-  onClick: () => void;
-  ariaLabel: string;
-  testId?: string;
-  badgeDot?: boolean;
-}> = ({ icon, label, active = false, onClick, ariaLabel, testId, badgeDot = false }) => (
-  <button
-    type="button"
-    data-testid={testId}
-    onClick={onClick}
-    aria-label={ariaLabel}
-    aria-pressed={active}
-    style={
-      active
-        ? {
-            borderColor: '#fef08a',
-            boxShadow:
-              '0 12px 26px -6px rgba(0,0,0,0.52), 0 0 20px -2px rgba(253,224,71,0.65), inset 0 2px 3px rgba(255,255,255,1)',
-          }
-        : undefined
-    }
-    className={`crystal-orb relative shrink-0 w-[52px] h-[52px] sm:w-[58px] sm:h-[58px] rounded-full flex flex-col items-center justify-center gap-0.5 text-white cursor-pointer active:scale-95 transition-all select-none !overflow-visible ${
-      active ? 'scale-[1.05]' : ''
-    }`}
-  >
-    <CrystalStarGlints variant="orb" accent="#fde047" orbSize={54} isCenter={active} />
-    <span className="relative z-10 flex items-center justify-center drop-shadow-[0_2px_6px_rgba(0,0,0,0.7)]">
-      {icon}
-    </span>
-    <span
-      className="relative z-10 text-[8.5px] sm:text-[9px] font-extrabold tracking-wide leading-none text-white whitespace-nowrap"
-      style={{ textShadow: '0 1.5px 5px rgba(0,0,0,0.9)' }}
-    >
-      {label}
-    </span>
-    {badgeDot && (
-      <span
-        aria-hidden="true"
-        className="absolute top-1 right-1 z-20 w-2.5 h-2.5 rounded-full bg-amber-300 border border-white shadow-[0_0_8px_#fff]"
-      />
-    )}
-  </button>
-);
-
 export const WindowsMediaExplorer: React.FC<WindowsMediaExplorerProps> = ({
   kind,
   activeTheme = DEFAULT_CRYSTAL_THEME_500,
+  renderTopWidgets,
   onBackHome,
   onOpenSettings,
   onToast,
@@ -788,13 +742,18 @@ export const WindowsMediaExplorer: React.FC<WindowsMediaExplorerProps> = ({
         }}
       />
 
-      {/* TINY TRANSLUCENT MACBOOK-STYLE TOP-RIGHT CORNER WINDOW & BACK PILL */}
-      <MacWindowCornerControls
-        onBack={onBackHome}
-        backLabel="Back to Home"
-        position="top-right"
-        testId={isVideo ? 'video-mac-corner-pill' : 'audio-mac-corner-pill'}
-      />
+      {/* Top Widgets Bar + Top-Left Menu Orb Directly Under Festival Pill */}
+      {renderTopWidgets && (
+        <div className="relative z-30 shrink-0">
+          {renderTopWidgets({
+            label: 'Menu',
+            active: rightMenuOpen,
+            badgeDot: hasSortOrFilterActive,
+            onClick: () => setRightMenuOpen(true),
+            testId: 'media-right-menu-orb',
+          })}
+        </div>
+      )}
 
       {/* Hidden native pickers */}
       <input
@@ -844,7 +803,7 @@ export const WindowsMediaExplorer: React.FC<WindowsMediaExplorerProps> = ({
       )}
 
       {/* ==================== MAIN CRYSTAL STAGE (PURE TRANSLUCENT CRYSTAL — ZERO UGLY BLACK BOXES!) ==================== */}
-      <main className="relative z-10 flex-1 min-h-0 flex flex-col overflow-hidden pt-11 pl-3 sm:pl-6 pr-3 sm:pr-6 pb-2">
+      <main className="relative z-10 flex-1 min-h-0 flex flex-col overflow-hidden pt-3 pl-[62px] sm:pl-[74px] pr-3 sm:pr-6 pb-3">
         {!isVideo ? (
           /* ==================== CRYSTAL AUDIO PLAYER+ (CENTER: OPEN FILE / CRYSTAL VINYL & SONG LIST ONLY!) ==================== */
           <div
@@ -1486,29 +1445,7 @@ export const WindowsMediaExplorer: React.FC<WindowsMediaExplorerProps> = ({
         )}
       </main>
 
-      {/* ==================== SINGLE BOTTOM-LEFT CRYSTAL MENU ORB ==================== */}
-      <footer
-        style={{
-          paddingLeft: 'calc(env(safe-area-inset-left, 0px) + 14px)',
-          paddingRight: 'calc(env(safe-area-inset-right, 0px) + 14px)',
-          paddingBottom: 'calc(env(safe-area-inset-bottom, 0px) + 12px)',
-        }}
-        className="pointer-events-none relative z-30 shrink-0 w-full pt-1 flex items-end justify-start"
-      >
-        <div className="pointer-events-auto">
-          <MediaDockOrb
-            icon={<LuxuryMenuCommandIcon size={20} />}
-            label="Menu"
-            active={rightMenuOpen}
-            badgeDot={hasSortOrFilterActive}
-            onClick={() => setRightMenuOpen(true)}
-            ariaLabel="Open Player Menu and Library Controls"
-            testId="media-right-menu-orb"
-          />
-        </div>
-      </footer>
-
-      {/* ==================== UNIFIED PLAYER MENU DRAWER (LIBRARY · SEARCH · SORT · EQ/VIDEO CONTROLS · BACK/HOME) ==================== */}
+      {/* ==================== UNIFIED PLAYER MENU DRAWER (LEFT-ALIGNED) ==================== */}
       {rightMenuOpen && (
         <div
           role="dialog"

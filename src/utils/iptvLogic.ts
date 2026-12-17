@@ -621,41 +621,120 @@ export function inferIptvMediaKind(group: string, url: string): 'live' | 'movie'
   return 'live';
 }
 
+function deriveChannelNameFromUrl(url: string, fallbackIdx = 0): string {
+  try {
+    const parsed = new URL(url);
+    const segs = parsed.pathname
+      .split('/')
+      .map((s) => s.trim())
+      .filter(Boolean);
+    const lastSeg = segs[segs.length - 1] || '';
+    const cleaned = decodeURIComponent(lastSeg)
+      .replace(/\.(m3u8?|mp4|mkv|ts|mpd|flv|avi|mov)$/i, '')
+      .replace(/[_-]+/g, ' ')
+      .trim();
+    if (cleaned && !/^(index|playlist|master|mono|live|stream|chunklist)$/i.test(cleaned)) {
+      return cleaned.slice(0, 48);
+    }
+    const prevSeg = segs.length >= 2 ? decodeURIComponent(segs[segs.length - 2]).replace(/[_-]+/g, ' ').trim() : '';
+    if (prevSeg && !/^(live|hls|stream|streams|tv)$/i.test(prevSeg)) {
+      return `${prevSeg} · Live`.slice(0, 48);
+    }
+    return `${parsed.hostname.replace(/^www\./i, '')} Live`;
+  } catch {
+    return `IPTV Stream ${fallbackIdx + 1}`;
+  }
+}
+
 /**
- * Parses standard #EXTM3U / #EXTINF playlists (or single stream URL) into TvChannel entries.
+ * Parses standard #EXTM3U / #EXTINF playlists, HLS media/master playlists,
+ * or bare direct stream URLs into TvChannel entries.
  */
-export function parseIptvM3uText(text: string, fallbackStreamUrl: string): TvChannel[] {
-  const lines = text
+export function parseIptvM3uText(
+  text: string,
+  fallbackStreamUrl: string,
+  sourceUrl?: string
+): TvChannel[] {
+  const cleanText = text.replace(/^\uFEFF/, '').trim();
+  const accents = ['#f59e0b', '#06b6d4', '#ec4899', '#22c55e', '#a855f7', '#3b82f6'];
+
+  // 1. If the fetched body is an HLS media/master stream manifest (#EXT-X-TARGETDURATION / #EXT-X-STREAM-INF),
+  // treat the pasted URL itself as a single live/VOD channel rather than returning 0 or segment chunks!
+  if (
+    /#EXT-X-(?:TARGETDURATION|MEDIA-SEQUENCE|STREAM-INF|INDEPENDENT-SEGMENTS|MAP)/i.test(cleanText)
+  ) {
+    const resolvedStream =
+      (sourceUrl && /^https?:\/\//i.test(sourceUrl.trim()) && sourceUrl.trim()) ||
+      (fallbackStreamUrl && /^https?:\/\//i.test(fallbackStreamUrl.trim()) && fallbackStreamUrl.trim()) ||
+      '';
+    if (resolvedStream) {
+      const name = deriveChannelNameFromUrl(resolvedStream, 0);
+      const mediaKind = inferIptvMediaKind('Custom Stream', resolvedStream);
+      return [
+        {
+          id: `m3u_0_${name.toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 14) || 'hls'}`,
+          number: 500,
+          name,
+          language: 'Custom M3U',
+          category: 'Custom Streams',
+          source: 'IPTV',
+          hd: /4k|uhd|fhd|hd|1080/i.test(`${name} ${resolvedStream}`),
+          nowPlaying: `Custom Stream · ${mediaKind === 'movie' ? 'VOD Movie' : mediaKind === 'series' ? 'Series' : 'Live HLS'}`,
+          nextUp: mediaKind === 'live' ? 'Live Stream' : 'On Demand',
+          progress: 50,
+          accent: accents[0],
+          streamUrl: resolvedStream,
+          fallbackUrl: getXtreamHlsFallbackUrl(resolvedStream),
+          mediaKind,
+        },
+      ];
+    }
+  }
+
+  const lines = cleanText
     .split(/\r?\n/)
     .map((l) => l.trim())
     .filter(Boolean);
 
   const channels: TvChannel[] = [];
   let pendingName = '';
-  let pendingGroup = 'IPTV';
+  let pendingGroup = 'Custom Streams';
   let pendingLogo: string | undefined;
 
-  const accents = ['#f59e0b', '#06b6d4', '#ec4899', '#22c55e', '#a855f7', '#3b82f6'];
+  const resolveStreamLine = (rawLine: string): string | null => {
+    if (/^https?:\/\//i.test(rawLine)) return rawLine;
+    if (sourceUrl && /^https?:\/\//i.test(sourceUrl) && !rawLine.startsWith('#') && !/^[a-z]+:/i.test(rawLine)) {
+      try {
+        const abs = new URL(rawLine, sourceUrl).toString();
+        if (/^https?:\/\//i.test(abs)) return abs;
+      } catch {
+        return null;
+      }
+    }
+    return null;
+  };
 
   for (const line of lines) {
     if (line.startsWith('#EXTINF')) {
       const groupMatch = line.match(/group-title="([^"]+)"/i);
       const logoMatch = line.match(/tvg-logo="([^"]+)"/i);
       const commaIdx = line.lastIndexOf(',');
-      pendingGroup = groupMatch?.[1]?.trim() || 'Live TV';
+      pendingGroup = groupMatch?.[1]?.trim() || 'Custom Streams';
       const rawLogo = logoMatch?.[1]?.trim();
       pendingLogo = rawLogo && /^https?:\/\//i.test(rawLogo) ? rawLogo : undefined;
       pendingName = commaIdx >= 0 ? line.slice(commaIdx + 1).trim() : '';
       continue;
     }
 
-    if (!line.startsWith('#') && /^https?:\/\//i.test(line)) {
+    if (!line.startsWith('#')) {
+      const streamUrl = resolveStreamLine(line);
+      if (!streamUrl) continue;
       const idx = channels.length;
-      const name = pendingName || `IPTV Channel ${idx + 1}`;
-      const mediaKind = inferIptvMediaKind(pendingGroup, line);
-      const hlsFallback = getXtreamHlsFallbackUrl(line);
+      const name = pendingName || deriveChannelNameFromUrl(streamUrl, idx);
+      const mediaKind = inferIptvMediaKind(pendingGroup, streamUrl);
+      const hlsFallback = getXtreamHlsFallbackUrl(streamUrl);
       channels.push({
-        id: `m3u_${idx}_${name.toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 12)}`,
+        id: `m3u_${idx}_${name.toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 12) || 'ch'}`,
         number: 500 + idx,
         name,
         language: pendingGroup,
@@ -666,14 +745,41 @@ export function parseIptvM3uText(text: string, fallbackStreamUrl: string): TvCha
         nextUp: mediaKind === 'live' ? 'Next Program' : 'On Demand',
         progress: 45,
         accent: accents[idx % accents.length],
-        streamUrl: line,
+        streamUrl,
         fallbackUrl: fallbackStreamUrl || hlsFallback,
         logoUrl: pendingLogo,
         mediaKind,
       });
       pendingName = '';
-      pendingGroup = 'IPTV';
+      pendingGroup = 'Custom Streams';
       pendingLogo = undefined;
+    }
+  }
+
+  // 2. Fallback: single direct http(s) stream URL (even without #EXTM3U body)
+  if (channels.length === 0) {
+    const directCandidate =
+      (sourceUrl && /^https?:\/\//i.test(sourceUrl.trim()) && sourceUrl.trim()) ||
+      (/^https?:\/\//i.test(cleanText) && !cleanText.includes('\n') ? cleanText : '');
+    if (directCandidate) {
+      const name = deriveChannelNameFromUrl(directCandidate, 0);
+      const mediaKind = inferIptvMediaKind('Custom Streams', directCandidate);
+      channels.push({
+        id: `m3u_0_${name.toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 14) || 'direct'}`,
+        number: 500,
+        name,
+        language: 'Custom M3U',
+        category: 'Custom Streams',
+        source: 'IPTV',
+        hd: /4k|uhd|fhd|hd|1080/i.test(`${name} ${directCandidate}`),
+        nowPlaying: `Custom Stream · ${mediaKind === 'movie' ? 'VOD Movie' : 'Live Stream'}`,
+        nextUp: 'Live Stream',
+        progress: 50,
+        accent: accents[0],
+        streamUrl: directCandidate,
+        fallbackUrl: fallbackStreamUrl || getXtreamHlsFallbackUrl(directCandidate),
+        mediaKind,
+      });
     }
   }
 
@@ -1136,4 +1242,86 @@ export function filterIptvChannels(params: {
 
   // Keep Recent order chronological; sort all other sections strictly India -> English -> Regional -> Bhakti -> World -> Adult (last!)
   return section === 'RECENT' ? list : sortChannelsByCanonicalOrder(list);
+}
+
+/**
+ * Determines whether IPTV has any configured catalog or active account so reload/rehydration
+ * never bounces a logged-in Xtream user back to the empty login screen.
+ */
+export function hasAnyIptvCatalog(params: {
+  customChannelsCount: number;
+  xtreamAccountsCount: number;
+  hasXtreamMeta: boolean;
+}): boolean {
+  return (
+    params.customChannelsCount > 0 ||
+    params.xtreamAccountsCount > 0 ||
+    params.hasXtreamMeta
+  );
+}
+
+/**
+ * Merges custom M3U / direct-link channels (without xtreamAccountId) seamlessly alongside
+ * server-backed Xtream portal items so pasted M3U links never disappear when an Xtream account is active.
+ */
+export function mergeIptvBrowseChannels(params: {
+  isXtreamServerBrowse: boolean;
+  xtreamQueryItems: TvChannel[];
+  localFilteredChannels: TvChannel[];
+}): TvChannel[] {
+  const { isXtreamServerBrowse, xtreamQueryItems, localFilteredChannels } = params;
+  if (!isXtreamServerBrowse) {
+    return localFilteredChannels;
+  }
+  const m3uAndCustom = localFilteredChannels.filter((c) => !c.xtreamAccountId);
+  if (xtreamQueryItems.length === 0) {
+    return m3uAndCustom;
+  }
+  if (m3uAndCustom.length === 0) {
+    return xtreamQueryItems;
+  }
+  const seen = new Set<string>();
+  const merged: TvChannel[] = [];
+  for (const ch of [...m3uAndCustom, ...xtreamQueryItems]) {
+    if (!seen.has(ch.id)) {
+      seen.add(ch.id);
+      merged.push(ch);
+    }
+  }
+  return merged;
+}
+
+export type DrawerSectionTab =
+  | 'CONTROLS'
+  | 'IPTV'
+  | 'YTTV'
+  | 'RADIO'
+  | 'OFFLINE'
+  | 'JIOTV'
+  | 'SOTT_MUSIC';
+
+/**
+ * Resolves the section-appropriate initial Menu tab so opening Menu in any mode
+ * presents controls tailored to that section first.
+ */
+export function resolveMenuTabForMode(mode: string): DrawerSectionTab {
+  switch (mode) {
+    case 'IPTV':
+    case 'STV':
+      return 'IPTV';
+    case 'YTTV':
+      return 'YTTV';
+    case 'RADIO':
+      return 'RADIO';
+    case 'JIOTV':
+      return 'JIOTV';
+    case 'SOTT':
+    case 'SMUSIC':
+      return 'SOTT_MUSIC';
+    case 'OFFVIDEO':
+    case 'OFFMUSIC':
+      return 'OFFLINE';
+    default:
+      return 'CONTROLS';
+  }
 }

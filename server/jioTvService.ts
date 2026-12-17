@@ -1,5 +1,4 @@
 import fs from 'fs';
-import os from 'os';
 import path from 'path';
 import crypto from 'crypto';
 import express from 'express';
@@ -72,7 +71,7 @@ export interface JioChannelItem {
   streamUrl: string;
 }
 
-const CRED_FILE = path.join(os.tmpdir(), 'alpha-plus-jio-creds.json');
+const CRED_FILE = path.join(process.cwd(), '.data', 'jio-creds.json');
 let creds: JioCreds | null = null;
 let channelCache: { at: number; items: JioChannelItem[] } = { at: 0, items: [] };
 const urlCache = new Map<string, { at: number; url: string; cookie: string; playbackToken: string }>();
@@ -90,6 +89,7 @@ function loadCreds(): JioCreds | null {
 function saveCreds(next: JioCreds) {
   creds = next;
   try {
+    fs.mkdirSync(path.dirname(CRED_FILE), { recursive: true });
     fs.writeFileSync(CRED_FILE, JSON.stringify(next), { mode: 0o600 });
   } catch {
     // non-fatal
@@ -536,6 +536,7 @@ export function createJioTvRouter(): express.Router {
 
   router.get('/channels', async (req, res) => {
     const refresh = req.query.refresh === '1';
+    const c = loadCreds();
     try {
       const items = await fetchJioChannels(refresh);
       res.json({
@@ -543,11 +544,14 @@ export function createJioTvRouter(): express.Router {
         source: 'jio-android-tv-api',
         total: items.length,
         loggedIn: isLoggedIn(),
+        mobile: c?.mobile || '',
         channels: items,
       });
     } catch (err) {
       res.status(502).json({
         ok: false,
+        loggedIn: isLoggedIn(),
+        mobile: c?.mobile || '',
         error: err instanceof Error ? err.message : 'Unable to fetch JioTV channel catalog',
         channels: [],
       });

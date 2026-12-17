@@ -16,7 +16,7 @@ import {
   Tv,
   X,
 } from 'lucide-react';
-import { JIOTV_CHANNELS, TvChannel } from '../data/stvCatalog';
+import type { TvChannel } from '../data/stvCatalog';
 import type { CrystalTheme500 } from '../utils/themeCatalog';
 import { DEFAULT_CRYSTAL_THEME_500 } from '../utils/themeCatalog';
 import { OFFICIAL_JIOTV_WEB_APP, isNativeWindowsDesktop } from '../utils/windowsNativeBridge';
@@ -26,10 +26,11 @@ import { DESKTOP_CHROME_UA } from './InAppNativeBrowserStage';
 import { IptvChannelWheel3D } from './IptvChannelWheel3D';
 import { LiveStreamPlayer } from './LiveStreamPlayer';
 import { LuxuryMenuCommandIcon } from './BrandMarks';
-import { MacWindowCornerControls } from './MacWindowCornerControls';
+import type { TopWidgetsLeftMenuConfig } from './TopWidgetsBar';
 
 interface JioTvNativeViewProps {
   activeTheme?: CrystalTheme500;
+  renderTopWidgets?: (menuBtn?: TopWidgetsLeftMenuConfig) => React.ReactNode;
   onBackHome: () => void;
   onSwitchToStv: () => void;
   onSwitchToIptv: () => void;
@@ -49,28 +50,16 @@ interface JioApiChannel {
   streamUrl: string;
 }
 
-interface GithubTvChannel {
-  id: string;
-  number: number;
-  name: string;
-  language: string;
-  category: string;
-  hd?: boolean;
-  logo?: string;
-  streamUrl: string;
-  fallbackUrl?: string;
-}
-
 const JIO_CAT_CHIPS = [
   'All',
-  'Hindi',
+  'Entertainment',
+  'Movies',
   'Sports',
   'News',
-  'Movies',
-  'Entertainment',
   'Music',
   'Kids',
   'Devotional',
+  'Lifestyle',
   'Favourites',
 ] as const;
 
@@ -96,6 +85,7 @@ const JIO_FAV_STORAGE_KEY = 'alpha_plus_jio_favs_v1';
  */
 export const JioTvNativeView: React.FC<JioTvNativeViewProps> = ({
   activeTheme = DEFAULT_CRYSTAL_THEME_500,
+  renderTopWidgets,
   onBackHome,
   onSwitchToStv,
   onSwitchToIptv,
@@ -108,8 +98,8 @@ export const JioTvNativeView: React.FC<JioTvNativeViewProps> = ({
 
   const [jioLoggedIn, setJioLoggedIn] = useState(false);
   const [jioMobileSaved, setJioMobileSaved] = useState('');
-  const [channels, setChannels] = useState<TvChannel[]>(JIOTV_CHANNELS);
-  const [catalogSource, setCatalogSource] = useState<'jio-api' | 'live-fallback'>('live-fallback');
+  const [channels, setChannels] = useState<TvChannel[]>([]);
+  const [catalogSource, setCatalogSource] = useState<'jio-api' | 'offline'>('offline');
   const [loadingChannels, setLoadingChannels] = useState(true);
 
   const [category, setCategory] = useState<string>('All');
@@ -169,10 +159,13 @@ export const JioTvNativeView: React.FC<JioTvNativeViewProps> = ({
       const data = (await res.json()) as {
         ok?: boolean;
         loggedIn?: boolean;
+        mobile?: string;
         channels?: JioApiChannel[];
       };
+      if (typeof data.loggedIn === 'boolean') setJioLoggedIn(data.loggedIn);
+      if (data.mobile) setJioMobileSaved(String(data.mobile));
+
       if (res.ok && data.ok && Array.isArray(data.channels) && data.channels.length > 0) {
-        if (typeof data.loggedIn === 'boolean') setJioLoggedIn(data.loggedIn);
         const mapped: TvChannel[] = data.channels.map((c) => ({
           id: c.id,
           number: c.number,
@@ -181,12 +174,12 @@ export const JioTvNativeView: React.FC<JioTvNativeViewProps> = ({
           category: c.category || 'Entertainment',
           source: 'JioTV',
           hd: Boolean(c.isHd),
-          nowPlaying: `${c.language} · ${c.category} Live`,
-          nextUp: 'JioTV+ HD Guide',
+          nowPlaying: `${c.language || 'Live'} · ${c.category || 'TV'} · JioTV+`,
+          nextUp: 'JioTV+ Android TV Guide',
           progress: 50,
           accent: JIO_CAT_ACCENTS[c.category] || '#ff2e55',
           streamUrl: c.streamUrl,
-          fallbackUrl: JIOTV_CHANNELS[0]?.streamUrl || '',
+          fallbackUrl: '',
           logoUrl: c.logo || undefined,
           mediaKind: 'live',
         }));
@@ -196,41 +189,11 @@ export const JioTvNativeView: React.FC<JioTvNativeViewProps> = ({
         return;
       }
     } catch {
-      // Fall through cleanly to verified free live fallback below
+      // Jio upstream unavailable — keep authentic empty/sign-in state rather than mixing fake channels
     }
 
-    // Verified live fallback if cloud runtime sits outside India / Jio upstream is unreachable
-    try {
-      const ghRes = await fetch('/api/github-tv/channels?quick=1');
-      const ghData = (await ghRes.json()) as { channels?: GithubTvChannel[] };
-      if (ghRes.ok && Array.isArray(ghData.channels) && ghData.channels.length > 0) {
-        const ghMapped: TvChannel[] = ghData.channels.slice(0, 120).map((c, idx) => ({
-          id: c.id || `gh_${idx}`,
-          number: 220 + idx,
-          name: c.name,
-          language: c.language || 'Hindi',
-          category: c.category || 'Entertainment',
-          source: 'JioTV',
-          hd: Boolean(c.hd),
-          nowPlaying: `${c.language || 'Live'} · ${c.category || 'TV'}`,
-          nextUp: 'Next Broadcast',
-          progress: 45,
-          accent: JIO_CAT_ACCENTS[c.category] || '#ff2e55',
-          streamUrl: c.streamUrl,
-          fallbackUrl: c.fallbackUrl || JIOTV_CHANNELS[0]?.streamUrl || '',
-          logoUrl: c.logo,
-          mediaKind: 'live',
-        }));
-        const seenNames = new Set(JIOTV_CHANNELS.map((j) => j.name.toLowerCase()));
-        const uniqueGh = ghMapped.filter((g) => !seenNames.has(g.name.toLowerCase()));
-        setChannels([...JIOTV_CHANNELS, ...uniqueGh]);
-      } else {
-        setChannels(JIOTV_CHANNELS);
-      }
-    } catch {
-      setChannels(JIOTV_CHANNELS);
-    }
-    setCatalogSource('live-fallback');
+    setChannels([]);
+    setCatalogSource('offline');
     setLoadingChannels(false);
   }, []);
 
@@ -249,8 +212,6 @@ export const JioTvNativeView: React.FC<JioTvNativeViewProps> = ({
     return channels.filter((ch) => {
       if (category === 'Favourites') {
         if (!favorites.includes(ch.id)) return false;
-      } else if (category === 'Hindi') {
-        if (!/hindi|bhojpuri|punjabi|marathi/i.test(ch.language)) return false;
       } else if (category !== 'All') {
         const cat = (ch.category || '').toLowerCase();
         const want = category.toLowerCase();
@@ -392,12 +353,6 @@ export const JioTvNativeView: React.FC<JioTvNativeViewProps> = ({
         data-testid="jiotv-native-webview-root"
         className="relative w-full h-full flex flex-col overflow-hidden bg-[#481232] text-white select-none"
       >
-        <MacWindowCornerControls
-          onBack={() => setUseOfficialWebView(false)}
-          backLabel="Back to JioTV+ Guide"
-          position="top-right"
-          testId="jiotv-mac-corner-pill"
-        />
         <div className="flex-1 min-h-0 relative">
           {React.createElement('webview', {
             key: `jiotv_official_${reloadNonce}`,
@@ -450,34 +405,22 @@ export const JioTvNativeView: React.FC<JioTvNativeViewProps> = ({
     >
       <CosmicStarfield accent="#ff2e55" accent2="#fbbf24" intensity={0.92} />
 
-      {/* Top-Right Mini MacBook Corner Orbs (Close · Min · Max · Back strictly last) */}
-      <MacWindowCornerControls
-        onBack={() => {
-          if (activeChannel) setActiveChannel(null);
-          else onBackHome();
-        }}
-        backLabel={activeChannel ? 'Back to JioTV+ Guide' : 'Back to Home'}
-        position="top-right"
-        testId="jiotv-mac-corner-pill"
-      />
+      {/* Global Top Widgets Bar + Standardized Left Menu Orb Directly Under Festival Pill */}
+      {!activeChannel && renderTopWidgets && (
+        <div className="relative z-30 shrink-0">
+          {renderTopWidgets({
+            label: 'Menu',
+            active: menuOpen,
+            onClick: () => setMenuOpen(true),
+            testId: 'jiotv-menu-orb',
+          })}
+        </div>
+      )}
 
       {/* ==================== VIBRANT CRYSTAL HEADER (VISIBLE WHEN BROWSING) ==================== */}
       {!activeChannel && (
-        <header className="relative z-20 shrink-0 pl-3 sm:pl-5 pr-28 sm:pr-32 pt-2.5 pb-1.5 flex flex-wrap items-center justify-between gap-2">
+        <header className="relative z-20 shrink-0 pl-[62px] sm:pl-[74px] pr-3 sm:pr-5 pt-2 pb-1.5 flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2 min-w-0">
-            <button
-              type="button"
-              onClick={onBackHome}
-              aria-label="Back to Home"
-              className="crystal-orb w-10 h-10 rounded-full flex items-center justify-center text-amber-200 cursor-pointer shrink-0 active:scale-95"
-              style={{
-                background:
-                  'radial-gradient(circle at 32% 24%, rgba(254,240,138,0.45) 0%, rgba(244,63,94,0.34) 55%, rgba(88,28,135,0.62) 100%)',
-              }}
-            >
-              <Home className="w-4 h-4" />
-            </button>
-
             <div
               className="crystal-glass rounded-full px-3.5 py-1.5 flex items-center gap-2 min-w-0 border border-rose-200/55"
               style={{
@@ -495,9 +438,13 @@ export const JioTvNativeView: React.FC<JioTvNativeViewProps> = ({
               <span className="hidden sm:inline-flex items-center px-2 py-0.5 rounded-full bg-white/15 border border-white/30 text-[9.5px] font-black text-amber-100 shrink-0">
                 {loadingChannels
                   ? 'SYNCING…'
-                  : catalogSource === 'jio-api'
+                  : jioLoggedIn && catalogSource === 'jio-api'
                   ? `${filteredChannels.length} CH · LIVE API`
-                  : `${filteredChannels.length} CH · STREAM READY`}
+                  : jioLoggedIn
+                  ? 'AUTHENTICATED'
+                  : catalogSource === 'jio-api'
+                  ? `${filteredChannels.length} CH · SIGN IN TO PLAY`
+                  : 'OTP SIGN IN REQUIRED'}
               </span>
             </div>
           </div>
@@ -549,52 +496,147 @@ export const JioTvNativeView: React.FC<JioTvNativeViewProps> = ({
               )}
               <span>{jioLoggedIn ? `+91 ${jioMobileSaved.slice(-4)}` : 'Jio OTP'}</span>
             </button>
-
-            {/* Flagship Menu Orb using LuxuryMenuCommandIcon */}
-            <button
-              type="button"
-              data-testid="jiotv-menu-orb"
-              onClick={() => setMenuOpen(true)}
-              aria-label="Open JioTV+ Menu"
-              className="crystal-orb h-9 px-3 rounded-full flex items-center gap-1.5 text-xs font-black text-white cursor-pointer active:scale-95"
-              style={{
-                background:
-                  'radial-gradient(circle at 32% 24%, rgba(196,181,253,0.42) 0%, rgba(124,58,237,0.34) 55%, rgba(49,46,129,0.62) 100%)',
-              }}
-            >
-              <LuxuryMenuCommandIcon size={16} />
-              <span>Menu</span>
-            </button>
           </div>
 
           {/* Vibrant Translucent Category Filter Strip */}
-          <div className="w-full flex items-center gap-1.5 overflow-x-auto no-scrollbar pt-1">
-            {JIO_CAT_CHIPS.map((cat) => {
-              const active = category === cat;
-              return (
-                <button
-                  key={cat}
-                  type="button"
-                  onClick={() => setCategory(cat)}
-                  className={`h-8 px-3 rounded-full text-[11px] font-black whitespace-nowrap shrink-0 cursor-pointer transition-all active:scale-95 flex items-center gap-1 ${
-                    active
-                      ? 'menu-coral-pill menu-coral-pill-active text-white'
-                      : 'menu-blue-pill text-white/90'
-                  }`}
-                >
-                  {cat === 'Favourites' && <Heart className="w-3 h-3 text-rose-300 fill-rose-300" />}
-                  <span>{cat}</span>
-                </button>
-              );
-            })}
-          </div>
+          {channels.length > 0 && (
+            <div className="w-full flex items-center gap-1.5 overflow-x-auto no-scrollbar pt-1">
+              {JIO_CAT_CHIPS.map((cat) => {
+                const active = category === cat;
+                return (
+                  <button
+                    key={cat}
+                    type="button"
+                    onClick={() => setCategory(cat)}
+                    className={`h-8 px-3 rounded-full text-[11px] font-black whitespace-nowrap shrink-0 cursor-pointer transition-all active:scale-95 flex items-center gap-1 ${
+                      active
+                        ? 'menu-coral-pill menu-coral-pill-active text-white'
+                        : 'menu-blue-pill text-white/90'
+                    }`}
+                  >
+                    {cat === 'Favourites' && <Heart className="w-3 h-3 text-rose-300 fill-rose-300" />}
+                    <span>{cat}</span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
         </header>
       )}
 
-      {/* ==================== MAIN BODY: 3D CHANNEL WHEEL OR LIVE STREAM PLAYER ==================== */}
+      {/* ==================== MAIN BODY: 3D CHANNEL WHEEL, NATIVE OTP SIGN-IN, OR LIVE STREAM PLAYER ==================== */}
       <main className="relative z-10 flex-1 min-h-0 flex flex-col overflow-hidden">
         {!activeChannel ? (
-          filteredChannels.length === 0 ? (
+          channels.length === 0 ? (
+            <div
+              data-testid="jiotv-native-auth-stage"
+              className="flex-1 flex items-center justify-center p-4 sm:p-6 overflow-y-auto"
+            >
+              <div className="menu-glass-shell w-full max-w-md rounded-[30px] p-6 text-white space-y-4 border border-white/30 shadow-[0_24px_60px_rgba(0,0,0,0.45)]">
+                <div className="flex items-center gap-3">
+                  <span className="crystal-orb w-12 h-12 rounded-full flex items-center justify-center bg-rose-500/40 shrink-0">
+                    <Tv className="w-6 h-6 text-rose-200" />
+                  </span>
+                  <div className="min-w-0">
+                    <h2 className="text-base font-black text-white">JioTV+ Android TV</h2>
+                    <p className="text-xs font-semibold text-white/80">
+                      {loadingChannels
+                        ? 'Connecting to official JioTV+ server…'
+                        : jioLoggedIn
+                        ? `Signed in (+91 ${jioMobileSaved}) · Tap Sync Guide below`
+                        : 'Sign in with your 10-digit Jio number to receive an OTP'}
+                    </p>
+                  </div>
+                </div>
+
+                {otpError && (
+                  <div className="rounded-2xl border border-rose-300/70 bg-rose-500/35 px-3.5 py-2 text-xs font-bold text-rose-50">
+                    {otpError}
+                  </div>
+                )}
+
+                {!jioLoggedIn ? (
+                  otpStep === 'mobile' ? (
+                    <form onSubmit={handleSendOtp} className="space-y-3">
+                      <div className="crystal-3d-input rounded-full h-11 px-4 flex items-center gap-2">
+                        <span className="text-xs font-black text-amber-200 relative z-10">+91</span>
+                        <input
+                          type="tel"
+                          inputMode="numeric"
+                          maxLength={10}
+                          value={mobileInput}
+                          onChange={(e) => setMobileInput(e.target.value.replace(/\D/g, '').slice(0, 10))}
+                          placeholder="10-digit Jio Mobile Number"
+                          aria-label="10-digit Jio Mobile Number"
+                          className="relative z-10 flex-1 bg-transparent text-sm font-bold text-white placeholder:text-white/70 focus:outline-none"
+                        />
+                      </div>
+                      <button
+                        type="submit"
+                        disabled={otpBusy}
+                        className="menu-coral-pill menu-coral-pill-active w-full h-11 rounded-full text-xs sm:text-sm font-black text-white cursor-pointer disabled:opacity-60"
+                      >
+                        {otpBusy ? 'Sending Jio OTP…' : 'Send Jio OTP'}
+                      </button>
+                    </form>
+                  ) : (
+                    <form onSubmit={handleVerifyOtp} className="space-y-3">
+                      <div className="crystal-3d-input rounded-full h-11 px-4 flex items-center">
+                        <input
+                          type="text"
+                          inputMode="numeric"
+                          maxLength={8}
+                          value={otpInput}
+                          onChange={(e) => setOtpInput(e.target.value.replace(/\D/g, '').slice(0, 8))}
+                          placeholder="Enter 6-digit Jio OTP"
+                          aria-label="Enter 6-digit Jio OTP"
+                          className="relative z-10 w-full bg-transparent text-sm font-mono font-bold tracking-widest text-white placeholder:text-white/70 focus:outline-none text-center"
+                        />
+                      </div>
+                      <div className="grid grid-cols-2 gap-2">
+                        <button
+                          type="button"
+                          onClick={() => setOtpStep('mobile')}
+                          className="menu-blue-pill h-10 rounded-full text-xs font-black cursor-pointer"
+                        >
+                          Change Number
+                        </button>
+                        <button
+                          type="submit"
+                          disabled={otpBusy}
+                          className="menu-coral-pill menu-coral-pill-active h-10 rounded-full text-xs font-black cursor-pointer disabled:opacity-60"
+                        >
+                          {otpBusy ? 'Verifying…' : 'Verify OTP'}
+                        </button>
+                      </div>
+                    </form>
+                  )
+                ) : null}
+
+                <div className="flex items-center justify-center gap-2 pt-1">
+                  <button
+                    type="button"
+                    onClick={() => void loadJioCatalog(true)}
+                    disabled={loadingChannels}
+                    className="menu-blue-pill h-9 px-4 rounded-full text-xs font-black flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
+                  >
+                    <RefreshCw className={`w-3.5 h-3.5 ${loadingChannels ? 'animate-spin' : ''}`} />
+                    <span>{loadingChannels ? 'Connecting…' : 'Sync JioTV+ Guide'}</span>
+                  </button>
+                  {inNativeWindows && (
+                    <button
+                      type="button"
+                      onClick={() => setUseOfficialWebView(true)}
+                      className="menu-teal-pill h-9 px-4 rounded-full text-xs font-black flex items-center gap-1.5 cursor-pointer"
+                    >
+                      <Globe className="w-3.5 h-3.5 text-emerald-200" />
+                      <span>Official WebView</span>
+                    </button>
+                  )}
+                </div>
+              </div>
+            </div>
+          ) : filteredChannels.length === 0 ? (
             <div className="flex-1 flex flex-col items-center justify-center p-6 text-center gap-3">
               <Sparkles className="w-10 h-10 text-amber-200" />
               <div className="text-base font-black">No channels matched &ldquo;{searchQuery || category}&rdquo;</div>
@@ -799,14 +841,14 @@ export const JioTvNativeView: React.FC<JioTvNativeViewProps> = ({
         </div>
       )}
 
-      {/* ==================== CRYSTAL JIOTV+ MENU DRAWER ==================== */}
+      {/* ==================== CRYSTAL JIOTV+ MENU DRAWER (LEFT-ALIGNED) ==================== */}
       {menuOpen && (
         <div
           role="dialog"
           aria-modal="true"
           aria-label="JioTV+ Menu"
           onClick={() => setMenuOpen(false)}
-          className="fixed inset-0 z-[95] flex justify-end bg-black/50 backdrop-blur-md p-2.5 sm:p-4"
+          className="fixed inset-0 z-[95] flex justify-start bg-black/50 backdrop-blur-md p-2.5 sm:p-4"
         >
           <div
             onClick={(e) => e.stopPropagation()}

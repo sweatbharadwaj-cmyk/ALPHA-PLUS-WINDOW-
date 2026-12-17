@@ -37,8 +37,7 @@ import {
   isElectronDesktopEnv,
 } from '../components/InAppNativeBrowserStage';
 import { CosmicStarfield } from '../components/CosmicStarfield';
-import { LuxuryMenuCommandIcon } from '../components/BrandMarks';
-import { MacWindowCornerControls } from '../components/MacWindowCornerControls';
+import type { TopWidgetsLeftMenuConfig } from '../components/TopWidgetsBar';
 import type { CrystalTheme500 } from '../utils/themeCatalog';
 import { DEFAULT_CRYSTAL_THEME_500 } from '../utils/themeCatalog';
 import type { HubAppItem } from '../data/stvCatalog';
@@ -271,12 +270,14 @@ export interface YtProAppProps {
   onBackHome?: () => void;
   activeTheme?: CrystalTheme500;
   onOpenSettings?: () => void;
+  renderTopWidgets?: (menuBtn?: TopWidgetsLeftMenuConfig) => React.ReactNode;
 }
 
 export default function YtProApp({
   onBackHome,
   activeTheme = DEFAULT_CRYSTAL_THEME_500,
   onOpenSettings,
+  renderTopWidgets,
 }: YtProAppProps) {
   const isOnline = useOnlineStatus();
   const inElectron = useMemo(() => isElectronDesktopEnv(), []);
@@ -2341,18 +2342,21 @@ export default function YtProApp({
         </div>
       )}
 
-      {/* Mini MacBook Top-Right Window & Back Pill */}
-      {!isVideoFullscreen && activeView !== 'radio' && (
-        <MacWindowCornerControls
-          onBack={onBackHome}
-          position="top-right"
-          testId="yttv-mac-corner-pill"
-        />
+      {/* Global Top Widgets Bar + Standardized Left Menu Orb Directly Under Festival Pill */}
+      {!isVideoFullscreen && activeView !== 'radio' && !(activeView === 'watch' && !videoMinimized) && renderTopWidgets && (
+        <div className="relative z-30 shrink-0">
+          {renderTopWidgets({
+            label: 'Menu',
+            active: youDrawerOpen,
+            onClick: () => openHub('account'),
+            testId: 'yttv-dock-menu',
+          })}
+        </div>
       )}
 
-      {/* NON-STICKY ULTRA-CLEAN HEADER — PURE BRAND LOGO ONLY (ALL ACTIONS LIVE IN MENU & SCROLL DOCK) */}
+      {/* NON-STICKY ULTRA-CLEAN HEADER — BRAND LOGO CLEARING TOP-LEFT MENU ORB */}
       {!isVideoFullscreen && activeView !== 'radio' && !(activeView === 'watch' && !videoMinimized) && (
-        <header className="relative z-20 pt-safe pb-1 pl-3 sm:pl-5 pr-28 sm:pr-32 flex items-center justify-between gap-3 w-full max-w-[1680px] mx-auto">
+        <header className="relative z-20 pt-1 pb-1 pl-[62px] sm:pl-[74px] pr-4 flex items-center justify-between gap-3 w-full max-w-[1680px] mx-auto">
           <button
             type="button"
             onClick={() => {
@@ -2940,33 +2944,6 @@ export default function YtProApp({
               </span>
               <span className="text-[9.5px] font-extrabold tracking-wide text-white/95 drop-shadow-[0_1px_4px_rgba(0,0,0,0.85)]">
                 YT Music
-              </span>
-            </button>
-
-            {/* 3. Unified Menu (Controls, Search, Saved Downloads, Queue, History, Back & Home) */}
-            <button
-              type="button"
-              data-testid="yttv-dock-menu"
-              onClick={() => openHub('account')}
-              aria-label="Menu and Controls"
-              title="Menu · Search, Downloads, Queue, Settings & Home"
-              className="group flex flex-col items-center gap-0.5 cursor-pointer shrink-0 focus:outline-none"
-            >
-              <span
-                className={`w-11 h-11 sm:w-12 sm:h-12 rounded-full flex items-center justify-center transition-transform active:scale-95 ${
-                  youDrawerOpen
-                    ? 'crystal-orb-active text-white ring-1 ring-amber-200/60'
-                    : 'crystal-orb text-white'
-                }`}
-                style={{
-                  background:
-                    'radial-gradient(circle at 30% 24%, rgba(255,255,255,0.42) 0%, rgba(56,189,248,0.42) 45%, rgba(244,63,94,0.48) 100%)',
-                }}
-              >
-                <LuxuryMenuCommandIcon size={21} />
-              </span>
-              <span className="text-[9.5px] font-extrabold tracking-wide text-white/95 drop-shadow-[0_1px_4px_rgba(0,0,0,0.85)]">
-                Menu
               </span>
             </button>
           </div>

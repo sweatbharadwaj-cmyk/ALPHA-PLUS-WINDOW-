@@ -336,7 +336,12 @@ export const HomeWheel3D: React.FC<HomeWheel3DProps> = ({
           top: `calc(50% + ${wheelOffsetY}px)`,
           width: Math.round(orbSize * 1.44),
           height: Math.round(orbSize * 1.44),
-          background: `radial-gradient(circle, ${activeTile.c1}44 0%, ${activeTile.c2}22 42%, transparent 72%)`,
+          background:
+            normalizeHomeWheelStyle(wheelStyle) === 'golden3d'
+              ? 'radial-gradient(circle, rgba(254, 240, 185, 0.24) 0%, rgba(217, 119, 6, 0.10) 44%, transparent 72%)'
+              : normalizeHomeWheelStyle(wheelStyle) === 'square_glass'
+              ? 'radial-gradient(circle, rgba(255, 255, 255, 0.18) 0%, rgba(147, 197, 253, 0.08) 44%, transparent 72%)'
+              : `radial-gradient(circle, ${activeTile.c1}44 0%, ${activeTile.c2}22 42%, transparent 72%)`,
           filter: 'blur(20px)',
         }}
       />
@@ -365,7 +370,10 @@ export const HomeWheel3D: React.FC<HomeWheel3DProps> = ({
           const isSquareGlass = activeStyle === 'square_glass';
           const isSquareRound = activeStyle === 'square_round';
           const isSquareLuxe = activeStyle === 'square_luxe';
+          const isGolden3d = activeStyle === 'golden3d';
+          const isRoundA = activeStyle === 'round_a';
           const isRoundB = activeStyle === 'round_b';
+          const isRoundC = activeStyle === 'round_c';
           const hasPlusBadge = !isSquareGlass && !isSquareRound && tile.showPlus;
           const isFreeBadge = !isSquareGlass && !isSquareRound && tile.isFree;
 
@@ -405,63 +413,91 @@ export const HomeWheel3D: React.FC<HomeWheel3DProps> = ({
               }`}
             >
               {isSquare ? (
-                /* 3:4 COVERFLOW CARDS: SQUARE GLASS (PRISMATIC), SQUARE ROUND (CARD+COIN), SQUARE LUXE (OBSIDIAN), CLASSIC */
+                /* 3:4 COVERFLOW CARDS: SQUARE GLASS (ULTRA-CLEAR PRISM), SQUARE ROUND (FROSTED TINT + CRADLE HALO), SQUARE LUXE (OBSIDIAN GOLD), CLASSIC */
                 <div
                   style={{
                     width: itemW,
                     height: itemH,
                     background: isSquareLuxe
                       ? isCenter
-                        ? 'linear-gradient(160deg, rgba(28,24,20,0.92) 0%, rgba(12,14,22,0.96) 58%, rgba(36,28,14,0.92) 100%)'
-                        : 'linear-gradient(160deg, rgba(18,16,14,0.88) 0%, rgba(8,10,16,0.92) 60%, rgba(28,22,12,0.88) 100%)'
+                        ? 'linear-gradient(160deg, rgba(28,24,20,0.94) 0%, rgba(12,14,22,0.97) 58%, rgba(36,28,14,0.94) 100%)'
+                        : 'linear-gradient(160deg, rgba(18,16,14,0.90) 0%, rgba(8,10,16,0.94) 60%, rgba(28,22,12,0.90) 100%)'
+                      : isSquareRound
+                      ? isCenter
+                        ? `linear-gradient(155deg, rgba(255,255,255,0.28) 0%, ${tile.c1}36 46%, ${tile.c2}44 100%)`
+                        : `linear-gradient(155deg, rgba(255,255,255,0.18) 0%, ${tile.c1}26 48%, ${tile.c2}34 100%)`
                       : isSquareGlass
                       ? isCenter
-                        ? 'linear-gradient(175deg, rgba(255,255,255,0.22) 0%, rgba(255,255,255,0.06) 48%, rgba(15,23,42,0.22) 100%)'
-                        : 'linear-gradient(175deg, rgba(255,255,255,0.16) 0%, rgba(255,255,255,0.04) 50%, rgba(15,23,42,0.26) 100%)'
+                        ? 'linear-gradient(172deg, rgba(255,255,255,0.11) 0%, rgba(255,255,255,0.015) 46%, rgba(255,255,255,0.04) 100%)'
+                        : 'linear-gradient(172deg, rgba(255,255,255,0.065) 0%, rgba(255,255,255,0.01) 50%, rgba(255,255,255,0.025) 100%)'
                       : isCenter
                       ? `linear-gradient(158deg, rgba(255,255,255,0.28) 0%, ${tile.c1}36 38%, rgba(15,23,42,0.28) 72%, ${tile.c2}34 100%)`
                       : `linear-gradient(158deg, rgba(255,255,255,0.20) 0%, ${tile.c1}24 42%, rgba(10,16,34,0.34) 76%, ${tile.c2}22 100%)`,
                     backdropFilter: isSquareGlass
+                      ? 'blur(3.5px) saturate(120%)'
+                      : isSquareRound
                       ? 'blur(12px) saturate(165%) brightness(1.04)'
                       : 'blur(16px) saturate(190%) brightness(1.06)',
                     WebkitBackdropFilter: isSquareGlass
+                      ? 'blur(3.5px) saturate(120%)'
+                      : isSquareRound
                       ? 'blur(12px) saturate(165%) brightness(1.04)'
                       : 'blur(16px) saturate(190%) brightness(1.06)',
                     border: isSquareLuxe
                       ? isCenter
-                        ? '1.8px solid rgba(253,224,71,0.88)'
-                        : '1.2px solid rgba(245,158,11,0.52)'
+                        ? '2px solid rgba(253,224,71,0.92)'
+                        : '1.2px solid rgba(245,158,11,0.56)'
+                      : isSquareRound
+                      ? isCenter
+                        ? '1.5px solid rgba(255,255,255,0.84)'
+                        : '1px solid rgba(255,255,255,0.48)'
                       : isSquareGlass
-                      ? '1px solid rgba(255,255,255,0.42)'
+                      ? '1px solid rgba(255,255,255,0.22)'
                       : isCenter
                       ? '1.8px solid rgba(255,255,255,0.92)'
                       : '1.2px solid rgba(255,255,255,0.52)',
                     boxShadow: isSquareGlass
                       ? isCenter
-                        ? '0 26px 54px -14px rgba(0,0,0,0.55), 0 0 22px -2px rgba(255,255,255,0.34), inset 0 1.5px 2.5px rgba(255,255,255,0.88), inset 0 -3px 8px rgba(0,0,0,0.2)'
-                        : '0 16px 30px -12px rgba(0,0,0,0.44), inset 0 1.5px 2px rgba(255,255,255,0.72)'
+                        ? '0 22px 44px -14px rgba(0,0,0,0.42), inset 0 1.5px 2px rgba(255,255,255,0.82), inset 0 -1.5px 3px rgba(255,255,255,0.24)'
+                        : '0 14px 28px -12px rgba(0,0,0,0.32), inset 0 1px 1.5px rgba(255,255,255,0.62)'
                       : isSquareLuxe
                       ? isCenter
-                        ? '0 26px 54px -12px rgba(0,0,0,0.72), 0 0 26px -2px rgba(245,158,11,0.58), inset 0 1.5px 2px rgba(254,240,138,0.8)'
-                        : '0 16px 32px -12px rgba(0,0,0,0.58), inset 0 1px 2px rgba(253,224,71,0.48)'
+                        ? '0 26px 54px -12px rgba(0,0,0,0.76), 0 0 28px -2px rgba(245,158,11,0.62), inset 0 0 0 5px rgba(245,158,11,0.24), inset 0 1.5px 2px rgba(254,240,138,0.88)'
+                        : '0 16px 32px -12px rgba(0,0,0,0.58), inset 0 0 0 3px rgba(245,158,11,0.16), inset 0 1px 2px rgba(253,224,71,0.48)'
+                      : isSquareRound
+                      ? isCenter
+                        ? `0 24px 50px -14px rgba(0,0,0,0.50), 0 0 26px -4px ${tile.c1}88, inset 0 2px 4px rgba(255,255,255,0.90)`
+                        : `0 14px 28px -12px rgba(0,0,0,0.38), 0 0 14px -4px ${tile.c1}55, inset 0 1.5px 2px rgba(255,255,255,0.72)`
                       : isCenter
                       ? `0 26px 56px -14px rgba(0,0,0,0.62), 0 0 28px -2px ${tile.c1}c4, 0 0 46px -6px ${tile.c2}80, inset 0 1.5px 2.5px rgba(255,255,255,0.95), inset 0 -4px 10px rgba(0,0,0,0.26)`
                       : `0 16px 32px -12px rgba(0,0,0,0.46), 0 0 14px -4px ${tile.c1}7a, inset 0 1.5px 2px rgba(255,255,255,0.78), inset 0 -3px 8px rgba(0,0,0,0.22)`,
                   }}
-                  className="relative rounded-[26px] sm:rounded-[32px] flex flex-col items-center justify-between overflow-hidden shrink-0"
+                  className={`relative flex flex-col items-center justify-between overflow-hidden shrink-0 ${
+                    isSquareRound
+                      ? 'rounded-[34px] sm:rounded-[42px]'
+                      : isSquareLuxe
+                      ? 'rounded-[18px] sm:rounded-[22px]'
+                      : 'rounded-[28px] sm:rounded-[34px]'
+                  }`}
                 >
                   {/* Prismatic / Metallic Masked Rim */}
                   <span
                     aria-hidden="true"
-                    className={`pointer-events-none absolute inset-0 rounded-[26px] sm:rounded-[32px] ${
-                      isCenter ? 'neon-ring-breathe' : ''
-                    }`}
+                    className={`pointer-events-none absolute inset-0 ${
+                      isSquareRound
+                        ? 'rounded-[34px] sm:rounded-[42px]'
+                        : isSquareLuxe
+                        ? 'rounded-[18px] sm:rounded-[22px]'
+                        : 'rounded-[28px] sm:rounded-[34px]'
+                    } ${isCenter && !isSquareGlass ? 'neon-ring-breathe' : ''}`}
                     style={{
-                      padding: isSquareGlass ? (isCenter ? '2.4px' : '1.6px') : isCenter ? '2.2px' : '1.5px',
+                      padding: isSquareGlass ? (isCenter ? '2.2px' : '1.4px') : isCenter ? '2.2px' : '1.4px',
                       background: isSquareGlass
-                        ? 'conic-gradient(from 190deg, #93c5fd 0deg, #f472b6 72deg, #fde047 148deg, #6ee7b7 224deg, #c084fc 296deg, #93c5fd 360deg)'
+                        ? 'conic-gradient(from 180deg, #93c5fd 0deg, #c084fc 60deg, #f472b6 125deg, #fde047 205deg, #6ee7b7 285deg, #93c5fd 360deg)'
                         : isSquareLuxe
                         ? 'conic-gradient(from 200deg, #fffbeb 0deg, #f59e0b 85deg, #fde047 180deg, #92400e 275deg, #fffbeb 360deg)'
+                        : isSquareRound
+                        ? `conic-gradient(from 190deg, rgba(255,255,255,0.95) 0deg, ${tile.c1}dd 95deg, rgba(255,255,255,0.88) 185deg, ${tile.c2}dd 275deg, rgba(255,255,255,0.95) 360deg)`
                         : `conic-gradient(from 205deg, ${r0} 0deg, ${r1} 85deg, ${r2} 185deg, ${r3} 280deg, ${r0} 360deg)`,
                       WebkitMask:
                         'linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0)',
@@ -469,23 +505,23 @@ export const HomeWheel3D: React.FC<HomeWheel3DProps> = ({
                       maskComposite: 'exclude',
                       filter: isSquareGlass
                         ? isCenter
-                          ? 'drop-shadow(0 0 8px rgba(255,255,255,0.55))'
-                          : 'drop-shadow(0 0 4px rgba(255,255,255,0.28))'
+                          ? 'drop-shadow(0 0 6px rgba(255,255,255,0.45))'
+                          : 'drop-shadow(0 0 3px rgba(255,255,255,0.22))'
                         : isCenter
-                        ? `drop-shadow(0 0 8px ${tile.c1}cc)`
-                        : `drop-shadow(0 0 5px ${tile.c1}88)`,
+                        ? `drop-shadow(0 0 8px ${tile.c1}bb)`
+                        : `drop-shadow(0 0 4px ${tile.c1}77)`,
                     }}
                   />
 
                   {/* Curved Upper Liquid-Crystal Meniscus Specular Dome */}
                   <span
                     aria-hidden="true"
-                    className="pointer-events-none absolute top-[1.5%] left-[4%] right-[4%] h-[34%]"
+                    className="pointer-events-none absolute top-[1.5%] left-[4%] right-[4%] h-[32%]"
                     style={{
-                      borderRadius: '20px 20px 52% 52%',
+                      borderRadius: '24px 24px 52% 52%',
                       background: isSquareGlass
-                        ? 'linear-gradient(180deg, rgba(255,255,255,0.44) 0%, rgba(255,255,255,0.10) 56%, rgba(255,255,255,0) 100%)'
-                        : 'linear-gradient(180deg, rgba(255,255,255,0.52) 0%, rgba(255,255,255,0.14) 54%, rgba(255,255,255,0) 100%)',
+                        ? 'linear-gradient(180deg, rgba(255,255,255,0.24) 0%, rgba(255,255,255,0.03) 54%, rgba(255,255,255,0) 100%)'
+                        : 'linear-gradient(180deg, rgba(255,255,255,0.48) 0%, rgba(255,255,255,0.12) 54%, rgba(255,255,255,0) 100%)',
                     }}
                   />
 
@@ -495,11 +531,11 @@ export const HomeWheel3D: React.FC<HomeWheel3DProps> = ({
                     className="pointer-events-none absolute bottom-[1px] left-[8%] right-[8%] h-[1.5px]"
                     style={{
                       background:
-                        'linear-gradient(90deg, rgba(255,255,255,0) 0%, rgba(255,255,255,0.92) 50%, rgba(255,255,255,0) 100%)',
+                        'linear-gradient(90deg, rgba(255,255,255,0) 0%, rgba(255,255,255,0.88) 50%, rgba(255,255,255,0) 100%)',
                     }}
                   />
 
-                  {isCenter && (
+                  {isCenter && !isSquareGlass && (
                     <div
                       aria-hidden="true"
                       className="luxury-center-sheen pointer-events-none absolute -inset-y-6 w-[28%]"
@@ -510,7 +546,7 @@ export const HomeWheel3D: React.FC<HomeWheel3DProps> = ({
                     />
                   )}
 
-                  {/* Corner Diamond Star Glints (subtle on classic/luxe/round, clean glass on Square Glass) */}
+                  {/* Corner Diamond Star Glints (subtle on classic/luxe/round, clean clear glass on Square Glass) */}
                   {!isSquareGlass && (
                     <CrystalStarGlints
                       variant="orb"
@@ -521,7 +557,7 @@ export const HomeWheel3D: React.FC<HomeWheel3DProps> = ({
                     />
                   )}
 
-                  {/* Optional Top Corner Badges (+ / FREE) */}
+                  {/* Optional Top Corner Badges (+ / FREE) — Classic & Square Luxe only */}
                   {(isFreeBadge || hasPlusBadge) && (
                     <div className="relative z-10 w-full flex items-center justify-between px-3.5 pt-3 pointer-events-none">
                       {isFreeBadge ? (
@@ -542,20 +578,40 @@ export const HomeWheel3D: React.FC<HomeWheel3DProps> = ({
                     </div>
                   )}
 
-                  {/* Centered Artwork (Rounded-Square Squircle for Square Glass / Classic / Luxe; Circular Coin for Square Round) */}
+                  {/* Centered Artwork */}
                   <div
                     className={`relative z-10 flex-1 w-full flex items-center justify-center px-3 ${
-                      isSquareGlass ? 'pt-3' : ''
+                      isSquareGlass || isSquareRound ? 'pt-4' : ''
                     } ${isCenter ? 'transition-transform duration-300 ease-out hover:scale-[1.03]' : ''}`}
                   >
-                    <BrandMark brand={tile.brand} size={iconSize} round={isSquareRound} />
+                    {isSquareRound ? (
+                      <div
+                        className="relative flex items-center justify-center rounded-[30px] sm:rounded-[36px]"
+                        style={{
+                          padding: Math.max(8, Math.round(iconSize * 0.08)),
+                          background:
+                            'linear-gradient(155deg, rgba(255,255,255,0.22) 0%, rgba(255,255,255,0.04) 55%, rgba(255,255,255,0.14) 100%)',
+                          border: '1.4px solid rgba(255,255,255,0.74)',
+                          boxShadow:
+                            'inset 0 2px 4px rgba(255,255,255,0.82), inset 0 -2px 5px rgba(0,0,0,0.20), 0 12px 24px -8px rgba(0,0,0,0.34)',
+                        }}
+                      >
+                        <BrandMark
+                          brand={tile.brand}
+                          size={Math.round(iconSize * 0.88)}
+                          round={false}
+                        />
+                      </div>
+                    ) : (
+                      <BrandMark brand={tile.brand} size={iconSize} round={false} />
+                    )}
                   </div>
 
-                  {/* Card Title Zone — Clean floating title in Square Glass, Frosted footer bar in Classic */}
+                  {/* Card Title Zone — Clean floating title in Square Glass & Square Round, Frosted footer bar in Classic & Luxe */}
                   <div
                     style={
-                      isSquareGlass
-                        ? { height: Math.max(labelZoneH, 48) }
+                      isSquareGlass || isSquareRound
+                        ? { height: Math.max(labelZoneH, 46) }
                         : {
                             height: labelZoneH,
                             background: isSquareLuxe
@@ -571,7 +627,9 @@ export const HomeWheel3D: React.FC<HomeWheel3DProps> = ({
                     <div
                       className={`font-extrabold tracking-wide text-white truncate max-w-full leading-tight ${
                         isSquareGlass
-                          ? 'text-[14px] sm:text-[17px]'
+                          ? 'text-[14px] sm:text-[16px]'
+                          : isSquareRound
+                          ? 'text-[12.5px] sm:text-[14px] uppercase tracking-wider'
                           : 'text-[12px] sm:text-[13.5px] uppercase tracking-wider'
                       }`}
                       style={{ fontFamily: 'var(--font-display)', textShadow: '0 2px 10px rgba(0,0,0,0.85)' }}
@@ -586,20 +644,44 @@ export const HomeWheel3D: React.FC<HomeWheel3DProps> = ({
                   </div>
                 </div>
               ) : (
-                /* CIRCULAR MEDALLION WHEELS: GOLDEN 3D, ROUND A, ROUND B, ROUND C */
+                /* CIRCULAR MEDALLION WHEELS: GOLDEN 3D (24K CHAMPAGNE BEVEL), ROUND A (ICE PLATINUM), ROUND B (ROYAL EMERALD), ROUND C (NEON AMETHYST) */
                 <div
                   style={{
                     width: orbSize,
                     height: orbSize,
-                    background: isRoundB
+                    background: isRoundA
                       ? isCenter
-                        ? 'radial-gradient(circle at 32% 22%, rgba(255,251,235,0.28) 0%, rgba(245,197,66,0.14) 44%, rgba(28,18,6,0.34) 82%, rgba(254,240,138,0.34) 100%)'
-                        : 'radial-gradient(circle at 34% 24%, rgba(255,251,235,0.18) 0%, rgba(217,119,6,0.10) 48%, rgba(20,14,6,0.28) 82%, rgba(253,224,71,0.24) 100%)'
+                        ? 'radial-gradient(circle at 32% 22%, rgba(224,242,254,0.34) 0%, rgba(56,189,248,0.16) 46%, rgba(8,24,48,0.44) 84%, rgba(186,230,253,0.38) 100%)'
+                        : 'radial-gradient(circle at 34% 24%, rgba(224,242,254,0.20) 0%, rgba(14,165,233,0.12) 50%, rgba(8,20,38,0.34) 84%, rgba(125,211,252,0.24) 100%)'
+                      : isRoundB
+                      ? isCenter
+                        ? 'radial-gradient(circle at 32% 22%, rgba(209,250,229,0.28) 0%, rgba(16,185,129,0.18) 44%, rgba(6,36,24,0.48) 82%, rgba(254,240,138,0.34) 100%)'
+                        : 'radial-gradient(circle at 34% 24%, rgba(209,250,229,0.18) 0%, rgba(5,150,105,0.12) 48%, rgba(4,28,20,0.38) 82%, rgba(110,231,183,0.24) 100%)'
+                      : isRoundC
+                      ? isCenter
+                        ? 'radial-gradient(circle at 32% 22%, rgba(250,232,255,0.32) 0%, rgba(232,121,249,0.20) 44%, rgba(36,8,52,0.52) 82%, rgba(244,114,182,0.40) 100%)'
+                        : 'radial-gradient(circle at 34% 24%, rgba(250,232,255,0.20) 0%, rgba(192,132,252,0.14) 48%, rgba(24,6,38,0.40) 82%, rgba(236,72,153,0.28) 100%)'
+                      : isGolden3d
+                      ? isCenter
+                        ? 'radial-gradient(circle at 34% 24%, rgba(255,252,240,0.26) 0%, rgba(212,175,95,0.10) 48%, rgba(24,18,8,0.38) 84%, rgba(254,240,185,0.28) 100%)'
+                        : 'radial-gradient(circle at 34% 24%, rgba(255,252,240,0.16) 0%, rgba(196,158,82,0.08) 50%, rgba(18,14,6,0.28) 84%, rgba(245,215,140,0.20) 100%)'
                       : undefined,
-                    boxShadow: isRoundB
+                    boxShadow: isRoundA
                       ? isCenter
-                        ? '0 28px 58px -14px rgba(0,0,0,0.62), 0 0 26px 0px rgba(253,224,71,0.88), 0 0 46px -4px rgba(245,158,11,0.66), inset 0 0 18px -2px rgba(254,240,138,0.68), inset 0 3px 5px rgba(255,255,255,0.98)'
-                        : '0 16px 32px -12px rgba(0,0,0,0.44), 0 0 16px -2px rgba(245,197,66,0.72), inset 0 0 12px -2px rgba(253,224,71,0.46), inset 0 1.5px 2px rgba(255,251,235,0.88)'
+                        ? '0 28px 58px -14px rgba(0,0,0,0.58), 0 0 28px 0px rgba(56,189,248,0.88), 0 0 46px -4px rgba(14,165,233,0.60), inset 0 0 18px -2px rgba(186,230,253,0.70), inset 0 3px 5px rgba(255,255,255,0.98)'
+                        : '0 16px 32px -12px rgba(0,0,0,0.44), 0 0 16px -2px rgba(56,189,248,0.66), inset 0 0 12px -2px rgba(125,211,252,0.45), inset 0 1.5px 2px rgba(224,242,254,0.90)'
+                      : isRoundB
+                      ? isCenter
+                        ? '0 28px 58px -14px rgba(0,0,0,0.62), 0 0 26px 0px rgba(16,185,129,0.88), 0 0 46px -4px rgba(253,224,71,0.66), inset 0 0 18px -2px rgba(110,231,183,0.68), inset 0 3px 5px rgba(255,255,255,0.98)'
+                        : '0 16px 32px -12px rgba(0,0,0,0.44), 0 0 16px -2px rgba(16,185,129,0.68), inset 0 0 12px -2px rgba(253,224,71,0.42), inset 0 1.5px 2px rgba(209,250,229,0.88)'
+                      : isRoundC
+                      ? isCenter
+                        ? '0 28px 58px -14px rgba(0,0,0,0.64), 0 0 30px 0px rgba(232,121,249,0.92), 0 0 48px -4px rgba(236,72,153,0.72), inset 0 0 18px -2px rgba(240,171,252,0.72), inset 0 3px 5px rgba(255,255,255,0.98)'
+                        : '0 16px 32px -12px rgba(0,0,0,0.46), 0 0 18px -2px rgba(232,121,249,0.72), inset 0 0 12px -2px rgba(244,114,182,0.48), inset 0 1.5px 2px rgba(250,232,255,0.90)'
+                      : isGolden3d
+                      ? isCenter
+                        ? '0 26px 54px -12px rgba(0,0,0,0.58), 0 0 22px -2px rgba(254,240,185,0.56), inset 0 0 12px -2px rgba(255,244,210,0.58), inset 0 2px 4px rgba(255,253,242,0.96)'
+                        : '0 14px 28px -12px rgba(0,0,0,0.42), 0 0 12px -2px rgba(245,215,140,0.38), inset 0 0 8px -2px rgba(255,244,210,0.38), inset 0 1.5px 2px rgba(255,250,235,0.84)'
                       : isCenter
                       ? `0 24px 50px -14px rgba(0,0,0,0.48), 0 0 18px 0px ${tile.c1}e8, 0 0 38px -2px ${tile.c2}aa, inset 0 0 14px -2px ${tile.c1}88, inset 0 2.5px 4px rgba(255,255,255,0.96)`
                       : `0 14px 28px -12px rgba(0,0,0,0.36), 0 0 14px -1px ${tile.c1}cc, 0 0 24px -5px ${tile.c2}88, inset 0 0 10px -2px ${tile.c1}66, inset 0 1.5px 2px rgba(255,255,255,0.82)`,
@@ -612,12 +694,22 @@ export const HomeWheel3D: React.FC<HomeWheel3DProps> = ({
                   {isCenter && (
                     <span
                       aria-hidden="true"
-                      className="pointer-events-none absolute -inset-2.5 rounded-full neon-ring-breathe"
+                      className="pointer-events-none absolute -inset-2 rounded-full neon-ring-breathe"
                       style={{
-                        border: isRoundB ? '1.8px solid rgba(254, 240, 138, 0.92)' : `1.35px dashed ${r3}d8`,
-                        boxShadow: isRoundB
-                          ? '0 0 26px -2px rgba(253,224,71,0.85), 0 0 14px -2px rgba(245,158,11,0.7)'
-                          : `0 0 24px -3px ${tile.c1}dd, 0 0 14px -3px ${tile.c2}aa`,
+                        border: isRoundA
+                          ? '1.6px solid rgba(186, 230, 253, 0.92)'
+                          : isRoundB
+                          ? '2px solid rgba(254, 240, 138, 0.92)'
+                          : isRoundC
+                          ? '2px dashed rgba(240, 171, 252, 0.95)'
+                          : '1.2px dashed rgba(254, 240, 185, 0.80)',
+                        boxShadow: isRoundA
+                          ? '0 0 26px -2px rgba(56,189,248,0.85), 0 0 14px -2px rgba(186,230,253,0.75)'
+                          : isRoundB
+                          ? '0 0 26px -2px rgba(16,185,129,0.85), 0 0 14px -2px rgba(253,224,71,0.75)'
+                          : isRoundC
+                          ? '0 0 28px -2px rgba(232,121,249,0.92), 0 0 16px -2px rgba(236,72,153,0.8)'
+                          : '0 0 18px -4px rgba(254,240,185,0.55)',
                       }}
                     />
                   )}
@@ -631,13 +723,25 @@ export const HomeWheel3D: React.FC<HomeWheel3DProps> = ({
                         : 'neon-crystal-ring-side'
                     }
                     style={{
-                      background: isRoundB
-                        ? 'conic-gradient(from 200deg, #fffbeb 0deg, #fde047 68deg, #f59e0b 145deg, #fef08a 220deg, #d97706 295deg, #fffbeb 360deg)'
+                      background: isRoundA
+                        ? 'conic-gradient(from 190deg, #f0f9ff 0deg, #38bdf8 72deg, #bae6fd 150deg, #0284c7 230deg, #e0f2fe 305deg, #f0f9ff 360deg)'
+                        : isRoundB
+                        ? 'conic-gradient(from 200deg, #ecfdf5 0deg, #10b981 68deg, #fde047 145deg, #047857 220deg, #fef08a 295deg, #ecfdf5 360deg)'
+                        : isRoundC
+                        ? 'conic-gradient(from 210deg, #fdf4ff 0deg, #e879f9 75deg, #ec4899 155deg, #7e22ce 240deg, #38bdf8 310deg, #fdf4ff 360deg)'
+                        : isGolden3d
+                        ? 'conic-gradient(from 32deg, #f8ecd0 0deg, #caa667 45deg, #fff8e6 95deg, #9d793e 148deg, #ecd096 205deg, #b38d4d 255deg, #fff6de 310deg, #f8ecd0 360deg)'
                         : isCenter
                         ? `conic-gradient(from 205deg, ${r0} 0deg, ${r1} 62deg, ${r0} 126deg, ${r2} 205deg, ${r3} 288deg, ${r0} 360deg)`
                         : `conic-gradient(from 165deg, ${r0}f5 0deg, ${r1}ee 85deg, ${r3}cc 175deg, ${r2}ee 270deg, ${r0}f5 360deg)`,
-                      filter: isRoundB
-                        ? 'drop-shadow(0 0 10px rgba(253,224,71,0.92)) drop-shadow(0 0 18px rgba(245,158,11,0.65))'
+                      filter: isRoundA
+                        ? 'drop-shadow(0 0 10px rgba(56,189,248,0.92)) drop-shadow(0 0 18px rgba(14,165,233,0.65))'
+                        : isRoundB
+                        ? 'drop-shadow(0 0 10px rgba(16,185,129,0.92)) drop-shadow(0 0 18px rgba(253,224,71,0.65))'
+                        : isRoundC
+                        ? 'drop-shadow(0 0 10px rgba(232,121,249,0.95)) drop-shadow(0 0 18px rgba(236,72,153,0.7))'
+                        : isGolden3d
+                        ? 'drop-shadow(0 0 6px rgba(254,240,185,0.72))'
                         : isCenter
                         ? `drop-shadow(0 0 8px ${tile.c1}f5) drop-shadow(0 0 16px ${tile.c2}aa)`
                         : `drop-shadow(0 0 6px ${tile.c1}dd) drop-shadow(0 0 10px ${tile.c2}77)`,
@@ -647,8 +751,28 @@ export const HomeWheel3D: React.FC<HomeWheel3DProps> = ({
                   {/* High-Shine Top & Bottom 4-Point Diamond Star Glints on EVERY Wheel Orb */}
                   <CrystalStarGlints
                     variant="orb"
-                    accent={isRoundB ? '#fde047' : tile.c1}
-                    accent2={isRoundB ? '#f59e0b' : tile.c2}
+                    accent={
+                      isRoundA
+                        ? '#38bdf8'
+                        : isRoundB
+                        ? '#10b981'
+                        : isRoundC
+                        ? '#e879f9'
+                        : isGolden3d
+                        ? '#fef08a'
+                        : tile.c1
+                    }
+                    accent2={
+                      isRoundA
+                        ? '#bae6fd'
+                        : isRoundB
+                        ? '#fde047'
+                        : isRoundC
+                        ? '#ec4899'
+                        : isGolden3d
+                        ? '#e9cc92'
+                        : tile.c2
+                    }
                     orbSize={orbSize}
                     isCenter={isCenter}
                   />

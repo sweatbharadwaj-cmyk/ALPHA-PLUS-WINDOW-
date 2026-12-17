@@ -33,9 +33,9 @@ import {
 } from '../ytpro/lib/audioFxEngine';
 import type { RadioCategoryId } from '../ytpro/data/musicHubs';
 import { RADIO_CATEGORY_TABS } from '../utils/radioCatalogLogic';
-import { CrystalStarGlints } from './CrystalStarGlints';
+import { computeWheelMetrics, computeWheelSlot } from '../utils/wheelGeometry';
 import { LuxuryMenuCommandIcon } from './BrandMarks';
-import { MacWindowCornerControls } from './MacWindowCornerControls';
+import type { TopWidgetsLeftMenuConfig } from './TopWidgetsBar';
 
 export interface RadioWheelStation {
   id: string;
@@ -83,6 +83,7 @@ export interface RadioCosmicWheelViewProps {
   onOpenSettings?: () => void;
   onToast?: (msg: string) => void;
   embedded?: boolean;
+  renderTopWidgets?: (menuBtn?: TopWidgetsLeftMenuConfig) => React.ReactNode;
 }
 
 function clamp(v: number, lo: number, hi: number): number {
@@ -625,6 +626,7 @@ export const RadioCosmicWheelView: React.FC<RadioCosmicWheelViewProps> = ({
   onOpenSettings,
   onToast,
   embedded = false,
+  renderTopWidgets,
 }) => {
   const [menuOpen, setMenuOpen] = useState(false);
   const [favoritesOnly, setFavoritesOnly] = useState(false);
@@ -662,11 +664,12 @@ export const RadioCosmicWheelView: React.FC<RadioCosmicWheelViewProps> = ({
     setWingStyleIndex((prev) => (prev + 1) % FULL_WING_STYLES.length);
   }, [activeStation?.id]);
 
-  // ==================== COMPACT BOTTOM HORIZONTAL 3D WHEEL ENGINE ====================
+  // ==================== HOME-FEEL HORIZONTAL 3D COVERFLOW RADIO WHEEL ====================
   const wheelDockRef = useRef<HTMLDivElement | null>(null);
   const [dockW, setDockW] = useState(() =>
-    typeof window !== 'undefined' ? Math.max(240, window.innerWidth - 150) : 920
+    typeof window !== 'undefined' ? Math.max(280, window.innerWidth - 24) : 1040
   );
+  const [dockH, setDockH] = useState(() => (portrait ? 215 : 245));
 
   const initialIdx = useMemo(() => {
     if (!activeStation || n === 0) return 0;
@@ -703,6 +706,7 @@ export const RadioCosmicWheelView: React.FC<RadioCosmicWheelViewProps> = ({
     const measure = () => {
       const rect = el.getBoundingClientRect();
       if (rect.width > 0) setDockW(rect.width);
+      if (rect.height > 0) setDockH(rect.height);
     };
     measure();
     const ro = new ResizeObserver(measure);
@@ -858,9 +862,13 @@ export const RadioCosmicWheelView: React.FC<RadioCosmicWheelViewProps> = ({
     return () => window.removeEventListener('keydown', onKey);
   }, [menuOpen, n, visibleStations, activeStation?.id, isPlaying]);
 
-  // Compact bottom orb dimensions fitting cleanly between Home (left) and Menu (right)
-  const orbSize = portrait ? 96 : Math.round(clamp(dockW * 0.145, 96, 122));
-  const perCardPx = Math.round(orbSize * 0.86);
+  // Home-feel 3D CoverFlow wheel dimensions powered by wheelGeometry
+  const wheelMetrics = useMemo(
+    () => computeWheelMetrics(dockW, dockH, Boolean(portrait), 40, 'golden3d'),
+    [dockW, dockH, portrait]
+  );
+  const orbSize = Math.min(wheelMetrics.orbSize, portrait ? 148 : 178);
+  const perCardPx = wheelMetrics.perCardPx;
   const maxHalfSpan = dockW < 420 ? 2 : dockW < 760 ? 3 : 4;
 
   const handlePointerDown = (e: React.PointerEvent) => {
@@ -1039,15 +1047,15 @@ export const RadioCosmicWheelView: React.FC<RadioCosmicWheelViewProps> = ({
         embedded ? 'h-[calc(100vh-130px)] min-h-[540px] rounded-[28px]' : 'h-full'
       } flex flex-col overflow-hidden text-white select-none`}
     >
-      {/* TINY TRANSLUCENT MACBOOK-STYLE TOP-RIGHT CORNER WINDOW & BACK PILL */}
-      {!embedded && (
-        <MacWindowCornerControls
-          onBack={onBackHome}
-          backLabel={backLabel || 'Back to Home'}
-          position="top-right"
-          testId="radio-mac-corner-pill"
-        />
-      )}
+      {/* GLOBAL TOP PINS + LEFT MENU ORB DIRECTLY UNDER FESTIVAL PILL */}
+      {!embedded &&
+        renderTopWidgets?.({
+          label: 'Menu',
+          active: menuOpen,
+          badgeDot: Boolean(searchQuery || favoritesOnly || selectedCategory !== 'All'),
+          onClick: () => setMenuOpen(true),
+          testId: 'radio-corner-menu-btn',
+        })}
 
       {/* UNOBSTRUCTED FULL-SCREEN COSMIC ROUND PULSE + HEADPHONE WINGS + SPECTRUM STAGE */}
       <CosmicRadioFullBackdrop
@@ -1066,17 +1074,15 @@ export const RadioCosmicWheelView: React.FC<RadioCosmicWheelViewProps> = ({
       {/* OPEN VISUAL STAGE SPACER (lets the glowing headphone & round pulse shine unobstructed!) */}
       <div className="flex-1 min-h-0 pointer-events-none" />
 
-      {/* BOTTOM DOCK ROW: [COMPACT 3D HORIZONTAL RADIO WHEEL] · [MENU ORB (RIGHT)] */}
+      {/* BOTTOM FULL-WIDTH HOME-FEEL 3D HORIZONTAL RADIO WHEEL */}
       <div
         style={{
           paddingLeft: 'calc(env(safe-area-inset-left, 0px) + 12px)',
           paddingRight: 'calc(env(safe-area-inset-right, 0px) + 12px)',
-          paddingBottom: 'calc(env(safe-area-inset-bottom, 0px) + 10px)',
+          paddingBottom: 'calc(env(safe-area-inset-bottom, 0px) + 8px)',
         }}
-        className="relative z-30 shrink-0 w-full flex items-end justify-between gap-2 sm:gap-3"
+        className="relative z-30 shrink-0 w-full flex items-end justify-center"
       >
-
-        {/* CENTER (Between Home & Menu): Compact 3D Horizontal Radio Wheel with Station Info INSIDE Each Orb */}
         <div
           ref={wheelDockRef}
           data-testid="radio-wheel-stage"
@@ -1085,7 +1091,7 @@ export const RadioCosmicWheelView: React.FC<RadioCosmicWheelViewProps> = ({
           onPointerUp={finishDrag}
           onPointerCancel={finishDrag}
           onWheel={handleWheel}
-          className="relative flex-1 min-w-0 h-[126px] sm:h-[144px] flex items-center justify-center overflow-hidden touch-pan-y cursor-grab active:cursor-grabbing"
+          className="relative flex-1 min-w-0 h-[215px] sm:h-[245px] flex items-center justify-center overflow-hidden touch-pan-y cursor-grab active:cursor-grabbing"
         >
           {isLoading ? (
             <div className="crystal-orb px-4 py-2 rounded-full flex items-center gap-2 text-xs font-bold text-white">
@@ -1111,27 +1117,19 @@ export const RadioCosmicWheelView: React.FC<RadioCosmicWheelViewProps> = ({
                 const st = visibleStations[i];
                 if (!st) return null;
 
-                let u = i - renderPos;
-                if (n > 1) u -= n * Math.round(u / n);
-                const a = Math.abs(u);
-                if (a > maxHalfSpan + 0.6) return null;
+                const slot = computeWheelSlot(
+                  i,
+                  renderPos,
+                  renderVel,
+                  n,
+                  wheelMetrics,
+                  dockW,
+                  Boolean(portrait),
+                  'golden3d'
+                );
+                if (slot.opacity <= 0.01) return null;
 
-                const sign = u < 0 ? -1 : 1;
-                const scale =
-                  a <= 1
-                    ? 1 - 0.16 * a
-                    : Math.max(0.56, 0.84 - 0.1 * (a - 1));
-                const stepX = orbSize * 0.92;
-                const x =
-                  sign *
-                  (a <= 1
-                    ? stepX * a
-                    : stepX + (a - 1) * (orbSize * 0.64));
-                const rotY =
-                  a < 0.01 ? 0 : -sign * Math.min(48, 28 + (a - 1) * 9) + clamp(-renderVel * 1.4, -5, 5);
-                const opacity = clamp(1 - Math.max(0, a - (maxHalfSpan - 0.4)) * 0.75, 0, 1);
-                const zIndex = Math.round(120 - a * 18);
-                const isCenter = i === activeRoundedIdx && a < 0.35;
+                const isCenter = slot.isCenter;
                 const isThisActive = activeStation?.id === st.id;
                 const isThisPlaying = isThisActive && isPlaying;
                 const isThisBuffering = isThisActive && isBuffering;
@@ -1164,12 +1162,12 @@ export const RadioCosmicWheelView: React.FC<RadioCosmicWheelViewProps> = ({
                       height: orbSize,
                       marginLeft: -orbSize / 2,
                       marginTop: -orbSize / 2,
-                      zIndex,
-                      opacity,
+                      zIndex: slot.zIndex,
+                      opacity: slot.opacity,
                       transform:
-                        a < 0.001
-                          ? 'scale(1)'
-                          : `translate3d(${x.toFixed(1)}px, ${Math.min(8, a * 2.5).toFixed(1)}px, 0px) perspective(560px) rotateY(${rotY.toFixed(1)}deg) scale(${scale.toFixed(3)})`,
+                        slot.absOffset < 0.001
+                          ? `perspective(${wheelMetrics.localPerspectivePx}px) scale(1)`
+                          : `translate3d(${slot.x.toFixed(1)}px, ${slot.y.toFixed(1)}px, ${slot.z}px) perspective(${wheelMetrics.localPerspectivePx}px) rotateX(${slot.rotX.toFixed(1)}deg) rotateY(${slot.rotY.toFixed(1)}deg) rotateZ(${slot.rotZ.toFixed(2)}deg) scale(${slot.scale.toFixed(3)})`,
                     }}
                     className="group rounded-full flex items-center justify-center cursor-pointer focus-visible:outline-none will-change-transform"
                   >
@@ -1186,43 +1184,16 @@ export const RadioCosmicWheelView: React.FC<RadioCosmicWheelViewProps> = ({
             </div>
           )}
         </div>
-
-        {/* Right Corner: Flagship Home-Style Glossy Menu Orb (Search + Categories + EQ inside!) */}
-        <button
-          type="button"
-          data-testid="radio-corner-menu-btn"
-          onClick={(e) => {
-            e.stopPropagation();
-            setMenuOpen(true);
-          }}
-          aria-label="Open Radio Menu, Search & Categories"
-          title="Radio Menu · Search, Voice, Categories, Favorites & EQ"
-          className="crystal-orb relative w-12 h-12 sm:w-14 sm:h-14 rounded-full flex flex-col items-center justify-center gap-0.5 text-white hover:scale-105 active:scale-95 cursor-pointer transition-all shrink-0 mb-2 !overflow-visible"
-        >
-          <CrystalStarGlints variant="orb" accent="#fde047" orbSize={52} />
-          <span className="relative z-10 flex items-center justify-center">
-            <LuxuryMenuCommandIcon size={20} />
-          </span>
-          <span className="relative z-10 text-[8.5px] font-extrabold text-white/95 leading-none">
-            Menu
-          </span>
-          {Boolean(searchQuery || favoritesOnly || selectedCategory !== 'All') && (
-            <span
-              aria-hidden="true"
-              className="absolute top-1 right-1 z-20 w-2.5 h-2.5 rounded-full bg-amber-300 border border-white shadow-[0_0_8px_#fff]"
-            />
-          )}
-        </button>
       </div>
 
-      {/* GLOSSY CRYSTAL RADIO MENU DRAWER (SEARCH + VOICE + CATEGORIES + EQ + VOLUME + SYNC) */}
+      {/* GLOSSY CRYSTAL RADIO MENU DRAWER (LEFT-ALIGNED: SEARCH + VOICE + CATEGORIES + EQ + VOLUME + SYNC) */}
       {menuOpen && (
         <div
           role="dialog"
           aria-modal="true"
           aria-label="Radio Menu"
           data-testid="radio-corner-menu-drawer"
-          className="fixed inset-0 z-[80] flex justify-end bg-black/55 backdrop-blur-sm"
+          className="fixed inset-0 z-[80] flex justify-start bg-black/55 backdrop-blur-sm"
           onClick={() => setMenuOpen(false)}
           onWheel={(e) => e.stopPropagation()}
           onPointerDown={(e) => e.stopPropagation()}

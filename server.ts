@@ -2,6 +2,7 @@ import express from 'express';
 import { spawn, type ChildProcess } from 'child_process';
 import crypto from 'crypto';
 import dns from 'dns';
+import fs from 'fs';
 import net from 'net';
 import path from 'path';
 import { Readable } from 'stream';
@@ -4512,9 +4513,42 @@ async function startServer() {
     };
   }
 
-  const XTREAM_CACHE_TTL_MS = 90 * 60 * 1000;
+  const XTREAM_CACHE_TTL_MS = 12 * 60 * 60 * 1000;
   const MAX_CACHED_XTREAM_PORTALS = 5;
   const xtreamCatalogCache = new Map<string, CachedXtreamPortal>();
+  const XTREAM_SESSION_FILE = path.join(process.cwd(), '.data', 'xtream-sessions.json');
+
+  interface PersistedXtreamSession {
+    rawServer: string;
+    username: string;
+    password: string;
+    format: 'm3u8' | 'ts';
+    savedAt: number;
+  }
+
+  const readPersistedXtreamSessions = (): Record<string, PersistedXtreamSession> => {
+    try {
+      const raw = fs.readFileSync(XTREAM_SESSION_FILE, 'utf8');
+      const parsed = JSON.parse(raw);
+      return parsed && typeof parsed === 'object' ? (parsed as Record<string, PersistedXtreamSession>) : {};
+    } catch {
+      return {};
+    }
+  };
+
+  const persistXtreamSession = (catalogKey: string, session: PersistedXtreamSession) => {
+    try {
+      const existingMap = readPersistedXtreamSessions();
+      existingMap[catalogKey] = session;
+      const entries = Object.entries(existingMap)
+        .sort((a, b) => (b[1]?.savedAt || 0) - (a[1]?.savedAt || 0))
+        .slice(0, MAX_CACHED_XTREAM_PORTALS);
+      fs.mkdirSync(path.dirname(XTREAM_SESSION_FILE), { recursive: true });
+      fs.writeFileSync(XTREAM_SESSION_FILE, JSON.stringify(Object.fromEntries(entries)), { mode: 0o600 });
+    } catch {
+      // non-fatal
+    }
+  };
 
   const toPublicXtreamItem = (item: CachedXtreamItem) => ({
     id: item.id,
@@ -5213,6 +5247,13 @@ async function startServer() {
       if (oldestKey) xtreamCatalogCache.delete(oldestKey);
     }
     xtreamCatalogCache.set(catalogKey, portal);
+    persistXtreamSession(catalogKey, {
+      rawServer,
+      username,
+      password,
+      format,
+      savedAt: Date.now(),
+    });
 
     return { ok: true, portal };
   };
@@ -5395,10 +5436,15 @@ async function startServer() {
 
     let portal = catalogKey ? xtreamCatalogCache.get(catalogKey) : undefined;
     if (!portal || Date.now() - portal.createdAt >= XTREAM_CACHE_TTL_MS) {
-      const rawServer = typeof body.server === 'string' ? body.server.trim() : '';
-      const username = typeof body.username === 'string' ? body.username.trim() : '';
-      const password = typeof body.password === 'string' ? body.password.trim() : '';
-      const format: 'm3u8' | 'ts' = body.format === 'ts' ? 'ts' : 'm3u8';
+      const persisted = catalogKey ? readPersistedXtreamSessions()[catalogKey] : undefined;
+      const rawServer =
+        (typeof body.server === 'string' ? body.server.trim() : '') || persisted?.rawServer || '';
+      const username =
+        (typeof body.username === 'string' ? body.username.trim() : '') || persisted?.username || '';
+      const password =
+        (typeof body.password === 'string' ? body.password.trim() : '') || persisted?.password || '';
+      const format: 'm3u8' | 'ts' =
+        body.format === 'ts' || (!body.format && persisted?.format === 'ts') ? 'ts' : 'm3u8';
       if (!rawServer || !username || !password) {
         res.status(404).json({ error: 'Xtream catalog session expired. Reconnecting…', needsReauth: true });
         return;
@@ -5685,34 +5731,68 @@ async function startServer() {
   app.post('/api/iptv/m3u', async (req, res) => {
     const body = (req.body || {}) as { url?: unknown };
     const rawUrl = typeof body.url === 'string' ? body.url.trim() : '';
-    if (!rawUrl || rawUrl.length > 1000) {
+    if (!rawUrl || rawUrl.length > 1500) {
       res.status(400).json({ error: 'Valid M3U URL is required' });
       return;
     }
 
+    const uaCandidates = [
+      SAFE_IPTV_USER_AGENTS.smarters,
+      'VLC/3.0.20 LibVLC/3.0.20',
+      SAFE_IPTV_USER_AGENTS.implayer,
+      SAFE_IPTV_USER_AGENTS.chrome,
+    ];
+
     const ctrl = new AbortController();
-    const timer = setTimeout(() => ctrl.abort(), 12000);
+    const timer = setTimeout(() => ctrl.abort(), 16000);
     try {
-      const fetched = await fetchRadioUpstreamWithSafeRedirects(
-        rawUrl,
-        ctrl.signal,
-        'application/vnd.apple.mpegurl, audio/x-mpegurl, text/plain, */*'
-      );
+      let lastErrorStatus = 502;
+      let lastErrorMsg = 'M3U playlist server returned an error';
+      for (const ua of uaCandidates) {
+        const fetched = await fetchRadioUpstreamWithSafeRedirects(
+          rawUrl,
+          ctrl.signal,
+          'application/vnd.apple.mpegurl, audio/x-mpegurl, text/plain, */*',
+          undefined,
+          ua
+        );
+        if (!fetched.ok) {
+          clearTimeout(timer);
+          res.status(fetched.status).json({ error: fetched.error });
+          return;
+        }
+        if (!fetched.response.ok) {
+          lastErrorStatus = fetched.response.status;
+          lastErrorMsg = `M3U playlist server returned HTTP ${fetched.response.status}`;
+          try {
+            await fetched.response.body?.cancel();
+          } catch {
+            // ignore
+          }
+          if (
+            fetched.response.status === 401 ||
+            fetched.response.status === 403 ||
+            fetched.response.status === 406 ||
+            fetched.response.status >= 500
+          ) {
+            continue;
+          }
+          clearTimeout(timer);
+          res.status(502).json({ error: lastErrorMsg });
+          return;
+        }
+        const text = await readResponseTextCapped(fetched.response, 8 * 1024 * 1024);
+        if (!text) {
+          clearTimeout(timer);
+          res.status(413).json({ error: 'M3U playlist is empty or exceeds the 8MB limit' });
+          return;
+        }
+        clearTimeout(timer);
+        res.json({ text, finalUrl: fetched.finalUrl || rawUrl });
+        return;
+      }
       clearTimeout(timer);
-      if (!fetched.ok) {
-        res.status(fetched.status).json({ error: fetched.error });
-        return;
-      }
-      if (!fetched.response.ok) {
-        res.status(502).json({ error: 'M3U playlist server returned an error' });
-        return;
-      }
-      const text = await readResponseTextCapped(fetched.response, 8 * 1024 * 1024);
-      if (!text) {
-        res.status(413).json({ error: 'M3U playlist is empty or exceeds the 8MB limit' });
-        return;
-      }
-      res.json({ text });
+      res.status(502).json({ error: `${lastErrorMsg} (${lastErrorStatus})` });
     } catch {
       clearTimeout(timer);
       if (!res.headersSent) {

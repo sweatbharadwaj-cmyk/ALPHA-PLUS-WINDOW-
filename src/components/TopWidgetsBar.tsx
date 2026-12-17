@@ -1401,6 +1401,7 @@ export const TopWidgetsBar: React.FC<TopWidgetsBarProps> = ({
   prefs,
   onOpenSettings,
   onToast,
+  leftMenuButton,
 }) => {
   const barRef = useRef<HTMLDivElement | null>(null);
   const [dims, setDims] = useState(() => ({

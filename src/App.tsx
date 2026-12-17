@@ -12,9 +12,9 @@ import {
   YouTubeVideoItem,
 } from './data/stvCatalog';
 import { YOUTUBE_LIVE_RADIO_STATIONS } from './data/youtubeLiveRadioChannels';
-import { TopWidgetsBar, WidgetPrefs } from './components/TopWidgetsBar';
+import { TopWidgetsBar, TopWidgetsLeftMenuConfig, WidgetPrefs } from './components/TopWidgetsBar';
+import { MacWindowCornerControls } from './components/MacWindowCornerControls';
 import { HomeWheel3D } from './components/HomeWheel3D';
-import { LuxuryMenuCommandIcon } from './components/BrandMarks';
 import { CrystalStarGlints } from './components/CrystalStarGlints';
 import { CosmicStarfield } from './components/CosmicStarfield';
 import { LiveTvModeView } from './components/LiveTvModeView';
@@ -659,6 +659,51 @@ export function App() {
 
   const isHeroPlaying = radioPlaying || Boolean(activeYtVideo);
 
+  const renderTopWidgets = useCallback(
+    (menuBtn?: TopWidgetsLeftMenuConfig) => (
+      <TopWidgetsBar
+        accent={accent}
+        compact={isCompact}
+        portrait={isPortrait}
+        prefs={prefs.widgets}
+        weatherMode={prefs.extended.weatherMode}
+        onWeatherModeChange={(idx) =>
+          setPrefs((p) => ({ ...p, extended: { ...p.extended, weatherMode: idx } }))
+        }
+        onOpenSettings={() => setSettingsOpen(true)}
+        onToast={showToast}
+        leftMenuButton={menuBtn}
+      />
+    ),
+    [
+      accent,
+      isCompact,
+      isPortrait,
+      prefs.widgets,
+      prefs.extended.weatherMode,
+      showToast,
+    ]
+  );
+
+  const handleGlobalCornerBack = useCallback(() => {
+    if (settingsOpen) {
+      setSettingsOpen(false);
+      return;
+    }
+    if (mode === 'RADIO' && radioReturnMode !== 'HOME') {
+      const target = radioReturnMode;
+      setRadioReturnMode('HOME');
+      handleNavigateMode(target);
+      return;
+    }
+    if (mode !== 'HOME') {
+      handleNavigateMode('HOME');
+      return;
+    }
+    setSelectedTileIdx(4);
+    showToast('Home Wheel Centered');
+  }, [settingsOpen, mode, radioReturnMode, handleNavigateMode, showToast]);
+
   return (
     <div
       data-app-theme={activeCrystalTheme.id}
@@ -671,6 +716,20 @@ export function App() {
       onTouchEnd={onRootTouchEnd}
     >
       <video ref={audioRef} playsInline preload="none" className="hidden" />
+
+      {/* Global 4-Orb MacBook Window Controls Above Top-Right Internet/RAM/Speed Pin Across EVERY Section */}
+      <MacWindowCornerControls
+        onBack={handleGlobalCornerBack}
+        backLabel={
+          mode === 'HOME'
+            ? 'Center Home Wheel'
+            : mode === 'RADIO' && radioReturnMode !== 'HOME'
+            ? `Back to ${radioReturnMode}`
+            : 'Back to Home'
+        }
+        position="top-right"
+        testId="global-mac-corner-pill"
+      />
 
       {mode === 'HOME' ? (
         <div className="relative isolate z-0 w-full h-full flex flex-col overflow-hidden">
@@ -686,20 +745,14 @@ export function App() {
           {/* Living 3D Cosmic Universe Starfield strictly behind pills & wheel (z-0, zero moon) */}
           <CosmicStarfield accent={tileWash[0]} accent2={tileWash[1]} intensity={0.95} />
 
-          {(prefs.widgets.showTopBar ?? true) && (
-            <TopWidgetsBar
-              accent={accent}
-              compact={isCompact}
-              portrait={isPortrait}
-              prefs={prefs.widgets}
-              weatherMode={prefs.extended.weatherMode}
-              onWeatherModeChange={(idx) =>
-                setPrefs((p) => ({ ...p, extended: { ...p.extended, weatherMode: idx } }))
-              }
-              onOpenSettings={() => setSettingsOpen(true)}
-              onToast={showToast}
-            />
-          )}
+          {renderTopWidgets({
+            label: 'Menu',
+            active: settingsOpen,
+            onClick: () => setSettingsOpen(true),
+            ariaLabel: 'Open Menu & Settings',
+            title: 'Menu & Settings',
+            testId: 'home-menu-btn',
+          })}
 
           <HomeWheel3D
             tiles={HOME_TILES}
@@ -718,28 +771,8 @@ export function App() {
               paddingRight: 'calc(env(safe-area-inset-right, 0px) + 14px)',
               paddingBottom: 'calc(env(safe-area-inset-bottom, 0px) + 10px)',
             }}
-            className="pointer-events-none absolute inset-x-0 bottom-0 z-30 flex items-end justify-between"
+            className="pointer-events-none absolute inset-x-0 bottom-0 z-30 flex items-end justify-end"
           >
-            {/* LEFT CORNER: Previous Luxury Crystal Menu Orb */}
-            <button
-              type="button"
-              data-testid="home-menu-btn"
-              onClick={(e) => {
-                e.stopPropagation();
-                setSettingsOpen(true);
-              }}
-              aria-label="Open Menu & Settings"
-              style={{
-                background:
-                  'radial-gradient(circle at 30% 25%, rgba(251,191,36,0.48) 0%, rgba(244,63,94,0.34) 55%, rgba(88,28,135,0.52) 100%)',
-              }}
-              className="pointer-events-auto crystal-orb relative w-12 h-12 sm:w-[52px] sm:h-[52px] rounded-full flex items-center justify-center text-white hover:scale-108 active:scale-95 cursor-pointer transition-all !overflow-visible"
-            >
-              <CrystalStarGlints variant="orb" accent={accent} orbSize={52} />
-              <span className="relative z-10 flex items-center justify-center">
-                <LuxuryMenuCommandIcon size={23} />
-              </span>
-            </button>
 
             {/* RIGHT CORNER: Enlarged Vibrant Translucent Jewel Crystal Music Controls */}
             {(prefs.widgets.showMusicMini ?? true) ? (
@@ -846,6 +879,7 @@ export function App() {
       ) : mode === 'YTTV' ? (
         <YtProApp
           activeTheme={activeCrystalTheme}
+          renderTopWidgets={renderTopWidgets}
           onBackHome={() => handleNavigateMode('HOME')}
           onOpenSettings={() => setSettingsOpen(true)}
         />
@@ -854,22 +888,7 @@ export function App() {
           portrait={isPortrait}
           accent={accent}
           activeTheme={activeCrystalTheme}
-          topWidgetsNode={
-            (prefs.widgets.showTopBar ?? true) ? (
-              <TopWidgetsBar
-                accent={accent}
-                compact={isCompact}
-                portrait={isPortrait}
-                prefs={prefs.widgets}
-                weatherMode={prefs.extended.weatherMode}
-                onWeatherModeChange={(idx) =>
-                  setPrefs((p) => ({ ...p, extended: { ...p.extended, weatherMode: idx } }))
-                }
-                onOpenSettings={() => setSettingsOpen(true)}
-                onToast={showToast}
-              />
-            ) : null
-          }
+          renderTopWidgets={renderTopWidgets}
           onBackHome={() => handleNavigateMode('HOME')}
           onOpenSettings={() => setSettingsOpen(true)}
           onToast={showToast}
@@ -877,6 +896,7 @@ export function App() {
       ) : mode === 'JIOTV' ? (
         <JioTvNativeView
           activeTheme={activeCrystalTheme}
+          renderTopWidgets={renderTopWidgets}
           onBackHome={() => handleNavigateMode('HOME')}
           onSwitchToStv={() => handleNavigateMode('STV')}
           onSwitchToIptv={() => handleNavigateMode('IPTV')}
@@ -891,6 +911,7 @@ export function App() {
           decoder={prefs.decoder}
           aspectRatio={prefs.aspectRatio}
           activeTheme={activeCrystalTheme}
+          renderTopWidgets={renderTopWidgets}
           onSelectAppTheme={setAppTheme500Id}
           parentalLocked={prefs.parentalLocked}
           parentalPin={prefs.extended.parentalPin}
@@ -917,22 +938,7 @@ export function App() {
           portrait={isPortrait}
           accent={accent}
           activeTheme={activeCrystalTheme}
-          topWidgetsNode={
-            (prefs.widgets.showTopBar ?? true) ? (
-              <TopWidgetsBar
-                accent={accent}
-                compact={isCompact}
-                portrait={isPortrait}
-                prefs={prefs.widgets}
-                weatherMode={prefs.extended.weatherMode}
-                onWeatherModeChange={(idx) =>
-                  setPrefs((p) => ({ ...p, extended: { ...p.extended, weatherMode: idx } }))
-                }
-                onOpenSettings={() => setSettingsOpen(true)}
-                onToast={showToast}
-              />
-            ) : null
-          }
+          renderTopWidgets={renderTopWidgets}
           allRadioStations={allRadioStations}
           activeStation={activeStation}
           isRadioPlaying={radioPlaying}

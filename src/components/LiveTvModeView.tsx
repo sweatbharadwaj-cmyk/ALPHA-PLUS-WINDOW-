@@ -47,7 +47,7 @@ import { CrystalRoundPill } from './CrystalOrbButton';
 import { CosmicStarfield } from './CosmicStarfield';
 import { LuxuryMenuCommandIcon, MEDALLION_ASSETS } from './BrandMarks';
 import { CrystalStarGlints } from './CrystalStarGlints';
-import { MacWindowCornerControls } from './MacWindowCornerControls';
+import type { TopWidgetsLeftMenuConfig } from './TopWidgetsBar';
 import {
   IMPLAYER_BUFFERS,
   IMPLAYER_DECODERS,
@@ -66,6 +66,8 @@ import {
   extractXtreamFromPastedUrl,
   filterIptvChannels,
   getXtreamHlsFallbackUrl,
+  hasAnyIptvCatalog,
+  mergeIptvBrowseChannels,
   parseIptvM3uText,
   pushRecentChannel,
   stepWheelIndex,
@@ -97,6 +99,7 @@ interface LiveTvModeViewProps {
   decoder: string;
   aspectRatio: string;
   activeTheme?: CrystalTheme500;
+  renderTopWidgets?: (menuBtn?: TopWidgetsLeftMenuConfig) => React.ReactNode;
   onSelectAppTheme?: (themeId: string) => void;
   parentalLocked?: boolean;
   parentalPin?: string;
@@ -228,6 +231,7 @@ export const LiveTvModeView: React.FC<LiveTvModeViewProps> = ({
   portrait,
   accent,
   activeTheme: rawActiveTheme = DEFAULT_CRYSTAL_THEME_500,
+  renderTopWidgets,
   onSelectAppTheme,
   parentalLocked = true,
   parentalPin = '1234',
@@ -818,14 +822,16 @@ export const LiveTvModeView: React.FC<LiveTvModeViewProps> = ({
     [baseChannels, section, query, favorites, recents, categoryFilter, parentalLocked]
   );
 
-  // Unified display list: 100% full Xtream server query results when connected, otherwise local catalog
-  const filteredChannels = useMemo(() => {
-    if (isXtreamServerBrowse && (xtreamQueryItems.length > 0 || !xtreamQueryLoading)) {
-      if (xtreamQueryItems.length > 0) return xtreamQueryItems;
-      if (query || categoryFilter !== 'ALL') return [];
-    }
-    return localFilteredChannels;
-  }, [isXtreamServerBrowse, xtreamQueryItems, xtreamQueryLoading, localFilteredChannels, query, categoryFilter]);
+  // Unified display list: keeps imported M3U custom URLs visible alongside Xtream results
+  const filteredChannels = useMemo(
+    () =>
+      mergeIptvBrowseChannels({
+        isXtreamServerBrowse,
+        xtreamQueryItems,
+        localFilteredChannels,
+      }),
+    [isXtreamServerBrowse, xtreamQueryItems, localFilteredChannels]
+  );
 
   const totalMatchingCount = isXtreamServerBrowse
     ? xtreamQueryTotal || filteredChannels.length
@@ -1670,12 +1676,13 @@ export const LiveTvModeView: React.FC<LiveTvModeViewProps> = ({
     setLoginError(null);
     const raw = m3uInput.trim();
     if (!raw) {
-      setLoginError('Paste an M3U playlist URL or #EXTINF playlist text');
+      setLoginError('Paste an M3U playlist URL, direct stream URL, or #EXTINF playlist text');
       return;
     }
 
     setIsConnecting(true);
     let text = raw;
+    let resolvedUrl = raw;
     if (/^https?:\/\//i.test(raw) && !raw.includes('\n')) {
       try {
         const res = await fetch('/api/iptv/m3u', {
@@ -1683,16 +1690,21 @@ export const LiveTvModeView: React.FC<LiveTvModeViewProps> = ({
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ url: raw }),
         });
-        const data = (await res.json()) as { text?: string; error?: string };
+        const data = (await res.json()) as {
+          text?: string;
+          finalUrl?: string;
+          error?: string;
+        };
         if (res.ok && data.text) {
           text = data.text;
-        } else if (!/\.(m3u8|mp4|ts|mkv)(\?|$)/i.test(raw)) {
+          if (data.finalUrl) resolvedUrl = data.finalUrl;
+        } else if (!/\.(m3u8?|mp4|ts|mkv|flv|mpd|aac|mp3)(\?|$)/i.test(raw)) {
           setLoginError(data.error || 'Could not download M3U playlist from that URL');
           setIsConnecting(false);
           return;
         }
       } catch {
-        if (!/\.(m3u8|mp4|ts|mkv)(\?|$)/i.test(raw)) {
+        if (!/\.(m3u8?|mp4|ts|mkv|flv|mpd|aac|mp3)(\?|$)/i.test(raw)) {
           setLoginError('Network error downloading M3U playlist');
           setIsConnecting(false);
           return;
@@ -1701,19 +1713,25 @@ export const LiveTvModeView: React.FC<LiveTvModeViewProps> = ({
     }
     setIsConnecting(false);
 
-    const parsed = parseIptvM3uText(text, '');
+    const parsed = parseIptvM3uText(text, '', resolvedUrl);
     if (parsed.length === 0) {
       setLoginError('No valid http(s) streams found in M3U input');
       return;
     }
 
-    setCustomChannels((prev) => [...parsed, ...prev]);
+    setCustomChannels((prev) => {
+      const seenUrls = new Set(parsed.map((p) => p.streamUrl));
+      return [...parsed, ...prev.filter((c) => !seenUrls.has(c.streamUrl))];
+    });
+    setSelectedChannelObj(parsed[0]);
     setActiveChannelId(parsed[0].id);
+    setCategoryFilter('ALL');
+    setQuery('');
     setM3uInput('');
     setSettingsHubOpen(false);
     setSection('LIVE');
     setBrowseOrientation('vertical');
-    onToast(`Imported ${parsed.length} real IPTV channels`);
+    onToast(`Imported ${parsed.length} real IPTV channel${parsed.length === 1 ? '' : 's'}`);
   };
 
   // STRICTLY 4 CENTER NAVIGATION ORBS WITH CRYSTAL MEDALLIONS (Live · Movies · Series · Radio)
@@ -1772,7 +1790,13 @@ export const LiveTvModeView: React.FC<LiveTvModeViewProps> = ({
     },
   ];
 
-  const isIptvEmpty = mode === 'IPTV' && customChannels.length === 0;
+  const isIptvEmpty =
+    mode === 'IPTV' &&
+    !hasAnyIptvCatalog({
+      customChannelsCount: customChannels.length,
+      xtreamAccountsCount: xtreamAccounts.length,
+      hasXtreamMeta: Boolean(xtreamMeta),
+    });
   const hasActiveSubFilter =
     categoryFilter !== 'ALL' || section === 'FAV' || section === 'RECENT';
 
@@ -1800,34 +1824,25 @@ export const LiveTvModeView: React.FC<LiveTvModeViewProps> = ({
         }}
       />
 
-      {/* MacBook-Style Translucent Corner Window & Back Controls (top-right so left-aligned orb row stays flush) */}
-      <MacWindowCornerControls
-        onBack={onBackHome}
-        position="top-right"
-        testId="iptv-mac-corner-pill"
-      />
+      {/* Global Top Pins + Left Menu Orb directly under Festival pill */}
+      {renderTopWidgets?.({
+        label: 'Menu',
+        active: settingsHubOpen,
+        badgeDot: hasActiveSubFilter,
+        onClick: () => openHubAt(isIptvEmpty ? 'id' : 'categories'),
+        testId: 'iptv-settings-hub-btn',
+      })}
 
       {/* ==================== CENTERED GLOSSY CRYSTAL HEADER + INLINE EXPANDING SEARCH ==================== */}
-      {/* Matches Screenshot: Menu · Live · Movies · Series · Radio · Fav · Search centered in one pure crystal orb row */}
       <header
         data-testid="iptv-luxury-header"
-        className="relative z-30 shrink-0 px-3 sm:px-28 pt-2.5 pb-1.5 flex items-center justify-center"
+        className="relative z-30 shrink-0 pl-[62px] sm:pl-[74px] pr-3 sm:pr-5 pt-2.5 pb-1.5 flex items-center justify-center"
       >
         <nav
           aria-label="IPTV sections"
           data-testid="iptv-section-tabs"
           className="flex items-center justify-start sm:justify-center gap-2.5 sm:gap-4 max-w-full overflow-x-auto no-scrollbar py-1 mx-auto"
         >
-          <CrystalHeaderOrb
-            label="Menu"
-            icon={<LuxuryMenuCommandIcon size={24} />}
-            active={settingsHubOpen}
-            badgeDot={hasActiveSubFilter}
-            theme={activeTheme}
-            onClick={() => openHubAt(isIptvEmpty ? 'id' : 'categories')}
-            ariaLabel="Open IPTV Settings Hub"
-            testId="iptv-settings-hub-btn"
-          />
 
           {centerTabs.map((t) => {
             const active = section === t.id;
@@ -2583,26 +2598,6 @@ export const LiveTvModeView: React.FC<LiveTvModeViewProps> = ({
           </div>
         )}
       </main>
-
-      {/* Bottom-Right Corner Flagship Glossy Menu Orb (offset left of the clickable vertical rainbow pipe) */}
-      {!settingsHubOpen && browseOrientation === 'vertical' && (
-        <button
-          type="button"
-          data-testid="iptv-corner-menu-orb"
-          onClick={() => openHubAt(isIptvEmpty ? 'id' : 'categories')}
-          aria-label="Open IPTV Menu"
-          title="IPTV Pro Menu"
-          className="crystal-orb fixed bottom-3 right-9 sm:right-11 z-40 w-[52px] h-[52px] sm:w-[58px] sm:h-[58px] rounded-full flex flex-col items-center justify-center gap-0.5 text-white active:scale-90 cursor-pointer transition-transform hover:scale-105"
-        >
-          <CrystalStarGlints variant="mini" />
-          <span className="relative z-10 flex items-center justify-center">
-            <LuxuryMenuCommandIcon size={20} />
-          </span>
-          <span className="relative z-10 text-[9px] font-black tracking-wide leading-none text-white/95">
-            Menu
-          </span>
-        </button>
-      )}
 
       {/* ==================== PRO CRYSTAL SETTINGS HUB (EXACT MENU POLISH + ROUNDED-SQUARE THEME CARDS) ==================== */}
       {settingsHubOpen && (

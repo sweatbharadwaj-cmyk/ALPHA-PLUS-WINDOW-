@@ -53,7 +53,12 @@ import {
   filterCrystalThemes561,
 } from '../utils/themeCatalog';
 import { HomeWheelStyle } from '../utils/wheelGeometry';
-import { IMPLAYER_QUALITIES, IMPLAYER_RATIOS, ImPlayerQuality } from '../utils/iptvLogic';
+import {
+  IMPLAYER_QUALITIES,
+  IMPLAYER_RATIOS,
+  ImPlayerQuality,
+  resolveMenuTabForMode,
+} from '../utils/iptvLogic';
 import { getNativeWindowsBridge } from '../utils/windowsNativeBridge';
 import {
   LuxuryMenuCommandIcon,
@@ -179,22 +184,133 @@ const WHEEL_STYLE_ORBS: {
   sub: string;
   group: 'round' | 'square';
 }[] = [
-  // Row 1: All Round wheel styles grouped together
-  { preset: 'golden', styleId: 'golden3d', title: 'Golden', sub: '3D Wheel', group: 'round' },
-  { preset: 'round_a', styleId: 'h9', title: 'Round A', sub: 'Open +8%', group: 'round' },
-  { preset: 'round_b', styleId: 'golden3d', title: 'Round B', sub: 'Balanced +14%', group: 'round' },
-  { preset: 'round_c', styleId: 'h9', title: 'Round C', sub: 'Big +22%', group: 'round' },
-  // Row 2: All Square wheel styles grouped together
-  { preset: 'square', styleId: 'classic', title: 'Square', sub: 'Classic', group: 'square' },
-  { preset: 'square_round', styleId: 'classic', title: 'Square Round', sub: 'Card + Coin', group: 'square' },
-  { preset: 'square_luxe', styleId: 'classic', title: 'Square Luxe', sub: 'Obsidian', group: 'square' },
-  { preset: 'square_glass', styleId: 'classic', title: 'Square Glass', sub: '3:4 Cards', group: 'square' },
+  // Row 1: All Round wheel styles grouped together (4 distinct medallion finishes)
+  { preset: 'golden', styleId: 'golden3d', title: 'Golden', sub: '24K 3D Ring', group: 'round' },
+  { preset: 'round_a', styleId: 'round_a', title: 'Round A', sub: 'Arctic Ice', group: 'round' },
+  { preset: 'round_b', styleId: 'round_b', title: 'Round B', sub: 'Emerald Gold', group: 'round' },
+  { preset: 'round_c', styleId: 'round_c', title: 'Round C', sub: 'Neon Prism', group: 'round' },
+  // Row 2: All Square wheel styles grouped together (4 distinct card frames)
+  { preset: 'square', styleId: 'classic', title: 'Square', sub: 'Sapphire', group: 'square' },
+  { preset: 'square_round', styleId: 'square_round', title: 'Square Round', sub: 'Pearl + Coin', group: 'square' },
+  { preset: 'square_luxe', styleId: 'square_luxe', title: 'Square Luxe', sub: 'Obsidian Gold', group: 'square' },
+  { preset: 'square_glass', styleId: 'square_glass', title: 'Square Glass', sub: 'Crystal 3:4', group: 'square' },
 ];
+
+function renderWheelStyleMiniGlyph(styleId: HomeWheelStyle) {
+  if (styleId === 'golden3d') {
+    return (
+      <span
+        className="w-7 h-7 rounded-full border-2 border-amber-200 shadow-[0_0_10px_rgba(253,224,71,0.8)] flex items-center justify-center"
+        style={{
+          background: 'radial-gradient(circle at 30% 25%, #fffbeb 0%, #f59e0b 55%, #78350f 100%)',
+        }}
+      >
+        <span className="w-2.5 h-2.5 rounded-full bg-white/90" />
+      </span>
+    );
+  }
+  if (styleId === 'round_a') {
+    return (
+      <span
+        className="w-7 h-7 rounded-full border-2 border-sky-200 shadow-[0_0_10px_rgba(56,189,248,0.85)] flex items-center justify-center"
+        style={{
+          background: 'radial-gradient(circle at 30% 25%, #f0f9ff 0%, #38bdf8 55%, #0c4a6e 100%)',
+        }}
+      >
+        <span className="w-2.5 h-2.5 rounded-full border border-white/80 bg-cyan-200/70" />
+      </span>
+    );
+  }
+  if (styleId === 'round_b') {
+    return (
+      <span
+        className="w-7 h-7 rounded-full border-2 border-amber-200 shadow-[0_0_10px_rgba(16,185,129,0.85)] flex items-center justify-center"
+        style={{
+          background: 'radial-gradient(circle at 30% 25%, #ecfdf5 0%, #10b981 56%, #064e3b 100%)',
+        }}
+      >
+        <span className="w-2.5 h-2.5 rounded-full bg-amber-300 shadow" />
+      </span>
+    );
+  }
+  if (styleId === 'round_c') {
+    return (
+      <span
+        className="w-7 h-7 rounded-full border-2 border-dashed border-fuchsia-200 shadow-[0_0_11px_rgba(232,121,249,0.9)] flex items-center justify-center"
+        style={{
+          background: 'radial-gradient(circle at 30% 25%, #fdf4ff 0%, #e879f9 50%, #701a75 100%)',
+        }}
+      >
+        <span className="w-2.5 h-2.5 rounded-full bg-pink-200" />
+      </span>
+    );
+  }
+  if (styleId === 'classic') {
+    return (
+      <span
+        className="w-6 h-7 rounded-md border border-sky-200/90 flex flex-col justify-end overflow-hidden shadow-[0_0_8px_rgba(56,189,248,0.6)]"
+        style={{
+          background: 'linear-gradient(160deg, rgba(56,189,248,0.7) 0%, rgba(15,23,42,0.85) 100%)',
+        }}
+      >
+        <span className="w-full h-2 bg-white/30 border-t border-white/40" />
+      </span>
+    );
+  }
+  if (styleId === 'square_round') {
+    return (
+      <span
+        className="w-6 h-7 rounded-xl border border-white/85 flex items-center justify-center shadow-[0_0_8px_rgba(255,255,255,0.45)]"
+        style={{
+          background: 'linear-gradient(160deg, rgba(254,243,199,0.52) 0%, rgba(236,72,153,0.42) 100%)',
+        }}
+      >
+        <span className="w-4 h-4 rounded-lg border border-white/85 bg-white/15 flex items-center justify-center">
+          <span className="w-2.5 h-2.5 rounded-[3px] bg-amber-300" />
+        </span>
+      </span>
+    );
+  }
+  if (styleId === 'square_luxe') {
+    return (
+      <span
+        className="w-6 h-7 rounded-[5px] border-2 border-amber-300 flex items-center justify-center shadow-[0_0_9px_rgba(245,158,11,0.7)]"
+        style={{
+          background: 'linear-gradient(160deg, #1c1917 0%, #09090b 65%, #451a03 100%)',
+        }}
+      >
+        <span className="w-3 h-3.5 rounded-[2px] border border-amber-300/75" />
+      </span>
+    );
+  }
+  return (
+    <span
+      className="w-6 h-7 rounded-lg p-[1.5px] flex items-center justify-center shadow-[0_0_8px_rgba(255,255,255,0.45)]"
+      style={{
+        background:
+          'conic-gradient(from 180deg, #93c5fd 0deg, #c084fc 60deg, #f472b6 125deg, #fde047 205deg, #6ee7b7 285deg, #93c5fd 360deg)',
+      }}
+    >
+      <span
+        className="w-full h-full rounded-[6px] flex items-center justify-center"
+        style={{ background: 'rgba(255,255,255,0.08)' }}
+      >
+        <span className="w-3 h-3 rounded-[3px] bg-amber-200/85" />
+      </span>
+    </span>
+  );
+}
 
 function resolveActiveWheelPreset(extended: ExtendedSettings): HomeWheelPreset {
   if (extended.homeWheelPreset) return extended.homeWheelPreset;
-  if (extended.homeWheelStyle === 'classic') return 'square_glass';
-  if (extended.homeWheelStyle === 'h9') return 'round_a';
+  const style = extended.homeWheelStyle as string | undefined;
+  if (style === 'classic') return 'square';
+  if (style === 'square_round') return 'square_round';
+  if (style === 'square_luxe') return 'square_luxe';
+  if (style === 'square_glass') return 'square_glass';
+  if (style === 'round_a' || style === 'h9') return 'round_a';
+  if (style === 'round_b') return 'round_b';
+  if (style === 'round_c') return 'round_c';
   return 'golden';
 }
 
@@ -327,6 +443,12 @@ export const CrystalSettingsDrawer: React.FC<CrystalSettingsDrawerProps> = ({
   const [drawerThemeFamily, setDrawerThemeFamily] = useState<CrystalThemeFamily | 'ALL'>('ALL');
   const [drawerThemeSearch, setDrawerThemeSearch] = useState('');
   const [drawerThemeLimit, setDrawerThemeLimit] = useState(48);
+
+  // Section-aware tab initialization whenever Settings drawer opens
+  useEffect(() => {
+    if (!open) return;
+    setTab(resolveMenuTabForMode(currentMode) as MenuTab);
+  }, [open, currentMode]);
 
   // Live clock tick inside open drawer
   useEffect(() => {
@@ -736,7 +858,7 @@ export const CrystalSettingsDrawer: React.FC<CrystalSettingsDrawerProps> = ({
     },
     {
       title: 'JioTV+',
-      sub: 'Ready',
+      sub: 'Live TV',
       targetMode: 'JIOTV',
       renderMedallion: () => (
         <img src={MEDALLION_ASSETS.JIOTV} alt="JioTV+" className="w-full h-full object-cover scale-115" />
@@ -1122,7 +1244,7 @@ export const CrystalSettingsDrawer: React.FC<CrystalSettingsDrawerProps> = ({
                               }`}
                             >
                               <span className="relative z-10 flex items-center justify-center">
-                                <LuxuryMenuCommandIcon size={23} />
+                                {renderWheelStyleMiniGlyph(opt.styleId)}
                               </span>
                             </span>
                           </span>
@@ -1727,37 +1849,16 @@ export const CrystalSettingsDrawer: React.FC<CrystalSettingsDrawerProps> = ({
             {/* ==================== 6. JIOTV ==================== */}
             {tab === 'JIOTV' && (
               <div className="menu-obsidian-card rounded-[20px] p-4 space-y-3">
-                <div className="text-sm font-black">Jio TV+ Live Guide &amp; EPG Settings</div>
+                <div className="text-sm font-black">JioTV+ Android TV Native Server</div>
+                <p className="text-[11px] font-semibold text-white/80 leading-relaxed">
+                  Connect directly with your Jio mobile number + SMS OTP inside the JioTV+ section
+                  to load your real JioTV Android TV catalog and live channels.
+                </p>
                 <LimeToggleBar
                   label="Auto-Sync Live EPG Program Guide"
                   checked={extended.jioEpgAuto}
                   onClick={() => onUpdateExtended({ jioEpgAuto: !extended.jioEpgAuto })}
                 />
-
-                <div className="space-y-1.5">
-                  <div className="text-[11px] font-black uppercase text-white/85 px-1">
-                    Default Channel Language Pack
-                  </div>
-                  <div className="grid grid-cols-2 gap-2">
-                    {['Hindi & All India', 'English HD', 'Bhojpuri & Punjabi', 'South India'].map(
-                      (lang) => (
-                        <button
-                          key={lang}
-                          type="button"
-                          onClick={() => {
-                            onUpdateExtended({ jioLang: lang });
-                            onToast(`JioTV Pack: ${lang}`);
-                          }}
-                          className={`menu-coral-pill h-10 rounded-2xl text-xs font-black cursor-pointer ${
-                            extended.jioLang === lang ? 'menu-coral-pill-active' : ''
-                          }`}
-                        >
-                          <span className="relative z-10">{lang}</span>
-                        </button>
-                      )
-                    )}
-                  </div>
-                </div>
 
                 <button
                   type="button"
@@ -1767,7 +1868,7 @@ export const CrystalSettingsDrawer: React.FC<CrystalSettingsDrawerProps> = ({
                   }}
                   className="menu-coral-pill menu-coral-pill-active w-full h-11 rounded-2xl text-xs font-black cursor-pointer"
                 >
-                  <span className="relative z-10">Launch Jio TV+ Live</span>
+                  <span className="relative z-10">Open JioTV+ OTP Sign In</span>
                 </button>
               </div>
             )}

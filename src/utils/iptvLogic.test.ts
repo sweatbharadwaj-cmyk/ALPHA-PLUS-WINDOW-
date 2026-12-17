@@ -13,9 +13,12 @@ import {
   filterIptvChannels,
   getXtreamHlsFallbackUrl,
   getXtreamTsSiblingUrl,
+  hasAnyIptvCatalog,
   inferIptvMediaKind,
+  mergeIptvBrowseChannels,
   parseIptvM3uText,
   pushRecentChannel,
+  resolveMenuTabForMode,
   resolveMxSwipeGesture,
   rewriteHlsManifestLines,
   shortestWheelDelta,
@@ -454,5 +457,65 @@ test('IPTV_LUXURY_THEMES defines 6 unique non-brown flagship themes defaulting t
   assert.equal(IPTV_LUXURY_THEMES[0].id, 'midnight-royal');
   const uniqueIds = new Set(IPTV_LUXURY_THEMES.map((t) => t.id));
   assert.equal(uniqueIds.size, 6);
+});
+
+test('parseIptvM3uText handles HLS media manifests, relative paths, and bare stream URLs cleanly', () => {
+  const hlsManifest = `\uFEFF#EXTM3U
+#EXT-X-VERSION:3
+#EXT-X-TARGETDURATION:6
+#EXT-X-MEDIA-SEQUENCE:100
+#EXTINF:6.0,
+segment100.ts`;
+  const hlsParsed = parseIptvM3uText(
+    hlsManifest,
+    'https://cdn.example.com/live/aajtak/index.m3u8',
+    'https://cdn.example.com/live/aajtak/index.m3u8'
+  );
+  assert.equal(hlsParsed.length, 1);
+  assert.equal(hlsParsed[0].streamUrl, 'https://cdn.example.com/live/aajtak/index.m3u8');
+  assert.match(hlsParsed[0].name, /aajtak/i);
+
+  const relativeM3u = `#EXTM3U
+#EXTINF:-1 group-title="News",Custom News
+channels/news.m3u8`;
+  const relParsed = parseIptvM3uText(
+    relativeM3u,
+    'https://host.example.com/playlists/in.m3u',
+    'https://host.example.com/playlists/in.m3u'
+  );
+  assert.equal(relParsed.length, 1);
+  assert.equal(relParsed[0].streamUrl, 'https://host.example.com/playlists/channels/news.m3u8');
+
+  const bareParsed = parseIptvM3uText(
+    'https://live.example.com/stream/ddsports.m3u8',
+    'https://live.example.com/stream/ddsports.m3u8',
+    'https://live.example.com/stream/ddsports.m3u8'
+  );
+  assert.equal(bareParsed.length, 1);
+  assert.equal(bareParsed[0].streamUrl, 'https://live.example.com/stream/ddsports.m3u8');
+});
+
+test('hasAnyIptvCatalog, mergeIptvBrowseChannels, and resolveMenuTabForMode keep Xtream and M3U channels persistent and menus section-aware', () => {
+  assert.equal(hasAnyIptvCatalog({ customChannelsCount: 0, xtreamAccountsCount: 0, hasXtreamMeta: false }), false);
+  assert.equal(hasAnyIptvCatalog({ customChannelsCount: 0, xtreamAccountsCount: 1, hasXtreamMeta: false }), true);
+  assert.equal(hasAnyIptvCatalog({ customChannelsCount: 0, xtreamAccountsCount: 0, hasXtreamMeta: true }), true);
+
+  const xtCh: TvChannel = { ...SAMPLE_CHANNELS[0], id: 'xt_1', xtreamAccountId: 'acc_1' };
+  const m3uCh: TvChannel = { ...SAMPLE_CHANNELS[1], id: 'm3u_custom_1' };
+  const merged = mergeIptvBrowseChannels({
+    isXtreamServerBrowse: true,
+    xtreamQueryItems: [xtCh],
+    localFilteredChannels: [m3uCh, xtCh],
+  });
+  assert.deepEqual(merged.map((c) => c.id), ['m3u_custom_1', 'xt_1']);
+
+  assert.equal(resolveMenuTabForMode('JIOTV'), 'JIOTV');
+  assert.equal(resolveMenuTabForMode('RADIO'), 'RADIO');
+  assert.equal(resolveMenuTabForMode('IPTV'), 'IPTV');
+  assert.equal(resolveMenuTabForMode('YTTV'), 'YTTV');
+  assert.equal(resolveMenuTabForMode('SOTT'), 'SOTT_MUSIC');
+  assert.equal(resolveMenuTabForMode('SMUSIC'), 'SOTT_MUSIC');
+  assert.equal(resolveMenuTabForMode('OFFVIDEO'), 'OFFLINE');
+  assert.equal(resolveMenuTabForMode('HOME'), 'CONTROLS');
 });
 
